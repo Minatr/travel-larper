@@ -6,6 +6,7 @@
 import type { RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
+import { AccountPage } from './pages/AccountPage.tsx'
 import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
 import { HealthPage } from './pages/HealthPage.tsx'
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'status', Component: HealthPage },
+      { path: 'account', Component: AccountPage },
       // `*`: any URL no other route matches.
       { path: '*', Component: NotFoundPage },
     ],

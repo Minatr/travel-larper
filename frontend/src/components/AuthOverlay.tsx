@@ -5,6 +5,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { useAuth } from '../hooks/useAuth.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { safeRedirect } from '../lib/redirect.ts'
+import { ACCOUNT_PATH } from '../models/auth.ts'
 import { cn } from '../lib/utils.ts'
 import type { AuthLinkState } from './AccountButton.tsx'
 
@@ -40,9 +41,10 @@ export function AuthOverlay({ printed: printedLabel, title, children }: AuthOver
   }
   useKeyPress('Escape', close)
 
-  // TODO(TL-22): an account that is not active goes to its own page instead.
+  // An account that is not active goes to the page that tells it why, whatever the redirect.
   if (state.status === 'authenticated') {
-    return <Navigate to={safeRedirect(searchParams.get('redirect'))} replace />
+    const target = state.user.status === 'active' ? safeRedirect(searchParams.get('redirect')) : ACCOUNT_PATH
+    return <Navigate to={target} replace />
   }
 
   return (

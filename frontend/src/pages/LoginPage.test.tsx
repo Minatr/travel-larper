@@ -56,6 +56,16 @@ describe('LoginPage', () => {
     )
   })
 
+  it('opens the account page for an account that is not active, whatever the redirect', async () => {
+    stubFetch(Response.json({ ...user, status: 'pending' }))
+    const router = renderAt('/login?redirect=/status')
+
+    await fillAndSubmit('bob@example.com', '12345678')
+
+    expect(await screen.findByRole('heading', { name: 'Account pending approval' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/account')
+  })
+
   it('ignores a redirect to another site', async () => {
     stubFetch(Response.json(user))
     const router = renderAt('/login?redirect=//evil.example')

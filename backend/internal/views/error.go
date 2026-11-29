@@ -34,6 +34,12 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusUnauthorized, "The email or the password is incorrect."
 	case api.ErrorCodeUnauthorized:
 		return http.StatusUnauthorized, "You must be logged in."
+	case api.ErrorCodeAccountPending:
+		return http.StatusForbidden, "Your account is waiting for an admin's approval."
+	case api.ErrorCodeAccountRefused:
+		return http.StatusForbidden, "Your account was refused."
+	case api.ErrorCodeAccountSuspended:
+		return http.StatusForbidden, "Your account is suspended."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:
