@@ -29,10 +29,7 @@ func RequireSession(
 	secureCookies bool,
 	logger *slog.Logger,
 ) func(http.Handler) http.Handler {
-	public := make(map[string]bool, len(publicRoutes))
-	for _, route := range publicRoutes {
-		public[route] = true
-	}
+	public := routeSet(publicRoutes)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if public[chi.RouteContext(r.Context()).RoutePattern()] {
@@ -56,6 +53,58 @@ func RequireSession(
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionUserKey{}, session.User)))
 		})
 	}
+}
+
+// RequireActiveAccount answers 403 when the account of the session user is not active, on every route except
+// publicRoutes and anyStatusRoutes. It runs after RequireSession, which puts the user in the context.
+func RequireActiveAccount(
+	publicRoutes, anyStatusRoutes []string,
+	logger *slog.Logger,
+) func(http.Handler) http.Handler {
+	exempt := routeSet(publicRoutes, anyStatusRoutes)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if exempt[chi.RouteContext(r.Context()).RoutePattern()] {
+				next.ServeHTTP(w, r)
+				return
+			}
+			user, ok := SessionUser(r.Context())
+			if !ok {
+				logger.Error("no session user: RequireSession must run before RequireActiveAccount")
+				views.WriteError(w, logger, api.ErrorCodeInternalError)
+				return
+			}
+			if err := services.CheckAccountActive(user.Status); err != nil {
+				writeAccountError(w, logger, err)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func writeAccountError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	switch {
+	case errors.Is(err, services.ErrAccountPending):
+		views.WriteError(w, logger, api.ErrorCodeAccountPending)
+	case errors.Is(err, services.ErrAccountRefused):
+		views.WriteError(w, logger, api.ErrorCodeAccountRefused)
+	case errors.Is(err, services.ErrAccountSuspended):
+		views.WriteError(w, logger, api.ErrorCodeAccountSuspended)
+	default:
+		logger.Error("check account status", "error", err)
+		views.WriteError(w, logger, api.ErrorCodeInternalError)
+	}
+}
+
+func routeSet(routeLists ...[]string) map[string]bool {
+	set := make(map[string]bool)
+	for _, routes := range routeLists {
+		for _, route := range routes {
+			set[route] = true
+		}
+	}
+	return set
 }
 
 // SessionUser returns the user that RequireSession authenticated.
