@@ -18,6 +18,9 @@ export type InactiveAccountStatus = Exclude<AccountStatus, 'active'>
 /** Page that tells an inactive account why it is blocked. */
 export const ACCOUNT_PATH = '/account'
 
+/** The admin panel, open to admins only. */
+export const ADMIN_PATH = '/admin'
+
 /** Same bounds as `RegisterRequest.password` in openapi.yaml. */
 export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_LENGTH = 128
