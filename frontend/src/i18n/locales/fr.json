@@ -93,6 +93,27 @@
       "generic": "Une erreur s'est produite. Réessayez."
     }
   },
+  "account": {
+    "badge": {
+      "pending": "En attente",
+      "refused": "Refusé",
+      "suspended": "Suspendu"
+    },
+    "pending": {
+      "title": "Compte en attente de validation",
+      "message": "Un admin doit valider votre compte avant que vous puissiez enregistrer des voyages et des lieux. En attendant, vous pouvez explorer le globe. Si c'est trop long, contactez l'admin."
+    },
+    "refused": {
+      "title": "Compte refusé",
+      "message": "Un admin a refusé votre compte. Vous pouvez toujours explorer le globe. Si vous pensez que c'est une erreur, contactez l'admin."
+    },
+    "suspended": {
+      "title": "Compte suspendu",
+      "message": "Votre compte est suspendu : vous ne pouvez pas enregistrer de voyages ni de lieux pour le moment. Pour en savoir plus, contactez l'admin."
+    },
+    "explore": "Explorer le globe",
+    "logout": "Se déconnecter"
+  },
   "territories": {
     "christmas-island": "Île Christmas",
     "easter-island": "Île de Pâques",
