@@ -215,3 +215,52 @@ func TestRequireActiveAccountWithoutSessionUser(t *testing.T) {
 
 	assertError(t, recorder, http.StatusInternalServerError, api.ErrorCodeInternalError)
 }
+
+func TestRequireAdmin(t *testing.T) {
+	tests := []struct {
+		role       string
+		path       string
+		wantStatus int
+	}{
+		{role: services.RoleAdmin, path: "/admin/users", wantStatus: http.StatusOK},
+		{role: services.RoleAdmin, path: "/private", wantStatus: http.StatusOK},
+		{role: services.RoleUser, path: "/admin/users", wantStatus: http.StatusForbidden},
+		{role: services.RoleUser, path: "/private", wantStatus: http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.role+" "+tt.path, func(t *testing.T) {
+			authenticator := &fakeAuthenticator{session: services.Session{
+				Token:     "token",
+				ExpiresAt: time.Now().Add(time.Hour),
+				User:      services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Role: tt.role},
+			}}
+			router := chi.NewRouter()
+			protected := router.With(
+				RequireSession(nil, authenticator, true, discardLogger()),
+				RequireAdmin("/admin/", discardLogger()),
+			)
+			protected.Get("/admin/users", okHandler)
+			protected.Get("/private", okHandler)
+
+			recorder := send(router, tt.path, "token")
+
+			if tt.wantStatus == http.StatusForbidden {
+				assertError(t, recorder, tt.wantStatus, api.ErrorCodeAdminRequired)
+				return
+			}
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestRequireAdminWithoutSessionUser(t *testing.T) {
+	router := chi.NewRouter()
+	router.With(RequireAdmin("/admin/", discardLogger())).Get("/admin/users", okHandler)
+
+	recorder := send(router, "/admin/users", "")
+
+	assertError(t, recorder, http.StatusInternalServerError, api.ErrorCodeInternalError)
+}

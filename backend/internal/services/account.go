@@ -10,6 +10,20 @@ const (
 	AccountSuspended = "suspended"
 )
 
+// Account roles, as stored in users.role. An admin uses the app like a user and can also open the admin panel.
+const (
+	RoleUser  = "user"
+	RoleAdmin = "admin"
+)
+
+// CheckAdmin returns ErrAdminRequired unless the role is admin.
+func CheckAdmin(role string) error {
+	if role != RoleAdmin {
+		return ErrAdminRequired
+	}
+	return nil
+}
+
 // CheckAccountActive returns nil when an account with this status may use the app, else the reason.
 func CheckAccountActive(status string) error {
 	switch status {

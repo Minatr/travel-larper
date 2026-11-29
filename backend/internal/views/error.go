@@ -38,6 +38,8 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusForbidden, "Your account was refused."
 	case api.ErrorCodeAccountSuspended:
 		return http.StatusForbidden, "Your account is suspended."
+	case api.ErrorCodeAdminRequired:
+		return http.StatusForbidden, "Only an admin can do this."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

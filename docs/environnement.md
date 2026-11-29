@@ -54,6 +54,10 @@ curl http://localhost:8080/api/health
 
 Le schéma évolue par fichiers numérotés dans `backend/migrations/` (format goose), appliqués par le backend à son démarrage ; s'il n'y arrive pas, il s'arrête. `make migrate-new name=…` crée le fichier suivant. Une migration déjà fusionnée ne se modifie plus : on en ajoute une nouvelle. En local, `make db-reset` repart d'une base vide, et `make db-seed` (backend démarré) ajoute les comptes de dev `dev@gmail.com` (utilisateur) et `admin@gmail.com` (admin), mot de passe `12345678`, déjà actifs. Ces comptes n'existent jamais en production : ils ne passent pas par les migrations.
 
+### Comptes admin
+
+Un admin est un utilisateur qui accède aussi au panneau d'administration. Aucune route de l'API ne peut en créer un : `make create-admin` lance la commande `backend/cmd/create-admin`, qui demande l'e-mail puis deux fois le mot de passe, sans l'afficher (rien ne reste dans l'historique du shell). Le compte est créé actif. Seule une personne qui a accès au serveur et à sa base peut donc créer un admin.
+
 ### PostGIS
 
 L'image contient PostGIS mais l'extension n'est pas activée d'office : la première migration qui stocke des positions l'active avec `CREATE EXTENSION IF NOT EXISTS postgis`. Ainsi, son activation est versionnée avec le reste du schéma.

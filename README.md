@@ -77,6 +77,7 @@ Le détail de l'environnement (rôle de chaque conteneur, variables, passage en 
 | `make db-logs` | Affiche les logs de la base |
 | `make db-reset` | Supprime et recrée la base (perte des données locales) |
 | `make db-seed` | Ajoute les comptes de dev `dev@gmail.com` (utilisateur) et `admin@gmail.com` (admin), mot de passe `12345678` (backend démarré) |
+| `make create-admin` | Crée un compte admin actif : demande l'e-mail et le mot de passe, sans les afficher |
 
 ### En cas de problème
 

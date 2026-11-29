@@ -33,3 +33,6 @@ var (
 	ErrAccountRefused   = errors.New("account refused")
 	ErrAccountSuspended = errors.New("account suspended")
 )
+
+// ErrAdminRequired is returned when a user who is not an admin asks for an admin action.
+var ErrAdminRequired = errors.New("admin required")
