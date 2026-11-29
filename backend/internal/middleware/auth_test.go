@@ -148,3 +148,70 @@ func TestRequireSessionPassesTheUser(t *testing.T) {
 		})
 	}
 }
+
+// newActiveAccountRouter serves /public, /me (open to any account status) and /private behind RequireSession then
+// RequireActiveAccount, with a session user of the given status.
+func newActiveAccountRouter(status string) http.Handler {
+	authenticator := &fakeAuthenticator{session: services.Session{
+		Token:     "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+		User:      services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Status: status},
+	}}
+	router := chi.NewRouter()
+	protected := router.With(
+		RequireSession([]string{"/public"}, authenticator, true, discardLogger()),
+		RequireActiveAccount([]string{"/public"}, []string{"/me"}, discardLogger()),
+	)
+	for _, path := range []string{"/public", "/me", "/private"} {
+		protected.Get(path, okHandler)
+	}
+	return router
+}
+
+func TestRequireActiveAccount(t *testing.T) {
+	// wantStatus and wantCode are the answer of /private; /public and /me are always open.
+	tests := []struct {
+		status     string
+		wantStatus int
+		wantCode   api.ErrorCode
+	}{
+		{status: services.AccountActive, wantStatus: http.StatusOK},
+		{status: services.AccountPending, wantStatus: http.StatusForbidden, wantCode: api.ErrorCodeAccountPending},
+		{status: services.AccountRefused, wantStatus: http.StatusForbidden, wantCode: api.ErrorCodeAccountRefused},
+		{
+			status:     services.AccountSuspended,
+			wantStatus: http.StatusForbidden,
+			wantCode:   api.ErrorCodeAccountSuspended,
+		},
+		{status: "unknown", wantStatus: http.StatusInternalServerError, wantCode: api.ErrorCodeInternalError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.status, func(t *testing.T) {
+			router := newActiveAccountRouter(tt.status)
+
+			for _, path := range []string{"/public", "/me"} {
+				if recorder := send(router, path, "token"); recorder.Code != http.StatusOK {
+					t.Fatalf("%s: status = %d, want %d", path, recorder.Code, http.StatusOK)
+				}
+			}
+			recorder := send(router, "/private", "token")
+			if tt.wantCode == "" {
+				if recorder.Code != tt.wantStatus {
+					t.Fatalf("/private: status = %d, want %d", recorder.Code, tt.wantStatus)
+				}
+				return
+			}
+			assertError(t, recorder, tt.wantStatus, tt.wantCode)
+		})
+	}
+}
+
+func TestRequireActiveAccountWithoutSessionUser(t *testing.T) {
+	router := chi.NewRouter()
+	router.With(RequireActiveAccount(nil, nil, discardLogger())).Get("/private", okHandler)
+
+	recorder := send(router, "/private", "")
+
+	assertError(t, recorder, http.StatusInternalServerError, api.ErrorCodeInternalError)
+}

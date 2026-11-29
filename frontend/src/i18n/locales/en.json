@@ -93,6 +93,27 @@
       "generic": "Something went wrong. Please try again."
     }
   },
+  "account": {
+    "badge": {
+      "pending": "Pending",
+      "refused": "Refused",
+      "suspended": "Suspended"
+    },
+    "pending": {
+      "title": "Account pending approval",
+      "message": "An admin has to approve your account before you can save trips and places. Meanwhile, you can still explore the globe. If it takes too long, contact the admin."
+    },
+    "refused": {
+      "title": "Account refused",
+      "message": "An admin refused your account. You can still explore the globe. If you think this is a mistake, contact the admin."
+    },
+    "suspended": {
+      "title": "Account suspended",
+      "message": "Your account is suspended: you cannot save trips or places for now. To find out more, contact the admin."
+    },
+    "explore": "Explore the globe",
+    "logout": "Log out"
+  },
   "territories": {
     "christmas-island": "Christmas Island",
     "easter-island": "Easter Island",
