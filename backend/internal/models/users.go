@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -31,6 +32,19 @@ func (q *Queries) InsertAdmin(ctx context.Context, email, passwordHash string) (
 		return false, fmt.Errorf("insert admin: %w", err)
 	}
 	return true, nil
+}
+
+// ResetAdminTotp clears the two-factor data of the admin with this email, whatever its case, and returns false when
+// there is no such admin.
+func (q *Queries) ResetAdminTotp(ctx context.Context, email string) (uuid.UUID, bool, error) {
+	id, err := q.ResetTotp(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	if err != nil {
+		return uuid.UUID{}, false, fmt.Errorf("reset admin totp: %w", err)
+	}
+	return id, true, nil
 }
 
 // FindUserByEmail returns the user with this email, whatever its case, and

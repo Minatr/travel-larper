@@ -21,7 +21,7 @@ const sessionTokenBytes = 32
 // SessionStore reads and writes users and sessions.
 type SessionStore interface {
 	FindUserByEmail(ctx context.Context, email string) (models.User, bool, error)
-	CreateSession(ctx context.Context, arg models.CreateSessionParams) error
+	CreateSession(ctx context.Context, arg models.CreateSessionParams) (uuid.UUID, error)
 	FindSessionUser(ctx context.Context, tokenHash []byte) (models.GetSessionUserRow, bool, error)
 	ExtendSession(ctx context.Context, arg models.ExtendSessionParams) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
@@ -34,12 +34,15 @@ type PasswordVerifier interface {
 	SimulateVerify(ctx context.Context, password string) error
 }
 
-// SessionUser is the user a session belongs to.
+// SessionUser is the user a session belongs to, with the session it came from. TwoFactor is one of the TwoFactor*
+// states for an admin, empty for a user.
 type SessionUser struct {
-	ID     uuid.UUID
-	Email  string
-	Status string
-	Role   string
+	ID        uuid.UUID
+	Email     string
+	Status    string
+	Role      string
+	SessionID uuid.UUID
+	TwoFactor string
 }
 
 // Session is an open session. Renewed tells that its expiry moved, so the
@@ -51,26 +54,31 @@ type Session struct {
 	Renewed   bool
 }
 
-// SessionService opens, checks and closes sessions. A session expires after
-// idleTimeout without activity.
+// SessionService opens, checks and closes sessions. A session expires after idleTimeout without activity; the admin
+// routes of a session stay open adminVerification after a two-factor code.
 type SessionService struct {
-	store       SessionStore
-	passwords   PasswordVerifier
-	attempts    *LoginAttempts
-	idleTimeout time.Duration
-	now         func() time.Time
+	store             SessionStore
+	passwords         PasswordVerifier
+	attempts          *LoginAttempts
+	idleTimeout       time.Duration
+	adminVerification time.Duration
+	now               func() time.Time
 }
 
 // NewSessionService creates a SessionService.
 func NewSessionService(
-	store SessionStore, passwords PasswordVerifier, attempts *LoginAttempts, idleTimeout time.Duration,
+	store SessionStore,
+	passwords PasswordVerifier,
+	attempts *LoginAttempts,
+	idleTimeout, adminVerification time.Duration,
 ) *SessionService {
 	return &SessionService{
-		store:       store,
-		passwords:   passwords,
-		attempts:    attempts,
-		idleTimeout: idleTimeout,
-		now:         time.Now,
+		store:             store,
+		passwords:         passwords,
+		attempts:          attempts,
+		idleTimeout:       idleTimeout,
+		adminVerification: adminVerification,
+		now:               time.Now,
 	}
 }
 
@@ -114,17 +122,26 @@ func (s *SessionService) Login(ctx context.Context, email, password, previousTok
 	if err != nil {
 		return Session{}, fmt.Errorf("login: %w", err)
 	}
-	expiresAt := s.now().Add(s.idleTimeout)
-	if err := s.store.CreateSession(
+	now := s.now()
+	expiresAt := now.Add(s.idleTimeout)
+	sessionID, err := s.store.CreateSession(
 		ctx,
 		models.CreateSessionParams{UserID: user.ID, TokenHash: tokenHash, ExpiresAt: expiresAt},
-	); err != nil {
+	)
+	if err != nil {
 		return Session{}, fmt.Errorf("login: %w", err)
 	}
 	return Session{
 		Token:     token,
 		ExpiresAt: expiresAt,
-		User:      SessionUser{ID: user.ID, Email: user.Email, Status: user.Status, Role: user.Role},
+		User: SessionUser{
+			ID:        user.ID,
+			Email:     user.Email,
+			Status:    user.Status,
+			Role:      user.Role,
+			SessionID: sessionID,
+			TwoFactor: twoFactorState(user.Role, user.TotpEnabledAt, nil, now, s.adminVerification),
+		},
 	}, nil
 }
 
@@ -142,12 +159,19 @@ func (s *SessionService) Authenticate(ctx context.Context, token string) (Sessio
 		return Session{}, ErrInvalidSession
 	}
 
+	now := s.now()
 	session := Session{
 		Token:     token,
 		ExpiresAt: row.ExpiresAt,
-		User:      SessionUser{ID: row.UserID, Email: row.Email, Status: row.Status, Role: row.Role},
+		User: SessionUser{
+			ID:        row.UserID,
+			Email:     row.Email,
+			Status:    row.Status,
+			Role:      row.Role,
+			SessionID: row.SessionID,
+			TwoFactor: twoFactorState(row.Role, row.TotpEnabledAt, row.AdminVerifiedAt, now, s.adminVerification),
+		},
 	}
-	now := s.now()
 	if row.ExpiresAt.Sub(now) >= s.idleTimeout/2 {
 		return session, nil
 	}

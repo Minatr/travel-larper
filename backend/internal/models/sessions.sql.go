@@ -22,9 +22,10 @@ func (q *Queries) ClearAdminVerifications(ctx context.Context, userID uuid.UUID)
 	return err
 }
 
-const createSession = `-- name: CreateSession :exec
+const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (user_id, token_hash, expires_at)
 VALUES ($1, $2, $3)
+RETURNING id
 `
 
 type CreateSessionParams struct {
@@ -33,9 +34,11 @@ type CreateSessionParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession, arg.UserID, arg.TokenHash, arg.ExpiresAt)
-	return err
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createSession, arg.UserID, arg.TokenHash, arg.ExpiresAt)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec

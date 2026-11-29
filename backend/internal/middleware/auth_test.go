@@ -217,26 +217,73 @@ func TestRequireActiveAccountWithoutSessionUser(t *testing.T) {
 }
 
 func TestRequireAdmin(t *testing.T) {
+	// An empty wantCode means 200.
 	tests := []struct {
-		role       string
-		path       string
-		wantStatus int
+		name      string
+		role      string
+		twoFactor string
+		path      string
+		wantCode  api.ErrorCode
 	}{
-		{role: services.RoleAdmin, path: "/admin", wantStatus: http.StatusOK},
-		{role: services.RoleAdmin, path: "/admin/users", wantStatus: http.StatusOK},
-		{role: services.RoleAdmin, path: "/private", wantStatus: http.StatusOK},
-		{role: services.RoleUser, path: "/admin", wantStatus: http.StatusForbidden},
-		{role: services.RoleUser, path: "/admin/users", wantStatus: http.StatusForbidden},
-		{role: services.RoleUser, path: "/administrator", wantStatus: http.StatusOK},
-		{role: services.RoleUser, path: "/private", wantStatus: http.StatusOK},
+		{
+			name:      "verified admin, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorVerified,
+			path:      "/admin/users",
+		},
+		{
+			name:      "admin without a code, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorRequired,
+			path:      "/admin/users",
+			wantCode:  api.ErrorCodeTwoFactorRequired,
+		},
+		{
+			name:      "admin not enrolled, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorNotEnrolled,
+			path:      "/admin/users",
+			wantCode:  api.ErrorCodeTwoFactorNotEnrolled,
+		},
+		{
+			name:      "admin without a code, other route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorRequired,
+			path:      "/private",
+		},
+		{
+			name:     "user, admin route",
+			role:     services.RoleUser,
+			path:     "/admin/users",
+			wantCode: api.ErrorCodeAdminRequired,
+		},
+		{
+			name:      "verified admin, exact admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorVerified,
+			path:      "/admin",
+		},
+		{
+			name:     "user, exact admin route",
+			role:     services.RoleUser,
+			path:     "/admin",
+			wantCode: api.ErrorCodeAdminRequired,
+		},
+		{name: "user, route that only starts like admin", role: services.RoleUser, path: "/administrator"},
+		{name: "user, other route", role: services.RoleUser, path: "/private"},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.role+" "+tt.path, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			authenticator := &fakeAuthenticator{session: services.Session{
 				Token:     "token",
 				ExpiresAt: time.Now().Add(time.Hour),
-				User:      services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Role: tt.role},
+				User: services.SessionUser{
+					ID:        uuid.New(),
+					Email:     "bob@example.com",
+					Role:      tt.role,
+					TwoFactor: tt.twoFactor,
+				},
 			}}
 			router := chi.NewRouter()
 			protected := router.With(
@@ -249,12 +296,12 @@ func TestRequireAdmin(t *testing.T) {
 
 			recorder := send(router, tt.path, "token")
 
-			if tt.wantStatus == http.StatusForbidden {
-				assertError(t, recorder, tt.wantStatus, api.ErrorCodeAdminRequired)
+			if tt.wantCode != "" {
+				assertError(t, recorder, http.StatusForbidden, tt.wantCode)
 				return
 			}
-			if recorder.Code != tt.wantStatus {
-				t.Fatalf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 			}
 		})
 	}

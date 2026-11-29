@@ -1,6 +1,7 @@
--- name: CreateSession :exec
+-- name: CreateSession :one
 INSERT INTO sessions (user_id, token_hash, expires_at)
-VALUES ($1, $2, $3);
+VALUES ($1, $2, $3)
+RETURNING id;
 
 -- name: GetSessionUser :one
 SELECT sessions.id AS session_id, sessions.expires_at, sessions.admin_verified_at,

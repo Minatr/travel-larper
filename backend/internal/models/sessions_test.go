@@ -18,7 +18,7 @@ func createSession(t *testing.T, queries *models.Queries, tokenHash string, expi
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	if err := queries.CreateSession(
+	if _, err := queries.CreateSession(
 		ctx,
 		models.CreateSessionParams{UserID: user.ID, TokenHash: []byte(tokenHash), ExpiresAt: expiresAt},
 	); err != nil {

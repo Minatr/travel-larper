@@ -41,11 +41,22 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
-func NewCurrentUser(id uuid.UUID, email, status, role string) api.CurrentUser {
-	return api.CurrentUser{
+// twoFactor is empty for a user who is not an admin, and then left out.
+func NewCurrentUser(id uuid.UUID, email, status, role, twoFactor string) api.CurrentUser {
+	user := api.CurrentUser{
 		Id:     id,
 		Email:  email,
 		Status: api.CurrentUserStatus(status),
 		Role:   api.CurrentUserRole(role),
 	}
+	if twoFactor != "" {
+		state := api.CurrentUserTwoFactor(twoFactor)
+		user.TwoFactor = &state
+	}
+	return user
+}
+
+// NewTwoFactorEnrollment builds the answer of an enrollment: the only time the secret leaves the server.
+func NewTwoFactorEnrollment(secret, uri, qrCode string) api.TwoFactorEnrollment {
+	return api.TwoFactorEnrollment{Secret: secret, OtpauthUri: uri, QrCode: qrCode}
 }
