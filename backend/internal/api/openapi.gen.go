@@ -11,6 +11,24 @@ import (
 	"github.com/google/uuid"
 )
 
+// Defines values for CurrentUserRole.
+const (
+	CurrentUserRoleAdmin CurrentUserRole = "admin"
+	CurrentUserRoleUser  CurrentUserRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the CurrentUserRole enum.
+func (e CurrentUserRole) Valid() bool {
+	switch e {
+	case CurrentUserRoleAdmin:
+		return true
+	case CurrentUserRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CurrentUserStatus.
 const (
 	CurrentUserStatusActive    CurrentUserStatus = "active"
@@ -40,6 +58,7 @@ const (
 	ErrorCodeAccountPending     ErrorCode = "account_pending"
 	ErrorCodeAccountRefused     ErrorCode = "account_refused"
 	ErrorCodeAccountSuspended   ErrorCode = "account_suspended"
+	ErrorCodeAdminRequired      ErrorCode = "admin_required"
 	ErrorCodeEmailTaken         ErrorCode = "email_taken"
 	ErrorCodeInternalError      ErrorCode = "internal_error"
 	ErrorCodeInvalidBody        ErrorCode = "invalid_body"
@@ -63,6 +82,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountRefused:
 		return true
 	case ErrorCodeAccountSuspended:
+		return true
+	case ErrorCodeAdminRequired:
 		return true
 	case ErrorCodeEmailTaken:
 		return true
@@ -133,22 +154,28 @@ func (e HealthStatus) Valid() bool {
 
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
-	Email  string            `json:"email"`
-	Id     uuid.UUID         `json:"id"`
+	Email string    `json:"email"`
+	Id    uuid.UUID `json:"id"`
+
+	// Role An admin uses the app like any user and can also open the admin panel.
+	Role   CurrentUserRole   `json:"role"`
 	Status CurrentUserStatus `json:"status"`
 }
+
+// CurrentUserRole An admin uses the app like any user and can also open the admin panel.
+type CurrentUserRole string
 
 // CurrentUserStatus defines model for CurrentUser.Status.
 type CurrentUserStatus string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked.
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... routes.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked.
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... routes.
 type ErrorCode string
 
 // Health defines model for Health.

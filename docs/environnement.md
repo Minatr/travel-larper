@@ -52,7 +52,7 @@ curl http://localhost:8080/api/health
 
 ### Migrations
 
-Le schéma évolue par fichiers numérotés dans `backend/migrations/` (format goose), appliqués par le backend à son démarrage ; s'il n'y arrive pas, il s'arrête. `make migrate-new name=…` crée le fichier suivant. Une migration déjà fusionnée ne se modifie plus : on en ajoute une nouvelle. En local, `make db-reset` repart d'une base vide, et `make db-seed` (backend démarré) ajoute le compte de dev `dev@gmail.com` / `12345678`, déjà actif. Ce compte n'existe jamais en production : il ne passe pas par les migrations.
+Le schéma évolue par fichiers numérotés dans `backend/migrations/` (format goose), appliqués par le backend à son démarrage ; s'il n'y arrive pas, il s'arrête. `make migrate-new name=…` crée le fichier suivant. Une migration déjà fusionnée ne se modifie plus : on en ajoute une nouvelle. En local, `make db-reset` repart d'une base vide, et `make db-seed` (backend démarré) ajoute les comptes de dev `dev@gmail.com` (utilisateur) et `admin@gmail.com` (admin), mot de passe `12345678`, déjà actifs. Ces comptes n'existent jamais en production : ils ne passent pas par les migrations.
 
 ### PostGIS
 

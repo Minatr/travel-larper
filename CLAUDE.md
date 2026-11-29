@@ -23,9 +23,9 @@
 ### Comptes et accès
 - Inscription ouverte (e-mail + mot de passe). Un nouveau compte est **en attente** : il peut se connecter, mais ne peut rien faire tant qu'un admin ne l'a pas validé et voit un message l'invitant à patienter ou à contacter l'admin.
 - **Sans compte, on peut déjà découvrir l'appli** : globe, carte d'un pays, `/status`, inscription et connexion sont publics. La connexion n'est demandée qu'au moment où elle devient nécessaire : enregistrer des données (lieux, voyages…) ou appeler une API externe. Côté backend, **toute route exige une session sauf celles listées dans `publicRoutes`** (`router.go`) : une route oubliée est fermée plutôt qu'ouverte, et un test vérifie que cette liste correspond aux routes sans `security` d'`openapi.yaml`. Côté frontend, la page de connexion ramène à la page d'origine (`/login?redirect=…`, chemin du site uniquement) ; le garde des pages protégées (redirection ou invitation à se connecter) arrivera avec la première d'entre elles.
-- **Comptes admin et utilisateur séparés** : un compte = un seul rôle. Un compte utilisateur utilise l'appli ; un compte admin n'accède qu'au panneau d'administration. Une même personne peut avoir un compte de chaque. Les comptes admin sont créés à la main, jamais via l'inscription.
+- **Un admin est un utilisateur avec des droits en plus** : il utilise toute l'appli comme n'importe quel compte et accède aussi au panneau d'administration (colonne `role` de `users` : `user` ou `admin`). Un seul compte par personne. Les comptes admin sont créés à la main (`make create-admin`), jamais via l'inscription ni l'API.
 - **Échecs de connexion par compte** : après 10 échecs en une heure sur un même e-mail, quelle que soit l'IP, la connexion est refusée (`rate_limited`) jusqu'à la fin de l'heure, sans calculer le hash. Les e-mails inconnus sont comptés de la même façon, pour ne pas révéler quels comptes existent. Compteur en mémoire (un seul serveur). Un admin pourra débloquer un compte depuis le panneau d'administration.
-- Double authentification **obligatoire** pour les admins dès le départ, avec des sessions plus courtes. Elle sera optionnelle plus tard pour les utilisateurs.
+- Double authentification **obligatoire** pour les admins dès le départ ; leurs sessions durent autant que celles des utilisateurs. Elle sera optionnelle plus tard pour les utilisateurs.
 - « Connexion avec Google » : idée pour un avenir lointain.
 
 ### Panneau d'administration
@@ -33,7 +33,7 @@
 - **Consommation des API externes** : pour chaque service, requêtes vs quota (jauge), évolution (courbe), part servie par le cache, erreurs. Les services comptent en requêtes, pas en tokens.
 - **Consommation par utilisateur** : tableau avec les requêtes du jour, des 7 et 30 derniers jours et le total, l'espace photo et les quotas. Il est triable, avec une mini-courbe et le détail par service.
 - **Alertes** : pic inhabituel sur la dernière heure, quota à 80 %.
-- **Blocage temporaire automatique et progressif** des comptes à l'activité douteuse : ralentissement, puis 15 min, 1 h, 24 h. L'utilisateur voit un message avec l'heure de fin ; l'admin reçoit une alerte et peut lever, prolonger ou suspendre. Les seuils sont réglables, avec un historique par compte. Les comptes utilisateur des admins suivent les mêmes règles et se débloquent depuis le compte admin.
+- **Blocage temporaire automatique et progressif** des comptes à l'activité douteuse : ralentissement, puis 15 min, 1 h, 24 h. L'utilisateur voit un message avec l'heure de fin ; l'admin reçoit une alerte et peut lever, prolonger ou suspendre. Les seuils sont réglables, avec un historique par compte. Les comptes admin suivent les mêmes règles.
 - **Journal des actions admin** (qui, quoi, quand).
 - Alternative « pro » notée pour plus tard : Prometheus + Grafana.
 

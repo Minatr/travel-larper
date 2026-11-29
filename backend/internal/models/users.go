@@ -21,6 +21,18 @@ func (q *Queries) InsertUser(ctx context.Context, email, passwordHash string) (b
 	return true, nil
 }
 
+// InsertAdmin creates an active admin and returns false when the email is already taken, whatever its case.
+func (q *Queries) InsertAdmin(ctx context.Context, email, passwordHash string) (bool, error) {
+	_, err := q.CreateAdmin(ctx, CreateAdminParams{Email: email, PasswordHash: passwordHash})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("insert admin: %w", err)
+	}
+	return true, nil
+}
+
 // FindUserByEmail returns the user with this email, whatever its case, and
 // false when there is none.
 func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, bool, error) {

@@ -39,6 +39,7 @@ type SessionUser struct {
 	ID     uuid.UUID
 	Email  string
 	Status string
+	Role   string
 }
 
 // Session is an open session. Renewed tells that its expiry moved, so the
@@ -123,7 +124,7 @@ func (s *SessionService) Login(ctx context.Context, email, password, previousTok
 	return Session{
 		Token:     token,
 		ExpiresAt: expiresAt,
-		User:      SessionUser{ID: user.ID, Email: user.Email, Status: user.Status},
+		User:      SessionUser{ID: user.ID, Email: user.Email, Status: user.Status, Role: user.Role},
 	}, nil
 }
 
@@ -144,7 +145,7 @@ func (s *SessionService) Authenticate(ctx context.Context, token string) (Sessio
 	session := Session{
 		Token:     token,
 		ExpiresAt: row.ExpiresAt,
-		User:      SessionUser{ID: row.UserID, Email: row.Email, Status: row.Status},
+		User:      SessionUser{ID: row.UserID, Email: row.Email, Status: row.Status, Role: row.Role},
 	}
 	now := s.now()
 	if row.ExpiresAt.Sub(now) >= s.idleTimeout/2 {

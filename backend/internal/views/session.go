@@ -41,6 +41,11 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
-func NewCurrentUser(id uuid.UUID, email, status string) api.CurrentUser {
-	return api.CurrentUser{Id: id, Email: email, Status: api.CurrentUserStatus(status)}
+func NewCurrentUser(id uuid.UUID, email, status, role string) api.CurrentUser {
+	return api.CurrentUser{
+		Id:     id,
+		Email:  email,
+		Status: api.CurrentUserStatus(status),
+		Role:   api.CurrentUserRole(role),
+	}
 }

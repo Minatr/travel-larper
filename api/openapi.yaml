@@ -121,7 +121,8 @@ components:
           type: string
           description: >-
             The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not
-            active, so the app can tell why it is blocked.
+            active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on
+            the /admin/... routes.
           enum:
             - invalid_parameter
             - invalid_body
@@ -134,6 +135,7 @@ components:
             - account_pending
             - account_refused
             - account_suspended
+            - admin_required
             - not_found
             - method_not_allowed
             - request_too_large
@@ -171,7 +173,7 @@ components:
           type: string
     CurrentUser:
       type: object
-      required: [id, email, status]
+      required: [id, email, status, role]
       properties:
         id:
           type: string
@@ -185,3 +187,7 @@ components:
         status:
           type: string
           enum: [pending, active, refused, suspended]
+        role:
+          type: string
+          description: An admin uses the app like any user and can also open the admin panel.
+          enum: [user, admin]
