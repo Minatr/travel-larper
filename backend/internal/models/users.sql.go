@@ -7,13 +7,15 @@ package models
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, role, status)
 VALUES ($1, $2, 'admin', 'active')
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step
 `
 
 type CreateAdminParams struct {
@@ -32,6 +34,9 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
 	)
 	return i, err
 }
@@ -40,7 +45,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash)
 VALUES ($1, $2)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step
 `
 
 type CreateUserParams struct {
@@ -59,12 +64,33 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
 	)
 	return i, err
 }
 
+const enableTotp = `-- name: EnableTotp :execrows
+UPDATE users SET totp_enabled_at = now(), totp_last_step = $2, updated_at = now()
+WHERE id = $1 AND totp_secret IS NOT NULL AND totp_enabled_at IS NULL
+`
+
+type EnableTotpParams struct {
+	ID           uuid.UUID
+	TotpLastStep *int64
+}
+
+func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, enableTotp, arg.ID, arg.TotpLastStep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -79,6 +105,83 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
 	)
 	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
+WHERE id = $1
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
+	)
+	return i, err
+}
+
+const resetTotp = `-- name: ResetTotp :one
+UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
+WHERE lower(email) = lower($1) AND role = 'admin'
+RETURNING id
+`
+
+func (q *Queries) ResetTotp(ctx context.Context, email string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resetTotp, email)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const startTotpEnrollment = `-- name: StartTotpEnrollment :execrows
+UPDATE users SET totp_secret = $2, updated_at = now()
+WHERE id = $1 AND totp_enabled_at IS NULL
+`
+
+type StartTotpEnrollmentParams struct {
+	ID         uuid.UUID
+	TotpSecret *string
+}
+
+// Starting the enrollment again before its confirmation replaces the secret; once enabled, nothing changes.
+func (q *Queries) StartTotpEnrollment(ctx context.Context, arg StartTotpEnrollmentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startTotpEnrollment, arg.ID, arg.TotpSecret)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const useTotpStep = `-- name: UseTotpStep :execrows
+UPDATE users SET totp_last_step = $2, updated_at = now()
+WHERE id = $1 AND totp_enabled_at IS NOT NULL AND (totp_last_step IS NULL OR totp_last_step < $2)
+`
+
+type UseTotpStepParams struct {
+	ID           uuid.UUID
+	TotpLastStep *int64
+}
+
+// A single statement, so two requests with the same code cannot both pass.
+func (q *Queries) UseTotpStep(ctx context.Context, arg UseTotpStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useTotpStep, arg.ID, arg.TotpLastStep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

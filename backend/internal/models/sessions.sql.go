@@ -12,6 +12,16 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearAdminVerifications = `-- name: ClearAdminVerifications :exec
+UPDATE sessions SET admin_verified_at = NULL
+WHERE user_id = $1
+`
+
+func (q *Queries) ClearAdminVerifications(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearAdminVerifications, userID)
+	return err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (user_id, token_hash, expires_at)
 VALUES ($1, $2, $3)
@@ -64,19 +74,22 @@ func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) er
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT sessions.id AS session_id, sessions.expires_at, users.id AS user_id, users.email, users.status, users.role
+SELECT sessions.id AS session_id, sessions.expires_at, sessions.admin_verified_at,
+  users.id AS user_id, users.email, users.status, users.role, users.totp_enabled_at
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now()
 `
 
 type GetSessionUserRow struct {
-	SessionID uuid.UUID
-	ExpiresAt time.Time
-	UserID    uuid.UUID
-	Email     string
-	Status    string
-	Role      string
+	SessionID       uuid.UUID
+	ExpiresAt       time.Time
+	AdminVerifiedAt *time.Time
+	UserID          uuid.UUID
+	Email           string
+	Status          string
+	Role            string
+	TotpEnabledAt   *time.Time
 }
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
@@ -85,10 +98,22 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	err := row.Scan(
 		&i.SessionID,
 		&i.ExpiresAt,
+		&i.AdminVerifiedAt,
 		&i.UserID,
 		&i.Email,
 		&i.Status,
 		&i.Role,
+		&i.TotpEnabledAt,
 	)
 	return i, err
+}
+
+const verifyAdminSession = `-- name: VerifyAdminSession :exec
+UPDATE sessions SET admin_verified_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) VerifyAdminSession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, verifyAdminSession, id)
+	return err
 }
