@@ -12,7 +12,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 
 	"github.com/Minatr/travel-larper/backend/internal/api"
@@ -26,6 +28,16 @@ type rejectingAuthenticator struct{}
 
 func (rejectingAuthenticator) Authenticate(context.Context, string) (services.Session, error) {
 	return services.Session{}, services.ErrInvalidSession
+}
+
+type pendingAuthenticator struct{}
+
+func (pendingAuthenticator) Authenticate(context.Context, string) (services.Session, error) {
+	return services.Session{
+		Token:     "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+		User:      services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Status: services.AccountPending},
+	}, nil
 }
 
 type rejectingSessionManager struct{}
@@ -226,6 +238,44 @@ func TestRoutesLimitLogin(t *testing.T) {
 // TestPublicRoutesMatchTheContract keeps publicRoutes and openapi.yaml in
 // step: a route is public exactly when the contract declares no `security`.
 func TestPublicRoutesMatchTheContract(t *testing.T) {
+	wantPublic, _ := contractRoutes(t)
+
+	got := slices.Sorted(slices.Values(publicRoutes))
+	if !slices.Equal(got, wantPublic) {
+		t.Fatalf("publicRoutes = %v, want the routes without security in openapi.yaml: %v", got, wantPublic)
+	}
+}
+
+// TestAnyStatusRoutesNeedASession catches a route of anyStatusRoutes that is public or gone from the
+// contract.
+func TestAnyStatusRoutesNeedASession(t *testing.T) {
+	_, withSession := contractRoutes(t)
+
+	for _, route := range anyStatusRoutes {
+		if !slices.Contains(withSession, route) {
+			t.Errorf("anyStatusRoutes has %s, which is not a route with security in openapi.yaml", route)
+		}
+	}
+}
+
+func TestRoutesLetAnInactiveAccountReadItself(t *testing.T) {
+	handler := Routes(Controllers{
+		SessionController: controllers.NewSessionController(rejectingSessionManager{}, false, discardLogger()),
+	}, pendingAuthenticator{}, discardLogger(), testOptions)
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+	request.Header.Set("Cookie", "session=token")
+	recorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
+// contractRoutes returns the routes of openapi.yaml, sorted, split between those without `security` and those with.
+func contractRoutes(t *testing.T) (public, withSession []string) {
+	t.Helper()
 	raw, err := os.ReadFile(contractPath)
 	if err != nil {
 		t.Fatalf("read contract: %v", err)
@@ -239,21 +289,20 @@ func TestPublicRoutesMatchTheContract(t *testing.T) {
 		t.Fatalf("parse contract: %v", err)
 	}
 
-	var wantPublic []string
 	for path, operations := range contract.Paths {
+		isPublic := false
 		for _, operation := range operations {
-			if len(operation.Security) == 0 {
-				wantPublic = append(wantPublic, basePath+path)
-				break
-			}
+			isPublic = isPublic || len(operation.Security) == 0
+		}
+		if isPublic {
+			public = append(public, basePath+path)
+		} else {
+			withSession = append(withSession, basePath+path)
 		}
 	}
-
-	got := slices.Sorted(slices.Values(publicRoutes))
-	slices.Sort(wantPublic)
-	if !slices.Equal(got, wantPublic) {
-		t.Fatalf("publicRoutes = %v, want the routes without security in openapi.yaml: %v", got, wantPublic)
-	}
+	slices.Sort(public)
+	slices.Sort(withSession)
+	return public, withSession
 }
 
 func TestInvalidParameterHandlerHidesTheError(t *testing.T) {

@@ -36,6 +36,10 @@ var publicRoutes = []string{
 	basePath + "/countries/{code}",
 }
 
+// anyStatusRoutes need a session but accept any account status, so the app can show an inactive account why it is
+// blocked. Every other route with a session requires an active account.
+var anyStatusRoutes = []string{basePath + "/auth/me"}
+
 // Controllers bundles the controllers into a single api.ServerInterface.
 type Controllers struct {
 	*controllers.HealthController
@@ -88,8 +92,9 @@ func Routes(
 	return api.HandlerWithOptions(handlers, api.ChiServerOptions{
 		BaseURL:    basePath,
 		BaseRouter: router,
-		// Applied in reverse order: the rate limits run before the session check.
+		// Applied in reverse order: the rate limits run first, then the session check, then the account status check.
 		Middlewares: []api.MiddlewareFunc{
+			middleware.RequireActiveAccount(publicRoutes, anyStatusRoutes, logger),
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),

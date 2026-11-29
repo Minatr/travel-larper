@@ -26,3 +26,10 @@ var ErrTooManyLoginFailures = errors.New("too many login failures")
 
 // ErrInvalidSession is returned for a missing, unknown or expired session.
 var ErrInvalidSession = errors.New("invalid session")
+
+// Errors of an account that can log in but not use the app, each shown with its own message.
+var (
+	ErrAccountPending   = errors.New("account pending approval")
+	ErrAccountRefused   = errors.New("account refused")
+	ErrAccountSuspended = errors.New("account suspended")
+)

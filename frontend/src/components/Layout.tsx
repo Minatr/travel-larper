@@ -1,10 +1,11 @@
-import { LogIn, LogOut } from 'lucide-react'
+import { Ban, CircleX, Hourglass, LogIn, LogOut } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useMatch } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { cn } from '../lib/utils.ts'
+import { ACCOUNT_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 import { AuthProvider } from './AuthProvider.tsx'
 import { HeaderContext } from './headerContext.ts'
 import { LanguageSwitcher } from './LanguageSwitcher.tsx'
@@ -87,11 +88,31 @@ function AccountAction() {
       )
     case 'authenticated':
       return (
-        <button type="button" onClick={() => void signOut()} className={headerLabelClass}>
-          <AccountLabel icon={<LogOut />} text={t('nav.logout')} />
-        </button>
+        <>
+          {state.user.status !== 'active' && <AccountStatusBadge status={state.user.status} />}
+          <button type="button" onClick={() => void signOut()} className={headerLabelClass}>
+            <AccountLabel icon={<LogOut />} text={t('nav.logout')} />
+          </button>
+        </>
       )
   }
+}
+
+const statusIcons: Record<InactiveAccountStatus, ReactNode> = {
+  pending: <Hourglass />,
+  refused: <CircleX />,
+  suspended: <Ban />,
+}
+
+// Brings an inactive account back to the page that tells it why it is blocked, e.g. after a reload.
+function AccountStatusBadge({ status }: { status: InactiveAccountStatus }) {
+  const { t } = useTranslation()
+
+  return (
+    <Link to={ACCOUNT_PATH} className={headerLabelClass}>
+      <AccountLabel icon={statusIcons[status]} text={t(`account.badge.${status}`)} />
+    </Link>
+  )
 }
 
 // An icon on a phone, where the text would not fit next to the logo and the language switch; the text stays readable
