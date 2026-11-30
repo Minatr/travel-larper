@@ -116,11 +116,15 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) ht
 	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
 	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
 
+	accountService := services.NewAccountService(queries, twoFactorService, config.AdminAccountsPageSize)
+	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
+
 	handlers := router.Controllers{
 		HealthController:       healthController,
 		RegistrationController: registrationController,
 		SessionController:      sessionController,
 		TwoFactorController:    twoFactorController,
+		AccountAdminController: accountAdminController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:          cfg.RateLimitPerMinute,

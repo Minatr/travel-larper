@@ -7,9 +7,57 @@ package models
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const changeAccountStatus = `-- name: ChangeAccountStatus :one
+WITH changed AS (
+  UPDATE users SET status = $1, updated_at = now()
+  WHERE users.id = $2 AND users.status = $3
+  RETURNING users.id, users.email, users.status, users.role, users.created_at
+), closed AS (
+  DELETE FROM sessions
+  WHERE $4::boolean AND user_id IN (SELECT id FROM changed)
+)
+SELECT id, email, status, role, created_at FROM changed
+`
+
+type ChangeAccountStatusParams struct {
+	ToStatus      string
+	AccountID     uuid.UUID
+	FromStatus    string
+	CloseSessions bool
+}
+
+type ChangeAccountStatusRow struct {
+	ID        uuid.UUID
+	Email     string
+	Status    string
+	Role      string
+	CreatedAt time.Time
+}
+
+// The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
+// closed in the same statement when asked: both happen or neither does.
+func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStatusParams) (ChangeAccountStatusRow, error) {
+	row := q.db.QueryRow(ctx, changeAccountStatus,
+		arg.ToStatus,
+		arg.AccountID,
+		arg.FromStatus,
+		arg.CloseSessions,
+	)
+	var i ChangeAccountStatusRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Status,
+		&i.Role,
+		&i.CreatedAt,
+	)
+	return i, err
+}
 
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, role, status)
@@ -133,6 +181,51 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TotpLastStep,
 	)
 	return i, err
+}
+
+const listAccounts = `-- name: ListAccounts :many
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
+WHERE $1::text IS NULL OR status = $1
+ORDER BY (status = 'pending') DESC, created_at DESC, id
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListAccountsParams struct {
+	Status    *string
+	RowOffset int64
+	RowLimit  int64
+}
+
+// Pending accounts first, then the newest. row_limit is one more than a page, to tell whether a next page exists.
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, listAccounts, arg.Status, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.PasswordHash,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Role,
+			&i.TotpSecret,
+			&i.TotpEnabledAt,
+			&i.TotpLastStep,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resetTotp = `-- name: ResetTotp :one

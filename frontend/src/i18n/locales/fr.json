@@ -96,7 +96,6 @@
   },
   "admin": {
     "title": "Administration",
-    "empty": "La gestion des comptes apparaîtra ici.",
     "twoFactor": {
       "notEnrolledTitle": "Double authentification non configurée",
       "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
@@ -109,6 +108,53 @@
         "rateLimited": "Trop de tentatives. Réessaie plus tard.",
         "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
         "generic": "Une erreur s'est produite. Réessaie."
+      }
+    },
+    "accounts": {
+      "filterLabel": "Filtrer par statut",
+      "filters": {
+        "all": "Tous",
+        "pending": "En attente",
+        "active": "Actifs",
+        "suspended": "Suspendus",
+        "refused": "Refusés"
+      },
+      "statuses": {
+        "pending": "En attente",
+        "active": "Actif",
+        "suspended": "Suspendu",
+        "refused": "Refusé"
+      },
+      "adminBadge": "Admin",
+      "you": "(toi)",
+      "signedUp": "Inscrit le {{date}}",
+      "actions": {
+        "approve": "Valider",
+        "refuse": "Refuser",
+        "suspend": "Suspendre",
+        "unblock": "Débloquer"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuser {{email}} ?",
+          "message": "Le compte ne pourra pas utiliser l'appli, et ses sessions sont fermées. Tu pourras le débloquer plus tard."
+        },
+        "suspend": {
+          "title": "Suspendre {{email}} ?",
+          "message": "Le compte est déconnecté tout de suite et ne peut plus utiliser l'appli jusqu'à son déblocage."
+        },
+        "unblock": {
+          "title": "Débloquer {{email}} ?",
+          "message": "Le compte pourra de nouveau utiliser l'appli. Saisis le code de ton application d'authentification pour confirmer."
+        }
+      },
+      "cancel": "Annuler",
+      "loadMore": "Charger plus",
+      "loading": "Chargement…",
+      "empty": "Aucun compte ici.",
+      "errors": {
+        "loadFailed": "Impossible de charger les comptes. Réessaie.",
+        "changed": "Ce compte a changé entre-temps : la liste a été rechargée."
       }
     }
   },

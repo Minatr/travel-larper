@@ -106,16 +106,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admins only. List the accounts, pending ones first, then the newest; 50 per page. */
+        get: operations["listAdminAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Admins only. Change the status of an account.
+         * @description Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend), suspended or refused to active (unblock). Unblocking needs a two-factor code in the request. An admin account can only be unblocked, and no action applies to one's own account. Refusing or suspending closes the sessions of the account.
+         */
+        patch: operations["updateAdminAccount"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             /**
-             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code.
+             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "unblock_code_required" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -127,6 +164,29 @@ export interface components {
         RegisterRequest: {
             email: string;
             password: string;
+        };
+        /** @enum {string} */
+        AccountStatus: "pending" | "active" | "refused" | "suspended";
+        AdminAccount: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            status: components["schemas"]["AccountStatus"];
+            /** @enum {string} */
+            role: "user" | "admin";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminAccountPage: {
+            accounts: components["schemas"]["AdminAccount"][];
+            /** @description Whether a next page exists. */
+            hasMore: boolean;
+        };
+        UpdateAccountStatusRequest: {
+            /** @enum {string} */
+            status: "active" | "refused" | "suspended";
+            /** @description The 6-digit two-factor code of the admin; required to unblock an account. */
+            code?: string;
         };
         TwoFactorCode: {
             /** @description The 6-digit code shown by the authenticator app. */
@@ -314,6 +374,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAdminAccounts: {
+        parameters: {
+            query?: {
+                /** @description Only the accounts with this status. */
+                status?: components["schemas"]["AccountStatus"];
+                /** @description Page number, from 1. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description The account with its new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
             };
             default: components["responses"]["Error"];
         };

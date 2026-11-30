@@ -43,3 +43,23 @@ WITH reset AS (
   WHERE user_id IN (SELECT id FROM reset)
 )
 SELECT id FROM reset;
+
+-- name: ListAccounts :many
+-- Pending accounts first, then the newest. row_limit is one more than a page, to tell whether a next page exists.
+SELECT * FROM users
+WHERE sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)
+ORDER BY (status = 'pending') DESC, created_at DESC, id
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+
+-- name: ChangeAccountStatus :one
+-- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
+-- closed in the same statement when asked: both happen or neither does.
+WITH changed AS (
+  UPDATE users SET status = sqlc.arg(to_status), updated_at = now()
+  WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
+  RETURNING users.id, users.email, users.status, users.role, users.created_at
+), closed AS (
+  DELETE FROM sessions
+  WHERE sqlc.arg(close_sessions)::boolean AND user_id IN (SELECT id FROM changed)
+)
+SELECT id, email, status, role, created_at FROM changed;

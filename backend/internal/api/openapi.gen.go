@@ -4,12 +4,57 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for AccountStatus.
+const (
+	AccountStatusActive    AccountStatus = "active"
+	AccountStatusPending   AccountStatus = "pending"
+	AccountStatusRefused   AccountStatus = "refused"
+	AccountStatusSuspended AccountStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AccountStatus enum.
+func (e AccountStatus) Valid() bool {
+	switch e {
+	case AccountStatusActive:
+		return true
+	case AccountStatusPending:
+		return true
+	case AccountStatusRefused:
+		return true
+	case AccountStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAccountRole.
+const (
+	AdminAccountRoleAdmin AdminAccountRole = "admin"
+	AdminAccountRoleUser  AdminAccountRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountRole enum.
+func (e AdminAccountRole) Valid() bool {
+	switch e {
+	case AdminAccountRoleAdmin:
+		return true
+	case AdminAccountRoleUser:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for CurrentUserRole.
 const (
@@ -76,26 +121,29 @@ func (e CurrentUserTwoFactor) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeAccountPending       ErrorCode = "account_pending"
-	ErrorCodeAccountRefused       ErrorCode = "account_refused"
-	ErrorCodeAccountSuspended     ErrorCode = "account_suspended"
-	ErrorCodeAdminRequired        ErrorCode = "admin_required"
-	ErrorCodeEmailTaken           ErrorCode = "email_taken"
-	ErrorCodeInternalError        ErrorCode = "internal_error"
-	ErrorCodeInvalidBody          ErrorCode = "invalid_body"
-	ErrorCodeInvalidCredentials   ErrorCode = "invalid_credentials"
-	ErrorCodeInvalidEmail         ErrorCode = "invalid_email"
-	ErrorCodeInvalidParameter     ErrorCode = "invalid_parameter"
-	ErrorCodeInvalidTwoFactorCode ErrorCode = "invalid_two_factor_code"
-	ErrorCodeMethodNotAllowed     ErrorCode = "method_not_allowed"
-	ErrorCodeNotFound             ErrorCode = "not_found"
-	ErrorCodePasswordTooLong      ErrorCode = "password_too_long"
-	ErrorCodePasswordTooShort     ErrorCode = "password_too_short"
-	ErrorCodeRateLimited          ErrorCode = "rate_limited"
-	ErrorCodeRequestTooLarge      ErrorCode = "request_too_large"
-	ErrorCodeTwoFactorNotEnrolled ErrorCode = "two_factor_not_enrolled"
-	ErrorCodeTwoFactorRequired    ErrorCode = "two_factor_required"
-	ErrorCodeUnauthorized         ErrorCode = "unauthorized"
+	ErrorCodeAccountPending          ErrorCode = "account_pending"
+	ErrorCodeAccountRefused          ErrorCode = "account_refused"
+	ErrorCodeAccountSuspended        ErrorCode = "account_suspended"
+	ErrorCodeAdminAccountProtected   ErrorCode = "admin_account_protected"
+	ErrorCodeAdminRequired           ErrorCode = "admin_required"
+	ErrorCodeEmailTaken              ErrorCode = "email_taken"
+	ErrorCodeInternalError           ErrorCode = "internal_error"
+	ErrorCodeInvalidBody             ErrorCode = "invalid_body"
+	ErrorCodeInvalidCredentials      ErrorCode = "invalid_credentials"
+	ErrorCodeInvalidEmail            ErrorCode = "invalid_email"
+	ErrorCodeInvalidParameter        ErrorCode = "invalid_parameter"
+	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
+	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
+	ErrorCodeMethodNotAllowed        ErrorCode = "method_not_allowed"
+	ErrorCodeNotFound                ErrorCode = "not_found"
+	ErrorCodePasswordTooLong         ErrorCode = "password_too_long"
+	ErrorCodePasswordTooShort        ErrorCode = "password_too_short"
+	ErrorCodeRateLimited             ErrorCode = "rate_limited"
+	ErrorCodeRequestTooLarge         ErrorCode = "request_too_large"
+	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
+	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
+	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
+	ErrorCodeUnblockCodeRequired     ErrorCode = "unblock_code_required"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -106,6 +154,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountRefused:
 		return true
 	case ErrorCodeAccountSuspended:
+		return true
+	case ErrorCodeAdminAccountProtected:
 		return true
 	case ErrorCodeAdminRequired:
 		return true
@@ -120,6 +170,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidEmail:
 		return true
 	case ErrorCodeInvalidParameter:
+		return true
+	case ErrorCodeInvalidStatusTransition:
 		return true
 	case ErrorCodeInvalidTwoFactorCode:
 		return true
@@ -140,6 +192,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeTwoFactorRequired:
 		return true
 	case ErrorCodeUnauthorized:
+		return true
+	case ErrorCodeUnblockCodeRequired:
 		return true
 	default:
 		return false
@@ -182,6 +236,50 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for UpdateAccountStatusRequestStatus.
+const (
+	UpdateAccountStatusRequestStatusActive    UpdateAccountStatusRequestStatus = "active"
+	UpdateAccountStatusRequestStatusRefused   UpdateAccountStatusRequestStatus = "refused"
+	UpdateAccountStatusRequestStatusSuspended UpdateAccountStatusRequestStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAccountStatusRequestStatus enum.
+func (e UpdateAccountStatusRequestStatus) Valid() bool {
+	switch e {
+	case UpdateAccountStatusRequestStatusActive:
+		return true
+	case UpdateAccountStatusRequestStatusRefused:
+		return true
+	case UpdateAccountStatusRequestStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// AccountStatus defines model for AccountStatus.
+type AccountStatus string
+
+// AdminAccount defines model for AdminAccount.
+type AdminAccount struct {
+	CreatedAt time.Time        `json:"createdAt"`
+	Email     string           `json:"email"`
+	Id        uuid.UUID        `json:"id"`
+	Role      AdminAccountRole `json:"role"`
+	Status    AccountStatus    `json:"status"`
+}
+
+// AdminAccountRole defines model for AdminAccount.Role.
+type AdminAccountRole string
+
+// AdminAccountPage defines model for AdminAccountPage.
+type AdminAccountPage struct {
+	Accounts []AdminAccount `json:"accounts"`
+
+	// HasMore Whether a next page exists.
+	HasMore bool `json:"hasMore"`
+}
+
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
 	Email string    `json:"email"`
@@ -206,12 +304,12 @@ type CurrentUserTwoFactor string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code.
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code.
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
 type ErrorCode string
 
 // Health defines model for Health.
@@ -244,6 +342,28 @@ type TwoFactorCode struct {
 	Code string `json:"code"`
 }
 
+// UpdateAccountStatusRequest defines model for UpdateAccountStatusRequest.
+type UpdateAccountStatusRequest struct {
+	// Code The 6-digit two-factor code of the admin; required to unblock an account.
+	Code   *string                          `json:"code,omitempty"`
+	Status UpdateAccountStatusRequestStatus `json:"status"`
+}
+
+// UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
+type UpdateAccountStatusRequestStatus string
+
+// ListAdminAccountsParams defines parameters for ListAdminAccounts.
+type ListAdminAccountsParams struct {
+	// Status Only the accounts with this status.
+	Status *AccountStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Page Page number, from 1.
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
+type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -255,6 +375,12 @@ type VerifyTwoFactorCodeJSONRequestBody = TwoFactorCode
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+	// (GET /admin/users)
+	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
+	// UpdateAdminAccount Admins only. Change the status of an account.
+	// (PATCH /admin/users/{id})
+	UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// Login Open a session; whatever its status, the account can log in.
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -278,6 +404,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+// (GET /admin/users)
+func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminAccount Admins only. Change the status of an account.
+// (PATCH /admin/users/{id})
+func (_ Unimplemented) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // Login Open a session; whatever its status, the account can log in.
 // (POST /auth/login)
@@ -323,6 +461,78 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAdminAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAccountsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
@@ -538,6 +748,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/totp/verify", wrapper.VerifyTwoFactorCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/users", wrapper.ListAdminAccounts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/admin/users/{id}", wrapper.UpdateAdminAccount)
 	})
 
 	return r
