@@ -105,11 +105,13 @@ geo: ## Régénère les formes des pays du globe et des cartes (télécharge ~25
 	cd frontend && node scripts/build-country-shapes.mjs ../data/geo/ne_10m_admin_0_countries.geojson ../data/geo/ne_10m_admin_0_countries_gbr.geojson
 	cd frontend && node scripts/build-country-borders.mjs ../data/geo/countries-maritime-10m.geo.json ../data/geo/ne_10m_admin_0_countries.geojson
 
-# Les migrations s'appliquent au démarrage du backend : cette cible crée seulement le fichier, numéroté à la suite du
-# dernier.
+# Une ou deux fois par an : demande la clé REST Countries de .env (forfait gratuit de 1 000 requêtes par mois). Le
+# résultat, backend/internal/models/countries.json, est versionné.
 country-data: ## Régénère les données des fiches pays : monnaies, langues, articles Wikivoyage
 	cd frontend && node scripts/build-country-data.mjs
 
+# Les migrations s'appliquent au démarrage du backend : cette cible crée seulement le fichier, numéroté à la suite du
+# dernier.
 migrate-new: ## Crée une migration vide : make migrate-new name=add_role
 	@echo "$(name)" | grep -qE '^[a-z0-9_]+$$' || { echo "Usage : make migrate-new name=<minuscules_chiffres_underscores>"; exit 1; }
 	@last=$$(ls backend/migrations | grep -E '^[0-9]+_.*\.sql$$' | sort | tail -n 1 | cut -d_ -f1); \

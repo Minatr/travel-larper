@@ -134,13 +134,14 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 		TwoFactorController:    twoFactorController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
-		RateLimitPerMinute:          cfg.RateLimitPerMinute,
-		MaxBodyBytes:                cfg.MaxBodyBytes,
-		HSTS:                        cfg.Production,
-		SecureCookies:               cfg.Production,
-		RegisterRateLimitPerHour:    cfg.RegisterRateLimitPerHour,
-		LoginRateLimitPerMinute:     cfg.LoginRateLimitPerMinute,
-		TwoFactorRateLimitPerMinute: cfg.TwoFactorRateLimitPerMinute,
+		RateLimitPerMinute:            cfg.RateLimitPerMinute,
+		MaxBodyBytes:                  cfg.MaxBodyBytes,
+		HSTS:                          cfg.Production,
+		SecureCookies:                 cfg.Production,
+		RegisterRateLimitPerHour:      cfg.RegisterRateLimitPerHour,
+		LoginRateLimitPerMinute:       cfg.LoginRateLimitPerMinute,
+		TwoFactorRateLimitPerMinute:   cfg.TwoFactorRateLimitPerMinute,
+		CountryInfoRateLimitPerMinute: config.CountryInfoRateLimitPerMinute,
 	}), nil
 }
 
@@ -151,10 +152,12 @@ func buildCountryController(logger *slog.Logger) (*controllers.CountryController
 		return nil, err
 	}
 	options := external.Options{
-		Timeout:        config.ExternalRequestTimeout,
-		MinInterval:    config.ExternalMinInterval,
-		DefaultBackoff: config.ExternalDefaultBackoff,
-		UserAgent:      config.ExternalUserAgent,
+		Timeout:          config.ExternalRequestTimeout,
+		MinInterval:      config.ExternalMinInterval,
+		MaxWait:          config.ExternalMaxWait,
+		DefaultBackoff:   config.ExternalDefaultBackoff,
+		UserAgent:        config.ExternalUserAgent,
+		MaxResponseBytes: config.ExternalMaxResponseBytes,
 	}
 	countryInfoService := services.NewCountryInfoService(
 		catalog,

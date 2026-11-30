@@ -135,6 +135,10 @@ func (s *CountryInfoService) findSummary(ctx context.Context, code, language, ti
 		if errors.Is(err, external.ErrNotFound) {
 			return summaryAnswer{found: false}, nil
 		}
+		if errors.Is(err, external.ErrBusy) {
+			s.logger.Warn("country summary skipped: Wikivoyage queue full", "code", code, "language", language)
+			return summaryAnswer{}, err
+		}
 		if err != nil {
 			s.logger.Error("fetch country summary", "code", code, "language", language, "error", err)
 			return summaryAnswer{}, err

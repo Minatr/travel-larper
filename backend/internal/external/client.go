@@ -14,11 +14,12 @@ import (
 	"time"
 )
 
-// maxResponseBytes caps what is read from a service: our answers weigh a few kilobytes.
-const maxResponseBytes = 1 << 20
-
 // ErrNotFound is returned when the service knows nothing at that address (HTTP 404, empty result).
 var ErrNotFound = errors.New("not found")
+
+// ErrBusy is returned without calling when the next free slot of the service is further than Options.MaxWait: better
+// an answer without it now than a page that waits.
+var ErrBusy = errors.New("service busy")
 
 // RateLimitedError is returned on HTTP 429: the service asks to wait RetryAfter before calling again.
 type RateLimitedError struct {
@@ -31,10 +32,12 @@ func (e *RateLimitedError) Error() string {
 
 // Options are the settings shared by the clients (internal/config).
 type Options struct {
-	Timeout        time.Duration
-	MinInterval    time.Duration
-	DefaultBackoff time.Duration
-	UserAgent      string
+	Timeout          time.Duration
+	MinInterval      time.Duration
+	MaxWait          time.Duration
+	DefaultBackoff   time.Duration
+	UserAgent        string
+	MaxResponseBytes int64
 }
 
 // jsonClient sends paced GET requests and decodes their JSON answer.
@@ -47,7 +50,7 @@ type jsonClient struct {
 func newJSONClient(options Options) *jsonClient {
 	return &jsonClient{
 		http:    &http.Client{Timeout: options.Timeout},
-		pacer:   &pacer{interval: options.MinInterval, now: time.Now},
+		pacer:   &pacer{interval: options.MinInterval, maxWait: options.MaxWait, now: time.Now},
 		options: options,
 	}
 }
@@ -70,11 +73,12 @@ func (c *jsonClient) get(ctx context.Context, url string, headers map[string]str
 	if err != nil {
 		return fmt.Errorf("call %s: %w", request.URL.Host, err)
 	}
-	defer func() { err = errors.Join(err, closeBody(response.Body)) }()
+	defer func() { err = errors.Join(err, closeBody(response.Body, c.options.MaxResponseBytes)) }()
 
 	switch response.StatusCode {
 	case http.StatusOK:
-		if err := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes)).Decode(target); err != nil {
+		body := io.LimitReader(response.Body, c.options.MaxResponseBytes)
+		if err := json.NewDecoder(body).Decode(target); err != nil {
 			return fmt.Errorf("decode %s answer: %w", request.URL.Host, err)
 		}
 		return nil
@@ -88,8 +92,8 @@ func (c *jsonClient) get(ctx context.Context, url string, headers map[string]str
 }
 
 // closeBody drains what is left of the body, so that the connection can be reused, then closes it.
-func closeBody(body io.ReadCloser) error {
-	if _, err := io.Copy(io.Discard, io.LimitReader(body, maxResponseBytes)); err != nil {
+func closeBody(body io.ReadCloser, maxBytes int64) error {
+	if _, err := io.Copy(io.Discard, io.LimitReader(body, maxBytes)); err != nil {
 		return errors.Join(fmt.Errorf("drain body: %w", err), body.Close())
 	}
 	if err := body.Close(); err != nil {
@@ -111,10 +115,12 @@ func retryAfter(header string, fallback time.Duration) time.Duration {
 	return fallback
 }
 
-// pacer spaces the calls to a service by at least interval: a caller waits its turn.
+// pacer spaces the calls to a service by at least interval: a caller waits its turn, unless it comes later than
+// maxWait. A caller who gives up while waiting frees its slot when nobody came after it.
 type pacer struct {
 	mu       sync.Mutex
 	interval time.Duration
+	maxWait  time.Duration
 	next     time.Time
 	now      func() time.Time
 }
@@ -126,10 +132,14 @@ func (p *pacer) wait(ctx context.Context) error {
 	if start.Before(now) {
 		start = now
 	}
+	delay := start.Sub(now)
+	if delay > p.maxWait {
+		p.mu.Unlock()
+		return ErrBusy
+	}
 	p.next = start.Add(p.interval)
 	p.mu.Unlock()
 
-	delay := start.Sub(now)
 	if delay <= 0 {
 		return nil
 	}
@@ -139,6 +149,16 @@ func (p *pacer) wait(ctx context.Context) error {
 	case <-timer.C:
 		return nil
 	case <-ctx.Done():
+		p.release(start)
 		return fmt.Errorf("wait for the service: %w", ctx.Err())
+	}
+}
+
+// release gives back the slot starting at start, if it is still the last one taken.
+func (p *pacer) release(start time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.next.Equal(start.Add(p.interval)) {
+		p.next = start
 	}
 }

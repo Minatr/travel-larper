@@ -10,10 +10,12 @@ import (
 )
 
 var testOptions = Options{
-	Timeout:        time.Second,
-	MinInterval:    0,
-	DefaultBackoff: time.Minute,
-	UserAgent:      "TravelLarper/test",
+	Timeout:          time.Second,
+	MinInterval:      0,
+	MaxWait:          time.Second,
+	DefaultBackoff:   time.Minute,
+	UserAgent:        "TravelLarper/test",
+	MaxResponseBytes: 1 << 20,
 }
 
 // serve answers every request with status and body, and records the last request.
@@ -134,16 +136,54 @@ func TestClientErrors(t *testing.T) {
 	}
 }
 
+// newTestPacer returns a pacer of one call a second, with a clock that stands still at testNow.
+func newTestPacer(maxWait time.Duration) *pacer {
+	return &pacer{interval: time.Second, maxWait: maxWait, now: func() time.Time { return testNow }}
+}
+
+var testNow = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+
+func cancelledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}
+
 func TestPacerSpacesCalls(t *testing.T) {
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	p := &pacer{interval: time.Second, now: func() time.Time { return now }}
+	p := newTestPacer(time.Minute)
 	if err := p.wait(context.Background()); err != nil {
 		t.Fatalf("first wait: %v", err)
 	}
 	// The second call, at the same instant, must wait a second: a cancelled context shows it would have.
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := p.wait(ctx); !errors.Is(err, context.Canceled) {
+	if err := p.wait(cancelledContext()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("second wait = %v, want it to wait (and give up on the cancelled context)", err)
+	}
+}
+
+func TestPacerRefusesASlotTooFar(t *testing.T) {
+	p := newTestPacer(500 * time.Millisecond)
+	if err := p.wait(context.Background()); err != nil {
+		t.Fatalf("first wait: %v", err)
+	}
+
+	if err := p.wait(context.Background()); !errors.Is(err, ErrBusy) {
+		t.Fatalf("second wait = %v, want ErrBusy: its slot is a second away", err)
+	}
+	if want := testNow.Add(time.Second); !p.next.Equal(want) {
+		t.Fatalf("next slot = %v, want %v: a refused call takes no slot", p.next, want)
+	}
+}
+
+func TestPacerFreesTheSlotOfACallerWhoGivesUp(t *testing.T) {
+	p := newTestPacer(time.Minute)
+	if err := p.wait(context.Background()); err != nil {
+		t.Fatalf("first wait: %v", err)
+	}
+
+	if err := p.wait(cancelledContext()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("second wait = %v, want context.Canceled", err)
+	}
+	if want := testNow.Add(time.Second); !p.next.Equal(want) {
+		t.Fatalf("next slot = %v, want %v: the slot given up is free again", p.next, want)
 	}
 }

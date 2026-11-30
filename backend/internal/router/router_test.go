@@ -70,10 +70,11 @@ func (healthyChecker) Check(context.Context) error {
 const contractPath = "../../../api/openapi.yaml"
 
 var testOptions = Options{
-	RateLimitPerMinute:       1000,
-	MaxBodyBytes:             1 << 20,
-	RegisterRateLimitPerHour: 1000,
-	LoginRateLimitPerMinute:  1000,
+	RateLimitPerMinute:            1000,
+	MaxBodyBytes:                  1 << 20,
+	RegisterRateLimitPerHour:      1000,
+	LoginRateLimitPerMinute:       1000,
+	CountryInfoRateLimitPerMinute: 1000,
 }
 
 func discardLogger() *slog.Logger {
@@ -234,6 +235,35 @@ func TestRoutesLimitLogin(t *testing.T) {
 		t.Fatalf("attempt over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
 	}
 	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+}
+
+func TestRoutesLimitCountryInfo(t *testing.T) {
+	options := testOptions
+	options.CountryInfoRateLimitPerMinute = 2
+	handler := Routes(Controllers{
+		HealthController:  controllers.NewHealthController(healthyChecker{}, discardLogger()),
+		CountryController: controllers.NewCountryController(unknownCountries{}, discardLogger()),
+	}, rejectingAuthenticator{}, discardLogger(), options)
+	send := func(path string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		return recorder
+	}
+
+	for i := range options.CountryInfoRateLimitPerMinute {
+		if recorder := send("/api/countries/ZZ?lang=en"); recorder.Code != http.StatusNotFound {
+			t.Fatalf("request %d: status = %d, want %d", i+1, recorder.Code, http.StatusNotFound)
+		}
+	}
+	recorder := send("/api/countries/ZZ?lang=en")
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("request over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+
+	if recorder := send("/api/health"); recorder.Code != http.StatusOK {
+		t.Fatalf("health after the country limit: status = %d, want %d", recorder.Code, http.StatusOK)
+	}
 }
 
 // TestPublicRoutesMatchTheContract keeps publicRoutes and openapi.yaml in

@@ -1,10 +1,11 @@
 /**
  * Country flags as SVG images (flag-icons package), served by the app: no request to an outside site, and they show on
- * Windows, which draws flag emojis as two letters. Only the URLs are bundled; the browser loads the flags shown.
+ * Windows, which draws flag emojis as two letters. Only the URLs are bundled; the browser loads the flags shown
+ * (`no-inline`: otherwise Vite puts the small SVGs, most flags, inside the JavaScript).
  */
 const FLAGS = import.meta.glob<string>('/node_modules/flag-icons/flags/4x3/*.svg', {
   eager: true,
-  query: '?url',
+  query: '?url&no-inline',
   import: 'default',
 })
 

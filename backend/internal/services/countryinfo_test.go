@@ -20,7 +20,8 @@ func (c fakeCatalog) Country(code string) (models.Country, bool) {
 	return country, ok
 }
 
-// fakeSummaries answers err if set, summary otherwise, and counts the calls.
+// fakeSummaries answers err if set, summary otherwise, and counts the calls. With hold set, the article titled
+// holdTitle answers only once hold is closed.
 type fakeSummaries struct {
 	mu          sync.Mutex
 	calls       int
@@ -28,14 +29,28 @@ type fakeSummaries struct {
 	err         error
 	gotTitle    string
 	gotLanguage string
+	hold        chan struct{}
+	holdTitle   string
 }
 
 func (f *fakeSummaries) Summary(_ context.Context, language, title string) (external.Summary, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.calls++
 	f.gotLanguage, f.gotTitle = language, title
+	hold := f.hold
+	f.mu.Unlock()
+	if hold != nil && title == f.holdTitle {
+		<-hold
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.summary, f.err
+}
+
+func (f *fakeSummaries) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
 }
 
 var (
@@ -216,5 +231,87 @@ func TestCountryInfoServiceKeepsNoArticleAnswers(t *testing.T) {
 	}
 	if summaries.calls != 1 {
 		t.Fatalf("calls = %d, want 1: \"no article\" is cached too", summaries.calls)
+	}
+}
+
+// A slow summary of France must hold neither the other countries nor a visitor who leaves.
+func TestCountryInfoServiceDoesNotWaitForASlowSummary(t *testing.T) {
+	summaries := &fakeSummaries{summary: franceSummary, hold: make(chan struct{}), holdTitle: "France"}
+	service, _ := newTestCountryInfoService(summaries)
+
+	gaveUp, cancel := context.WithCancel(context.Background())
+	cancel()
+	info, err := service.Find(gaveUp, "FR", "fr")
+	if err != nil || info.Summary.Status != SummaryUnavailable || info.Currencies[0] != "EUR" {
+		t.Fatalf("Find() = %+v, %v; want the facts at once, the summary unavailable", info, err)
+	}
+
+	other := make(chan CountryInfo, 1)
+	go func() {
+		info, _ := service.Find(context.Background(), "TV", "en")
+		other <- info
+	}()
+	select {
+	case info := <-other:
+		if info.Summary.Status != SummaryAvailable {
+			t.Fatalf("Tuvalu summary = %+v, want available", info.Summary)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Tuvalu waited for the slow summary of France")
+	}
+
+	// The fetch went on without the visitor: once it answers, France is served from the cache.
+	close(summaries.hold)
+	deadline := time.Now().Add(time.Second)
+	for findFrance(t, service).Summary.Status != SummaryAvailable {
+		if time.Now().After(deadline) {
+			t.Fatal("the summary of France never reached the cache")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if calls := summaries.callCount(); calls != 2 {
+		t.Fatalf("calls = %d, want 2: one for France, one for Tuvalu", calls)
+	}
+}
+
+func TestCountryInfoServiceSharesOneFetchBetweenSimultaneousRequests(t *testing.T) {
+	summaries := &fakeSummaries{summary: franceSummary, hold: make(chan struct{}), holdTitle: "France"}
+	service, _ := newTestCountryInfoService(summaries)
+
+	const requests = 5
+	results := make(chan CountryInfo, requests)
+	for range requests {
+		go func() {
+			info, _ := service.Find(context.Background(), "FR", "fr")
+			results <- info
+		}()
+	}
+	for summaries.callCount() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	close(summaries.hold)
+	for range requests {
+		if info := <-results; info.Summary.Status != SummaryAvailable {
+			t.Fatalf("summary = %+v, want available", info.Summary)
+		}
+	}
+	if calls := summaries.callCount(); calls != 1 {
+		t.Fatalf("calls = %d for %d simultaneous requests, want 1", calls, requests)
+	}
+}
+
+func TestCountryInfoServiceGivesUpWhenWikivoyageIsBusy(t *testing.T) {
+	summaries := &fakeSummaries{err: external.ErrBusy}
+	service, _ := newTestCountryInfoService(summaries)
+
+	if info := findFrance(t, service); info.Summary.Status != SummaryUnavailable {
+		t.Fatalf("summary = %+v, want unavailable", info.Summary)
+	}
+	summaries.mu.Lock()
+	summaries.err = nil
+	summaries.summary = franceSummary
+	summaries.mu.Unlock()
+	if info := findFrance(t, service); info.Summary.Status != SummaryAvailable {
+		t.Fatalf("summary = %+v once Wikivoyage is free, want available: a busy answer is not cached", info.Summary)
 	}
 }
