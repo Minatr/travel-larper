@@ -49,6 +49,7 @@ type Controllers struct {
 	*controllers.RegistrationController
 	*controllers.SessionController
 	*controllers.TwoFactorController
+	*controllers.AccountAdminController
 }
 
 // Compile-time check: a route of openapi.yaml without a controller method breaks the build instead of failing at
