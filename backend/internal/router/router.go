@@ -24,6 +24,7 @@ const (
 	registerRoute        = basePath + "/auth/register"
 	loginRoute           = basePath + "/auth/login"
 	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
+	countryInfoRoute     = basePath + "/countries/{code}"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -33,6 +34,9 @@ var publicRoutes = []string{
 	registerRoute,
 	loginRoute,
 	basePath + "/auth/logout",
+	// Like the globe: the country fact sheet is the app's shop window. Wikivoyage has no quota and the cache bounds its
+	// calls, so no session is needed (CLAUDE.md, Comptes et accès).
+	countryInfoRoute,
 }
 
 // anyStatusRoutes need a session but accept any account status, so the app can show an inactive account why it is
@@ -48,6 +52,7 @@ type Controllers struct {
 	*controllers.HealthController
 	*controllers.RegistrationController
 	*controllers.SessionController
+	*controllers.CountryController
 	*controllers.TwoFactorController
 }
 
@@ -67,6 +72,8 @@ type Options struct {
 	LoginRateLimitPerMinute  int
 	// TwoFactorRateLimitPerMinute applies to the route that checks a two-factor code.
 	TwoFactorRateLimitPerMinute int
+	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
+	CountryInfoRateLimitPerMinute int
 }
 
 // Routes builds the HTTP handler that maps every route of openapi.yaml to its controller method.
@@ -106,6 +113,7 @@ func Routes(
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(countryInfoRoute, options.CountryInfoRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),
 	})

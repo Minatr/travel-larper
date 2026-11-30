@@ -86,10 +86,14 @@ describe('AdminPage', () => {
   })
 
   it('asks an enrolled admin for a code, then opens the panel', async () => {
-    stubApi([adminWith('required')], { '/api/auth/totp/verify': () => new Response(null, { status: 204 }) })
+    const fetchMock = stubApi([adminWith('required')], {
+      '/api/auth/totp/verify': () => new Response(null, { status: 204 }),
+    })
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Two-factor authentication' })).toBeInTheDocument()
+    // The page reloads the user when it opens: answering after the code, it would bring back the old state.
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === ME_URL)).toHaveLength(2))
     enterCode('123456', 'Open the admin panel')
 
     expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
