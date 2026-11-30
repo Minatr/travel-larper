@@ -228,6 +228,9 @@ travel-larper/
 - Chaque fonctionnalité arrive avec ses tests : **le cas nominal et les accès refusés** (non connecté, compte en attente, non-membre du voyage, mauvais rôle).
 - En Go, tests en tableau (table-driven) quand il y a plusieurs cas.
 - La logique métier (services, planner, calculs Tricount et budget) est testée en priorité.
+- **Où va un test frontend** : la logique pure dans `src/lib/` ou `src/services/`, testée sous Node (projet `unit`), sans `window`, `document`, `localStorage` ni `requestAnimationFrame` ; ce qui en a besoin va ailleurs (projet `dom`, jsdom). Un module qui charge MapLibre s'exclut de `unit` dans `vite.config.ts`.
+- **Sortie des tests propre** : aucun `stderr`. Chaque appel réseau est simulé (`test/fetch.ts` : `stubFetch`, `ME_URL`, `visitorResponse()`) ; une erreur attendue masque son `console.error` dans le test. Pour afficher l'en-tête sans autre appel, ouvrir une adresse inconnue (`/does-not-exist`), pas `/status`, qui interroge `/api/health`.
+- **Après le merge de `main` dans une branche** : vérifier que ses nouveaux tests suivent ces règles.
 
 ### Qualité automatisée
 - **Backend** : golangci-lint v2 (`backend/.golangci.yml`) avec revive, errorlint, gosec, lll et les formateurs gofmt/goimports/golines.
