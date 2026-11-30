@@ -1,0 +1,41 @@
+package services
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+)
+
+// AdminInserter stores a new active admin, returns its id, and reports false when the email is already taken.
+type AdminInserter interface {
+	InsertAdmin(ctx context.Context, email, passwordHash string) (uuid.UUID, bool, error)
+}
+
+// AdminCreationService creates admin accounts. Only the create-admin command uses it: NO API route can make an admin.
+type AdminCreationService struct {
+	admins AdminInserter
+	hasher Hasher
+}
+
+// NewAdminCreationService creates an AdminCreationService.
+func NewAdminCreationService(admins AdminInserter, hasher Hasher) *AdminCreationService {
+	return &AdminCreationService{admins: admins, hasher: hasher}
+}
+
+// CreateAdmin validates the credentials like a registration, creates an active admin and returns its id, so that its
+// two-factor authentication can be set up right away.
+func (s *AdminCreationService) CreateAdmin(ctx context.Context, email, password string) (uuid.UUID, error) {
+	email, hash, err := prepareAccount(ctx, s.hasher, email, password)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("create admin: %w", err)
+	}
+	id, created, err := s.admins.InsertAdmin(ctx, email, hash)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("create admin: %w", err)
+	}
+	if !created {
+		return uuid.UUID{}, ErrEmailTaken
+	}
+	return id, nil
+}

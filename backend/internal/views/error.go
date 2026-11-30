@@ -38,6 +38,14 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusForbidden, "Your account was refused."
 	case api.ErrorCodeAccountSuspended:
 		return http.StatusForbidden, "Your account is suspended."
+	case api.ErrorCodeAdminRequired:
+		return http.StatusForbidden, "Only an admin can do this."
+	case api.ErrorCodeTwoFactorNotEnrolled:
+		return http.StatusForbidden, "Set up two-factor authentication to open the admin panel."
+	case api.ErrorCodeTwoFactorRequired:
+		return http.StatusForbidden, "Enter a two-factor code to open the admin panel."
+	case api.ErrorCodeInvalidTwoFactorCode:
+		return http.StatusBadRequest, "The code is incorrect or already used."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

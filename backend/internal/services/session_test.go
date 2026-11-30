@@ -12,7 +12,12 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
-const testIdleTimeout = 14 * 24 * time.Hour
+const (
+	testIdleTimeout       = 14 * 24 * time.Hour
+	testAdminVerification = 15 * time.Minute
+)
+
+var testSessionID = uuid.New()
 
 var testNow = time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 
@@ -35,9 +40,9 @@ func (s *fakeSessionStore) FindUserByEmail(_ context.Context, email string) (mod
 	return s.user, s.userFound, s.err
 }
 
-func (s *fakeSessionStore) CreateSession(_ context.Context, arg models.CreateSessionParams) error {
+func (s *fakeSessionStore) CreateSession(_ context.Context, arg models.CreateSessionParams) (uuid.UUID, error) {
 	s.created = &arg
-	return nil
+	return testSessionID, nil
 }
 
 func (s *fakeSessionStore) FindSessionUser(_ context.Context, _ []byte) (models.GetSessionUserRow, bool, error) {
@@ -84,13 +89,19 @@ func newTestSessionService(store SessionStore, verifier PasswordVerifier) *Sessi
 }
 
 func newTestSessionServiceWith(store SessionStore, verifier PasswordVerifier, attempts *LoginAttempts) *SessionService {
-	service := NewSessionService(store, verifier, attempts, testIdleTimeout)
+	service := NewSessionService(store, verifier, attempts, testIdleTimeout, testAdminVerification)
 	service.now = func() time.Time { return testNow }
 	return service
 }
 
 func TestSessionServiceLogin(t *testing.T) {
-	user := models.User{ID: uuid.New(), Email: "bob@example.com", PasswordHash: "hash", Status: "pending"}
+	user := models.User{
+		ID:           uuid.New(),
+		Email:        "bob@example.com",
+		PasswordHash: "hash",
+		Status:       "pending",
+		Role:         "admin",
+	}
 	errDatabase := errors.New("connection reset")
 
 	tests := []struct {
@@ -186,7 +197,15 @@ func assertOpenedSession(t *testing.T, store *fakeSessionStore, session Session,
 	if !session.ExpiresAt.Equal(wantExpiry) || !store.created.ExpiresAt.Equal(wantExpiry) {
 		t.Fatalf("expiry = %v, want %v", session.ExpiresAt, wantExpiry)
 	}
-	if session.User != (SessionUser{ID: user.ID, Email: user.Email, Status: user.Status}) {
+	wantUser := SessionUser{
+		ID:        user.ID,
+		Email:     user.Email,
+		Status:    user.Status,
+		Role:      user.Role,
+		SessionID: testSessionID,
+		TwoFactor: TwoFactorNotEnrolled,
+	}
+	if session.User != wantUser {
 		t.Fatalf("user = %+v, want %+v", session.User, user)
 	}
 }
@@ -275,6 +294,7 @@ func TestSessionServiceAuthenticate(t *testing.T) {
 		UserID:    uuid.New(),
 		Email:     "bob@example.com",
 		Status:    "active",
+		Role:      "admin",
 	}
 	errDatabase := errors.New("connection reset")
 
@@ -324,7 +344,15 @@ func TestSessionServiceAuthenticate(t *testing.T) {
 			if tt.wantErr != nil {
 				return
 			}
-			if session.User != (SessionUser{ID: row.UserID, Email: row.Email, Status: row.Status}) {
+			wantUser := SessionUser{
+				ID:        row.UserID,
+				Email:     row.Email,
+				Status:    row.Status,
+				Role:      row.Role,
+				SessionID: row.SessionID,
+				TwoFactor: TwoFactorNotEnrolled,
+			}
+			if session.User != wantUser {
 				t.Fatalf("user = %+v, want the session user", session.User)
 			}
 			if session.Renewed != tt.wantRenewed || (store.extended != nil) != tt.wantRenewed {

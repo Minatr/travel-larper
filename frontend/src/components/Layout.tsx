@@ -1,11 +1,11 @@
-import { Ban, CircleX, Hourglass, LogIn, LogOut } from 'lucide-react'
+import { Ban, CircleX, Hourglass, LogIn, LogOut, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useMatch } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { cn } from '../lib/utils.ts'
-import { ACCOUNT_PATH, type InactiveAccountStatus } from '../models/auth.ts'
+import { ACCOUNT_PATH, ADMIN_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 import { AuthProvider } from './AuthProvider.tsx'
 import { HeaderContext } from './headerContext.ts'
 import { LanguageSwitcher } from './LanguageSwitcher.tsx'
@@ -89,6 +89,11 @@ function AccountAction() {
     case 'authenticated':
       return (
         <>
+          {state.user.role === 'admin' && (
+            <Link to={ADMIN_PATH} className={headerLabelClass}>
+              <AccountLabel icon={<ShieldCheck />} text={t('nav.admin')} />
+            </Link>
+          )}
           {state.user.status !== 'active' && <AccountStatusBadge status={state.user.status} />}
           <button type="button" onClick={() => void signOut()} className={headerLabelClass}>
             <AccountLabel icon={<LogOut />} text={t('nav.logout')} />

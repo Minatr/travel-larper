@@ -39,15 +39,7 @@ func NewRegistrationService(users UserInserter, hasher Hasher) *RegistrationServ
 
 // Register validates the credentials and creates a pending account.
 func (s *RegistrationService) Register(ctx context.Context, email, password string) error {
-	email, err := normalizeEmail(email)
-	if err != nil {
-		return err
-	}
-	if err := checkPassword(password); err != nil {
-		return err
-	}
-
-	hash, err := s.hasher.Hash(ctx, password)
+	email, hash, err := prepareAccount(ctx, s.hasher, email, password)
 	if err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
@@ -59,6 +51,22 @@ func (s *RegistrationService) Register(ctx context.Context, email, password stri
 		return ErrEmailTaken
 	}
 	return nil
+}
+
+// prepareAccount validates the credentials of a new account and returns its normalized email and password hash.
+func prepareAccount(ctx context.Context, hasher Hasher, email, password string) (string, string, error) {
+	email, err := normalizeEmail(email)
+	if err != nil {
+		return "", "", err
+	}
+	if err := checkPassword(password); err != nil {
+		return "", "", err
+	}
+	hash, err := hasher.Hash(ctx, password)
+	if err != nil {
+		return "", "", err
+	}
+	return email, hash, nil
 }
 
 // normalizeEmail accepts a bare address only: "Bob <bob@example.com>" is valid for net/mail but not as an account

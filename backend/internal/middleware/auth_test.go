@@ -215,3 +215,103 @@ func TestRequireActiveAccountWithoutSessionUser(t *testing.T) {
 
 	assertError(t, recorder, http.StatusInternalServerError, api.ErrorCodeInternalError)
 }
+
+func TestRequireAdmin(t *testing.T) {
+	// An empty wantCode means 200.
+	tests := []struct {
+		name      string
+		role      string
+		twoFactor string
+		path      string
+		wantCode  api.ErrorCode
+	}{
+		{
+			name:      "verified admin, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorVerified,
+			path:      "/admin/users",
+		},
+		{
+			name:      "admin without a code, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorRequired,
+			path:      "/admin/users",
+			wantCode:  api.ErrorCodeTwoFactorRequired,
+		},
+		{
+			name:      "admin not enrolled, admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorNotEnrolled,
+			path:      "/admin/users",
+			wantCode:  api.ErrorCodeTwoFactorNotEnrolled,
+		},
+		{
+			name:      "admin without a code, other route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorRequired,
+			path:      "/private",
+		},
+		{
+			name:     "user, admin route",
+			role:     services.RoleUser,
+			path:     "/admin/users",
+			wantCode: api.ErrorCodeAdminRequired,
+		},
+		{
+			name:      "verified admin, exact admin route",
+			role:      services.RoleAdmin,
+			twoFactor: services.TwoFactorVerified,
+			path:      "/admin",
+		},
+		{
+			name:     "user, exact admin route",
+			role:     services.RoleUser,
+			path:     "/admin",
+			wantCode: api.ErrorCodeAdminRequired,
+		},
+		{name: "user, route that only starts like admin", role: services.RoleUser, path: "/administrator"},
+		{name: "user, other route", role: services.RoleUser, path: "/private"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authenticator := &fakeAuthenticator{session: services.Session{
+				Token:     "token",
+				ExpiresAt: time.Now().Add(time.Hour),
+				User: services.SessionUser{
+					ID:        uuid.New(),
+					Email:     "bob@example.com",
+					Role:      tt.role,
+					TwoFactor: tt.twoFactor,
+				},
+			}}
+			router := chi.NewRouter()
+			protected := router.With(
+				RequireSession(nil, authenticator, true, discardLogger()),
+				RequireAdmin("/admin", discardLogger()),
+			)
+			for _, path := range []string{"/admin", "/admin/users", "/administrator", "/private"} {
+				protected.Get(path, okHandler)
+			}
+
+			recorder := send(router, tt.path, "token")
+
+			if tt.wantCode != "" {
+				assertError(t, recorder, http.StatusForbidden, tt.wantCode)
+				return
+			}
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+		})
+	}
+}
+
+func TestRequireAdminWithoutSessionUser(t *testing.T) {
+	router := chi.NewRouter()
+	router.With(RequireAdmin("/admin", discardLogger())).Get("/admin/users", okHandler)
+
+	recorder := send(router, "/admin/users", "")
+
+	assertError(t, recorder, http.StatusInternalServerError, api.ErrorCodeInternalError)
+}

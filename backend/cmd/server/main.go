@@ -109,7 +109,9 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	loginAttempts := services.NewLoginAttempts(
 		cfg.LoginFailuresPerAccountPerHour, config.LoginFailureWindow, cfg.MaxTrackedLoginAccounts,
 	)
-	sessionService := services.NewSessionService(queries, passwordHasher, loginAttempts, cfg.SessionIdleTimeout)
+	sessionService := services.NewSessionService(
+		queries, passwordHasher, loginAttempts, cfg.SessionIdleTimeout, cfg.AdminVerificationDuration,
+	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
 
 	countryController, err := buildCountryController(logger)
@@ -117,19 +119,28 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 		return nil, err
 	}
 
+	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
+	twoFactorAttempts := services.NewLoginAttempts(
+		cfg.TwoFactorFailuresPerAccountPerHour, config.TwoFactorFailureWindow, cfg.MaxTrackedLoginAccounts,
+	)
+	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
+	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
+
 	handlers := router.Controllers{
 		HealthController:       healthController,
 		RegistrationController: registrationController,
 		SessionController:      sessionController,
 		CountryController:      countryController,
+		TwoFactorController:    twoFactorController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
-		RateLimitPerMinute:       cfg.RateLimitPerMinute,
-		MaxBodyBytes:             cfg.MaxBodyBytes,
-		HSTS:                     cfg.Production,
-		SecureCookies:            cfg.Production,
-		RegisterRateLimitPerHour: cfg.RegisterRateLimitPerHour,
-		LoginRateLimitPerMinute:  cfg.LoginRateLimitPerMinute,
+		RateLimitPerMinute:          cfg.RateLimitPerMinute,
+		MaxBodyBytes:                cfg.MaxBodyBytes,
+		HSTS:                        cfg.Production,
+		SecureCookies:               cfg.Production,
+		RegisterRateLimitPerHour:    cfg.RegisterRateLimitPerHour,
+		LoginRateLimitPerMinute:     cfg.LoginRateLimitPerMinute,
+		TwoFactorRateLimitPerMinute: cfg.TwoFactorRateLimitPerMinute,
 	}), nil
 }
 

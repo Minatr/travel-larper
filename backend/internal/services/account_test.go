@@ -30,3 +30,22 @@ func TestCheckAccountActiveRefusesAnUnknownStatus(t *testing.T) {
 		t.Fatal("CheckAccountActive(unknown status) = nil, want an error")
 	}
 }
+
+func TestCheckAdmin(t *testing.T) {
+	tests := []struct {
+		role    string
+		wantErr error
+	}{
+		{role: RoleAdmin, wantErr: nil},
+		{role: RoleUser, wantErr: ErrAdminRequired},
+		{role: "", wantErr: ErrAdminRequired},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.role, func(t *testing.T) {
+			if err := CheckAdmin(tt.role); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("CheckAdmin(%q) = %v, want %v", tt.role, err, tt.wantErr)
+			}
+		})
+	}
+}

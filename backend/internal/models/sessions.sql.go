@@ -12,9 +12,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const createSession = `-- name: CreateSession :exec
+const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (user_id, token_hash, expires_at)
 VALUES ($1, $2, $3)
+RETURNING id
 `
 
 type CreateSessionParams struct {
@@ -23,9 +24,11 @@ type CreateSessionParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession, arg.UserID, arg.TokenHash, arg.ExpiresAt)
-	return err
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createSession, arg.UserID, arg.TokenHash, arg.ExpiresAt)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
@@ -64,18 +67,22 @@ func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) er
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT sessions.id AS session_id, sessions.expires_at, users.id AS user_id, users.email, users.status
+SELECT sessions.id AS session_id, sessions.expires_at, sessions.admin_verified_at,
+  users.id AS user_id, users.email, users.status, users.role, users.totp_enabled_at
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now()
 `
 
 type GetSessionUserRow struct {
-	SessionID uuid.UUID
-	ExpiresAt time.Time
-	UserID    uuid.UUID
-	Email     string
-	Status    string
+	SessionID       uuid.UUID
+	ExpiresAt       time.Time
+	AdminVerifiedAt *time.Time
+	UserID          uuid.UUID
+	Email           string
+	Status          string
+	Role            string
+	TotpEnabledAt   *time.Time
 }
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
@@ -84,9 +91,22 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	err := row.Scan(
 		&i.SessionID,
 		&i.ExpiresAt,
+		&i.AdminVerifiedAt,
 		&i.UserID,
 		&i.Email,
 		&i.Status,
+		&i.Role,
+		&i.TotpEnabledAt,
 	)
 	return i, err
+}
+
+const verifyAdminSession = `-- name: VerifyAdminSession :exec
+UPDATE sessions SET admin_verified_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) VerifyAdminSession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, verifyAdminSession, id)
+	return err
 }
