@@ -36,3 +36,13 @@ var (
 
 // ErrAdminRequired is returned when a user who is not an admin asks for an admin action.
 var ErrAdminRequired = errors.New("admin required")
+
+// Two-factor authentication errors of the admins.
+var (
+	ErrTwoFactorNotEnrolled     = errors.New("two-factor authentication not enrolled")
+	ErrTwoFactorRequired        = errors.New("two-factor code required")
+	ErrTwoFactorAlreadyEnrolled = errors.New("two-factor authentication already enrolled")
+	ErrInvalidTwoFactorCode     = errors.New("invalid two-factor code")
+	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
+	ErrAdminNotFound            = errors.New("admin not found")
+)

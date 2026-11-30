@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
 import type { CurrentUser } from '../models/auth.ts'
@@ -30,9 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  function signedIn(user: CurrentUser) {
+  // Stable, so an effect can depend on it without running again at each render.
+  const signedIn = useCallback((user: CurrentUser) => {
     setState({ status: 'authenticated', user })
-  }
+  }, [])
 
   // Anonymous even when the logout fails: the server clears the cookie
   async function signOut() {

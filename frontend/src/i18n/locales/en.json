@@ -54,7 +54,7 @@
   "nav": {
     "login": "Log in",
     "logout": "Log out",
-    "admin": "Admin"
+    "admin": "Administration"
   },
   "register": {
     "title": "Create an account",
@@ -96,7 +96,21 @@
   },
   "admin": {
     "title": "Administration",
-    "empty": "Account management will appear here."
+    "empty": "Account management will appear here.",
+    "twoFactor": {
+      "notEnrolledTitle": "Two-factor authentication not set up",
+      "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
+      "verifyTitle": "Two-factor authentication",
+      "verifyIntro": "Enter the 6-digit code that your authenticator app shows for Travel Larper.",
+      "verify": "Open the admin panel",
+      "code": "Code from the app",
+      "errors": {
+        "invalidCode": "This code is incorrect or already used. Wait for the next one.",
+        "rateLimited": "Too many attempts. Please try again later.",
+        "unreachable": "The server cannot be reached. Check your connection and try again.",
+        "generic": "Something went wrong. Please try again."
+      }
+    }
   },
   "account": {
     "badge": {

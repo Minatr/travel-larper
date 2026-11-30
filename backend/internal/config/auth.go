@@ -11,6 +11,11 @@ const (
 	maxTrackedLoginAccounts = 10_000
 	// 2 weeks
 	defaultSessionIdleTimeoutHours = 14 * 24
+	// Fixed, not renewed by activity: the admin panel needs a new code after it.
+	defaultAdminVerificationMinutes = 15
+	// A 6-digit code has a million values: 5 tries a minute per IP and 10 failures an hour per account
+	twoFactorRateLimitPerMinute        = 5
+	twoFactorFailuresPerAccountPerHour = 10
 	// About 76 MiB of argon2id memory at most with the parameters below.
 	maxConcurrentPasswordHashes = 4
 
@@ -24,6 +29,12 @@ const (
 
 // LoginFailureWindow is how long the failed logins of an account count.
 const LoginFailureWindow = time.Hour
+
+// TwoFactorFailureWindow is how long the wrong two-factor codes of an account count.
+const TwoFactorFailureWindow = time.Hour
+
+// TwoFactorIssuer is the name the authenticator apps show next to the account.
+const TwoFactorIssuer = "Travel Larper"
 
 // Argon2Params holds the argon2id cost settings.
 type Argon2Params struct {

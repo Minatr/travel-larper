@@ -54,7 +54,7 @@
   "nav": {
     "login": "Se connecter",
     "logout": "Se déconnecter",
-    "admin": "Admin"
+    "admin": "Administration"
   },
   "register": {
     "title": "Créer un compte",
@@ -96,7 +96,21 @@
   },
   "admin": {
     "title": "Administration",
-    "empty": "La gestion des comptes apparaîtra ici."
+    "empty": "La gestion des comptes apparaîtra ici.",
+    "twoFactor": {
+      "notEnrolledTitle": "Double authentification non configurée",
+      "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
+      "verifyTitle": "Double authentification",
+      "verifyIntro": "Saisis le code à 6 chiffres que ton application d'authentification affiche pour Travel Larper.",
+      "verify": "Ouvrir le panneau",
+      "code": "Code de l'application",
+      "errors": {
+        "invalidCode": "Ce code est incorrect ou déjà utilisé. Attends le suivant.",
+        "rateLimited": "Trop de tentatives. Réessaie plus tard.",
+        "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
+        "generic": "Une erreur s'est produite. Réessaie."
+      }
+    }
   },
   "account": {
     "badge": {

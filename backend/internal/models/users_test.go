@@ -69,7 +69,7 @@ func TestInsertAdmin(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()
 
-	created, err := queries.InsertAdmin(ctx, "admin@example.com", "hash")
+	id, created, err := queries.InsertAdmin(ctx, "admin@example.com", "hash")
 	if err != nil || !created {
 		t.Fatalf("insert admin = %v, %v, want true, nil", created, err)
 	}
@@ -77,11 +77,11 @@ func TestInsertAdmin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get admin: %v", err)
 	}
-	if admin.Role != "admin" || admin.Status != "active" {
-		t.Fatalf("role, status = %q, %q, want admin, active", admin.Role, admin.Status)
+	if admin.ID != id || admin.Role != "admin" || admin.Status != "active" {
+		t.Fatalf("id, role, status = %v, %q, %q, want %v, admin, active", admin.ID, admin.Role, admin.Status, id)
 	}
 
-	created, err = queries.InsertAdmin(ctx, "Admin@Example.com", "hash")
+	_, created, err = queries.InsertAdmin(ctx, "Admin@Example.com", "hash")
 	if err != nil || created {
 		t.Fatalf("insert with a taken email = %v, %v, want false, nil", created, err)
 	}

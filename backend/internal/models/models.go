@@ -11,19 +11,23 @@ import (
 )
 
 type Session struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	TokenHash       []byte
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	AdminVerifiedAt *time.Time
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	Status       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	Role         string
+	ID            uuid.UUID
+	Email         string
+	PasswordHash  string
+	Status        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Role          string
+	TotpSecret    *string
+	TotpEnabledAt *time.Time
+	TotpLastStep  *int64
 }

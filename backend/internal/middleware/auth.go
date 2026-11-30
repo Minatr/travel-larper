@@ -84,8 +84,9 @@ func RequireActiveAccount(
 	}
 }
 
-// RequireAdmin answers 403 on every admin route (see IsAdminRoute) when the session user is not an admin, so a new
-// admin route is closed to users without being listed anywhere. It runs after RequireSession.
+// RequireAdmin answers 403 on every admin route (see IsAdminRoute) unless the session user is an admin who entered a
+// two-factor code recently, so a new admin route is protected without being listed anywhere. It runs after
+// RequireSession.
 func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -99,8 +100,8 @@ func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) ht
 				views.WriteError(w, logger, api.ErrorCodeInternalError)
 				return
 			}
-			if err := services.CheckAdmin(user.Role); err != nil {
-				views.WriteError(w, logger, api.ErrorCodeAdminRequired)
+			if err := services.CheckAdminAccess(user); err != nil {
+				writeAdminAccessError(w, logger, err)
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -112,6 +113,17 @@ func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) ht
 // /api/administrator is not.
 func IsAdminRoute(route, adminPrefix string) bool {
 	return route == adminPrefix || strings.HasPrefix(route, adminPrefix+"/")
+}
+
+func writeAdminAccessError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	switch {
+	case errors.Is(err, services.ErrAdminRequired):
+		views.WriteError(w, logger, api.ErrorCodeAdminRequired)
+	case errors.Is(err, services.ErrTwoFactorNotEnrolled):
+		views.WriteError(w, logger, api.ErrorCodeTwoFactorNotEnrolled)
+	default:
+		views.WriteError(w, logger, api.ErrorCodeTwoFactorRequired)
+	}
 }
 
 func writeAccountError(w http.ResponseWriter, logger *slog.Logger, err error) {

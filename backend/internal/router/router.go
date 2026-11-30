@@ -21,8 +21,9 @@ const basePath = "/api"
 
 // Chi patterns of the routes that get their own rate limit.
 const (
-	registerRoute = basePath + "/auth/register"
-	loginRoute    = basePath + "/auth/login"
+	registerRoute        = basePath + "/auth/register"
+	loginRoute           = basePath + "/auth/login"
+	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -47,6 +48,7 @@ type Controllers struct {
 	*controllers.HealthController
 	*controllers.RegistrationController
 	*controllers.SessionController
+	*controllers.TwoFactorController
 }
 
 // Compile-time check: a route of openapi.yaml without a controller method breaks the build instead of failing at
@@ -63,6 +65,8 @@ type Options struct {
 
 	RegisterRateLimitPerHour int
 	LoginRateLimitPerMinute  int
+	// TwoFactorRateLimitPerMinute applies to the route that checks a two-factor code.
+	TwoFactorRateLimitPerMinute int
 }
 
 // Routes builds the HTTP handler that maps every route of openapi.yaml to its controller method.
@@ -101,6 +105,7 @@ func Routes(
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),
 	})

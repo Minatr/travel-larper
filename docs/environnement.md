@@ -58,6 +58,8 @@ Le schéma évolue par fichiers numérotés dans `backend/migrations/` (format g
 
 Un admin est un utilisateur qui accède aussi au panneau d'administration. Aucune route de l'API ne peut en créer un : `make create-admin` lance la commande `backend/cmd/create-admin`, qui demande l'e-mail puis deux fois le mot de passe, sans l'afficher (rien ne reste dans l'historique du shell). Le compte est créé actif. Seule une personne qui a accès au serveur et à sa base peut donc créer un admin.
 
+Le panneau d'administration demande en plus un code de double authentification (TOTP), avec n'importe quelle appli d'authentification (Microsoft Authenticator, Google Authenticator, Aegis…). Le téléphone s'associe **uniquement sur le serveur**, pour qu'un mot de passe volé ne suffise pas à associer celui d'un attaquant : `make create-admin` affiche un QR code dans le terminal (ou la clé à saisir), que l'admin scanne avant de taper un premier code. Ensuite, chaque code ouvre le panneau pour 15 minutes fixes (`ADMIN_VERIFICATION_MINUTES`). Un admin qui a perdu son téléphone : `make reset-admin-2fa` (demande son e-mail) efface sa double authentification et associe le nouveau téléphone de la même façon. En local, l'admin du seed a déjà la double authentification, avec la clé publique `JBSWY3DPEHPK3PXP` à saisir dans l'appli (pour une base créée avant cette clé : `make db-reset` puis `make db-seed`).
+
 ### PostGIS
 
 L'image contient PostGIS mais l'extension n'est pas activée d'office : la première migration qui stocke des positions l'active avec `CREATE EXTENSION IF NOT EXISTS postgis`. Ainsi, son activation est versionnée avec le reste du schéma.
@@ -82,6 +84,7 @@ Un volume créé par l'ancienne image `postgis/postgis` n'est pas compatible ave
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | backend | limite de tentatives de connexion par IP, contre les essais de mots de passe en série (défaut 5/min) ; vide = défaut |
 | `LOGIN_FAILURES_PER_ACCOUNT_PER_HOUR` | backend | échecs de connexion tolérés par compte en une heure, toutes IP confondues ; au-delà, le compte est bloqué jusqu'à la fin de l'heure, contre les essais depuis de nombreuses IP (défaut 10) ; vide = défaut |
 | `SESSION_IDLE_TIMEOUT_HOURS` | backend | une session expire après cette durée sans activité ; elle est prolongée à chaque utilisation (défaut 336 h, soit 14 jours) ; vide = défaut |
+| `ADMIN_VERIFICATION_MINUTES` | backend | durée d'accès au panneau d'administration après un code de double authentification, fixe et jamais prolongée (défaut 15 min) ; vide = défaut |
 
 ## 4. Vers la production
 

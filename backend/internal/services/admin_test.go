@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 type fakeAdminInserter struct {
@@ -12,9 +14,14 @@ type fakeAdminInserter struct {
 	insertedHash  string
 }
 
-func (f *fakeAdminInserter) InsertAdmin(_ context.Context, email, passwordHash string) (bool, error) {
+var testAdminID = uuid.New()
+
+func (f *fakeAdminInserter) InsertAdmin(_ context.Context, email, passwordHash string) (uuid.UUID, bool, error) {
 	f.insertedEmail, f.insertedHash = email, passwordHash
-	return !f.taken, nil
+	if f.taken {
+		return uuid.UUID{}, false, nil
+	}
+	return testAdminID, true, nil
 }
 
 func TestAdminCreationServiceCreateAdmin(t *testing.T) {
@@ -36,13 +43,16 @@ func TestAdminCreationServiceCreateAdmin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			admins := &fakeAdminInserter{taken: tt.taken}
 
-			err := NewAdminCreationService(
+			id, err := NewAdminCreationService(
 				admins,
 				fakeHasher{},
 			).CreateAdmin(context.Background(), tt.email, tt.password)
 
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("CreateAdmin() error = %v, want %v", err, tt.wantErr)
+			}
+			if wantID := tt.wantErr == nil; (id == testAdminID) != wantID {
+				t.Fatalf("CreateAdmin() id = %v, want the new admin id: %v", id, wantID)
 			}
 			if tt.wantEmail != "" &&
 				(admins.insertedEmail != tt.wantEmail || admins.insertedHash != "hashed:"+tt.password) {

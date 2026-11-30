@@ -1,4 +1,4 @@
-import { Ban, CircleX, Hourglass, LogIn, LogOut, Shield } from 'lucide-react'
+import { Ban, CircleX, Hourglass, LogIn, LogOut, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useMatch } from 'react-router'
@@ -91,7 +91,7 @@ function AccountAction() {
         <>
           {state.user.role === 'admin' && (
             <Link to={ADMIN_PATH} className={headerLabelClass}>
-              <AccountLabel icon={<Shield />} text={t('nav.admin')} />
+              <AccountLabel icon={<ShieldCheck />} text={t('nav.admin')} />
             </Link>
           )}
           {state.user.status !== 'active' && <AccountStatusBadge status={state.user.status} />}
