@@ -7,7 +7,7 @@ import { routes } from '../routes.ts'
 import { stubFetch } from '../test/fetch.ts'
 
 function userWith(status: AccountStatus): CurrentUser {
-  return { id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60', email: 'bob@example.com', status }
+  return { id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60', displayName: 'Bob', email: 'bob@example.com', status }
 }
 
 function renderAt(path: string) {
@@ -23,15 +23,26 @@ describe('AccountPage', () => {
   })
 
   it.each([
-    ['pending', 'Account pending approval', 'Pending'],
-    ['refused', 'Account refused', 'Refused'],
-    ['suspended', 'Account suspended', 'Suspended'],
-  ] as const)('tells a %s account why it is blocked', async (status, title, badge) => {
+    ['pending', 'Pending'],
+    ['refused', 'Refused'],
+    ['suspended', 'Suspended'],
+  ] as const)('stamps a %s account with its status', async (status, stamp) => {
     stubFetch(new Response(null, { status: 204 }), userWith(status))
     renderAt('/account')
 
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: badge })).toHaveAttribute('href', '/account')
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    expect(within(tag).getByText(stamp)).toBeInTheDocument()
+    expect(within(tag).getByText('bob@example.com')).toBeInTheDocument()
+  })
+
+  it('closes on the globe', async () => {
+    stubFetch(new Response(null, { status: 204 }), userWith('pending'))
+    const router = renderAt('/account')
+
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
   it('sends a visitor to the login page, then back here', async () => {
@@ -42,22 +53,19 @@ describe('AccountPage', () => {
     expect(router.state.location.search).toBe('?redirect=/account')
   })
 
-  it('sends an active account to the home page, with no status badge', async () => {
+  it('sends an active account to the home page', async () => {
     stubFetch(new Response(null, { status: 204 }), userWith('active'))
     const router = renderAt('/account')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    await screen.findByRole('button', { name: 'Log out' })
-    expect(screen.queryByRole('link', { name: 'Pending' })).not.toBeInTheDocument()
   })
 
   it('logs out to the home page', async () => {
     const fetchMock = stubFetch(new Response(null, { status: 204 }), userWith('pending'))
     const router = renderAt('/account')
 
-    // The header has its own log out button.
-    const card = await screen.findByRole('region', { name: 'Account pending approval' })
-    fireEvent.click(within(card).getByRole('button', { name: 'Log out' }))
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')

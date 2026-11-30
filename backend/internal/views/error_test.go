@@ -17,6 +17,7 @@ func TestWriteError(t *testing.T) {
 		wantStatus int
 	}{
 		{code: api.ErrorCodeInvalidParameter, wantStatus: http.StatusBadRequest},
+		{code: api.ErrorCodeInvalidDisplayName, wantStatus: http.StatusBadRequest},
 		{code: api.ErrorCodeAccountPending, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeAccountRefused, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeAccountSuspended, wantStatus: http.StatusForbidden},

@@ -94,7 +94,8 @@
 
 ### Langue
 - Anglais par défaut, français disponible. **Aucun texte affiché en dur** : tout passe par react-i18next.
-- Les textes sont dans `frontend/src/i18n/locales/en.json` (la référence) et `fr.json`, rangés par écran (`health.title`, `notFound.message`…). Chaque nouveau texte est ajouté **dans les deux langues** : un test vérifie que les deux fichiers ont les mêmes clés, et les clés sont typées (une clé inexistante ne compile pas). Un sélecteur EN | FR dans l'en-tête permet de changer de langue ; le choix est mémorisé dans le navigateur (`localStorage`) et sera synchronisé avec le profil quand les comptes existeront. Sans choix, la langue du navigateur est utilisée, avec repli sur l'anglais.
+- Les textes sont dans `frontend/src/i18n/locales/en.json` (la référence) et `fr.json`, rangés par écran (`health.title`, `notFound.message`…). Chaque nouveau texte est ajouté **dans les deux langues** : un test vérifie que les deux fichiers ont les mêmes clés, et les clés sont typées (une clé inexistante ne compile pas). **Pas de sélecteur de langue à l'écran** : un visiteur a la langue de son navigateur, avec repli sur l'anglais ; un utilisateur connecté la choisira dans les préférences de son profil (TL-25), qui gagnera à la connexion. Un choix mémorisé dans le navigateur (`localStorage`, ancien sélecteur) reste lu d'ici là.
+- **Tutoiement** dans tous les textes français : interface, erreurs et e-mails.
 
 ---
 
@@ -250,7 +251,7 @@ travel-larper/
 | Rôle | Où | Couleur |
 | --- | --- | --- |
 | **Fond** | espace, globe, cartes, pages | graphite et bleu nuit (tableaux ci-dessous) |
-| **Papier** | étiquettes, panneaux, en-tête (logo, langue, recherche), formulaires | crème `#efe9dc`, texte `#17191e`, texte secondaire `#6a6252` |
+| **Papier** | étiquettes, panneaux, en-tête (logo, compte, recherche), formulaires | crème `#efe9dc`, texte `#17191e`, texte secondaire `#6a6252` |
 | **Encre** | détails imprimés **décoratifs** : petites étiquettes en capitales, étoile de priorité, œillet, liseré, code-barres | orange brûlé `#a8450f` (contraste 5:1 sur le papier : lisible pour les petites mentions) |
 | **Action** | boutons | noir `#0d0f13`, texte crème ; la flèche éventuelle prend l'encre |
 | **Sélection** | pays soulevé, contour de focus clavier, élément actif sur une carte | turquoise `#2dd4bf` |
@@ -286,6 +287,8 @@ Les valeurs vivent dans `frontend/src/index.css` (variables shadcn/ui), `fronten
 | Papier (`--card`) | `#efe9dc` |
 | Texte sur papier (`--card-foreground`) | `#17191e` |
 | Texte secondaire sur papier (`--card-muted-foreground`) | `#6a6252` |
+| Champ de saisie sur papier (`--field`) | `#fbf8f1` (papier plus clair) |
+| Erreur sur papier (`--destructive`) | `#b42318` (rouge, distinct de l'encre ; 5,6:1 sur le papier) |
 | Encre (`--ink`) | `#a8450f` |
 | Action (`--primary`) | `#0d0f13`, texte `#efe9dc` (`--primary-foreground`) |
 | Sélection (`--ring`, `--selection`) | `#2dd4bf`, texte `#04201c` |
@@ -343,6 +346,7 @@ Carte d'un pays (style sombre d'OpenFreeMap recoloré, détail couche par couche
 - **Corriger franchement** les idées et proposer des améliorations, puis laisser l'équipe trancher. Ne pas prendre de décision d'architecture à sa place.
 - **Une courte spec avant chaque fonctionnalité** (routes, tables, cas d'erreur), validée avant d'écrire le code.
 - Avancer **petit à petit** : ne faire que ce que le ticket demande, sans sur-anticiper (pas de routes, de tables, de dépendances ou de code d'exemple « pour plus tard »).
+- **Vérifier vite, tester chez le développeur** : après une modification, Claude ne lance que les vérifications rapides sur les fichiers touchés (types, Prettier, ESLint) ; les tests passent par `make check`, lancé par le développeur avant chaque commit (bien plus rapide sur sa machine que dans l'environnement de Claude), qui colle seulement le bloc d'un échec. Claude ne lance un test lui-même que pour ce que ces vérifications ne voient pas (sortie `stderr`, comportement précis), en prévenant que ça prend une ou deux minutes.
 - **Ne jamais modifier la configuration Git globale, les clés SSH ni les comptes** : les développeurs s'en occupent eux-mêmes. Proposer plutôt des réglages au niveau du dépôt.
 - Ne jamais committer de secret ; ne jamais pousser directement sur `main`.
 - Respecter toutes les règles ci-dessus (MVC, centimes entiers, vérification d'appartenance au voyage, i18n, commentaires) et le signaler quand une demande les contredit.
