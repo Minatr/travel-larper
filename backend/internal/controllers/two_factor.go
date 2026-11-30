@@ -12,14 +12,12 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/views"
 )
 
-// TwoFactorManager enrolls the admins in two-factor authentication and verifies their codes.
+// TwoFactorManager verifies the two-factor codes of the admins.
 type TwoFactorManager interface {
-	StartEnrollment(ctx context.Context, user services.SessionUser) (services.TwoFactorEnrollment, error)
-	ConfirmEnrollment(ctx context.Context, user services.SessionUser, code string) error
 	Verify(ctx context.Context, user services.SessionUser, code string) error
 }
 
-// TwoFactorController serves the two-factor routes of the admins.
+// TwoFactorController serves the two-factor route of the admins; the enrollment only runs on the server.
 type TwoFactorController struct {
 	twoFactor TwoFactorManager
 	logger    *slog.Logger
@@ -30,41 +28,8 @@ func NewTwoFactorController(twoFactor TwoFactorManager, logger *slog.Logger) *Tw
 	return &TwoFactorController{twoFactor: twoFactor, logger: logger}
 }
 
-// StartTwoFactorEnrollment answers with a new secret to scan.
-func (c *TwoFactorController) StartTwoFactorEnrollment(w http.ResponseWriter, r *http.Request) {
-	user, ok := c.sessionUser(w, r)
-	if !ok {
-		return
-	}
-	enrollment, err := c.twoFactor.StartEnrollment(r.Context(), user)
-	if err != nil {
-		c.writeError(w, "start two-factor enrollment", err)
-		return
-	}
-	views.WriteJSON(
-		w,
-		c.logger,
-		http.StatusOK,
-		views.NewTwoFactorEnrollment(enrollment.Secret, enrollment.URI, enrollment.QRCode),
-	)
-}
-
-// ConfirmTwoFactorEnrollment enables two-factor authentication with a first code.
-func (c *TwoFactorController) ConfirmTwoFactorEnrollment(w http.ResponseWriter, r *http.Request) {
-	c.withCode(w, r, "confirm two-factor enrollment", c.twoFactor.ConfirmEnrollment)
-}
-
 // VerifyTwoFactorCode verifies the session with a code.
 func (c *TwoFactorController) VerifyTwoFactorCode(w http.ResponseWriter, r *http.Request) {
-	c.withCode(w, r, "verify two-factor code", c.twoFactor.Verify)
-}
-
-func (c *TwoFactorController) withCode(
-	w http.ResponseWriter,
-	r *http.Request,
-	action string,
-	check func(ctx context.Context, user services.SessionUser, code string) error,
-) {
 	user, ok := c.sessionUser(w, r)
 	if !ok {
 		return
@@ -74,8 +39,8 @@ func (c *TwoFactorController) withCode(
 		views.WriteError(w, c.logger, code)
 		return
 	}
-	if err := check(r.Context(), user, body.Code); err != nil {
-		c.writeError(w, action, err)
+	if err := c.twoFactor.Verify(r.Context(), user, body.Code); err != nil {
+		c.writeError(w, "verify two-factor code", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -94,8 +59,6 @@ func (c *TwoFactorController) writeError(w http.ResponseWriter, action string, e
 	switch {
 	case errors.Is(err, services.ErrAdminRequired):
 		views.WriteError(w, c.logger, api.ErrorCodeAdminRequired)
-	case errors.Is(err, services.ErrTwoFactorAlreadyEnrolled):
-		views.WriteError(w, c.logger, api.ErrorCodeTwoFactorAlreadyEnrolled)
 	case errors.Is(err, services.ErrTwoFactorNotEnrolled):
 		views.WriteError(w, c.logger, api.ErrorCodeTwoFactorNotEnrolled)
 	case errors.Is(err, services.ErrInvalidTwoFactorCode):

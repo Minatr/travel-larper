@@ -84,7 +84,9 @@ func codeAt(t *testing.T, secret string, at time.Time) string {
 func enrolledStore(t *testing.T, lastStep time.Time) (*fakeTwoFactorStore, string) {
 	t.Helper()
 	store := &fakeTwoFactorStore{}
-	enrollment, err := newTestTwoFactorService(store).StartEnrollment(context.Background(), testAdmin)
+	enrollment, err := newTestTwoFactorService(
+		store,
+	).StartEnrollment(context.Background(), testAdmin.ID, testAdmin.Email)
 	if err != nil {
 		t.Fatalf("start enrollment: %v", err)
 	}
@@ -168,33 +170,49 @@ func TestTwoFactorEnrollment(t *testing.T) {
 	service := newTestTwoFactorService(store)
 	ctx := context.Background()
 
-	enrollment, err := service.StartEnrollment(ctx, testAdmin)
+	enrollment, err := service.StartEnrollment(ctx, testAdmin.ID, testAdmin.Email)
 	if err != nil {
 		t.Fatalf("start enrollment: %v", err)
 	}
-	if !strings.HasPrefix(enrollment.QRCode, "data:image/png;base64,") ||
-		!strings.Contains(enrollment.URI, "secret="+enrollment.Secret) ||
+	if !strings.Contains(enrollment.URI, "secret="+enrollment.Secret) ||
 		!strings.Contains(enrollment.URI, "issuer=Travel%20Larper") {
-		t.Fatalf("enrollment = %+v, want a PNG QR code and an otpauth URI with the secret", enrollment)
+		t.Fatalf("enrollment = %+v, want an otpauth URI with the secret and the issuer", enrollment)
 	}
 
-	if err := service.ConfirmEnrollment(ctx, testAdmin, "000000"); !errors.Is(err, ErrInvalidTwoFactorCode) {
+	if err := service.ConfirmEnrollment(ctx, testAdmin.ID, "000000"); !errors.Is(err, ErrInvalidTwoFactorCode) {
 		t.Fatalf("confirm with a wrong code = %v, want %v", err, ErrInvalidTwoFactorCode)
 	}
-	if err := service.ConfirmEnrollment(ctx, testAdmin, codeAt(t, enrollment.Secret, testNow)); err != nil {
+	if err := service.ConfirmEnrollment(ctx, testAdmin.ID, codeAt(t, enrollment.Secret, testNow)); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
-	if len(store.verified) != 1 || store.verified[0] != testAdmin.SessionID {
-		t.Fatalf("verified sessions = %v, want the admin session", store.verified)
+	if store.user.TotpEnabledAt == nil {
+		t.Fatal("two-factor authentication not enabled after the confirmation")
 	}
 
-	if _, err := service.StartEnrollment(ctx, testAdmin); !errors.Is(err, ErrTwoFactorAlreadyEnrolled) {
+	if _, err := service.StartEnrollment(
+		ctx,
+		testAdmin.ID,
+		testAdmin.Email,
+	); !errors.Is(
+		err,
+		ErrTwoFactorAlreadyEnrolled,
+	) {
 		t.Fatalf("start again = %v, want %v", err, ErrTwoFactorAlreadyEnrolled)
 	}
 	if err := service.ConfirmEnrollment(
-		ctx, testAdmin, codeAt(t, enrollment.Secret, testNow),
+		ctx, testAdmin.ID, codeAt(t, enrollment.Secret, testNow),
 	); !errors.Is(err, ErrTwoFactorAlreadyEnrolled) {
 		t.Fatalf("confirm again = %v, want %v", err, ErrTwoFactorAlreadyEnrolled)
+	}
+}
+
+func TestTwoFactorConfirmWithoutEnrollment(t *testing.T) {
+	err := newTestTwoFactorService(
+		&fakeTwoFactorStore{},
+	).ConfirmEnrollment(context.Background(), testAdmin.ID, "123456")
+
+	if !errors.Is(err, ErrTwoFactorNotEnrolled) {
+		t.Fatalf("ConfirmEnrollment() = %v, want %v", err, ErrTwoFactorNotEnrolled)
 	}
 }
 
@@ -274,44 +292,30 @@ func TestTwoFactorVerifyWithoutEnrollment(t *testing.T) {
 }
 
 type fakeTwoFactorResetter struct {
-	found   bool
-	cleared uuid.UUID
+	found bool
 }
 
-func (r *fakeTwoFactorResetter) ResetAdminTotp(context.Context, string) (uuid.UUID, bool, error) {
+func (r fakeTwoFactorResetter) ResetAdminTotp(context.Context, string) (uuid.UUID, bool, error) {
 	return testAdmin.ID, r.found, nil
-}
-
-func (r *fakeTwoFactorResetter) ClearAdminVerifications(_ context.Context, userID uuid.UUID) error {
-	r.cleared = userID
-	return nil
 }
 
 func TestResetTwoFactor(t *testing.T) {
 	tests := []struct {
-		name        string
-		found       bool
-		wantErr     error
-		wantCleared uuid.UUID
+		name    string
+		found   bool
+		wantID  uuid.UUID
+		wantErr error
 	}{
-		{name: "admin", found: true, wantCleared: testAdmin.ID},
+		{name: "admin", found: true, wantID: testAdmin.ID},
 		{name: "no such admin", found: false, wantErr: ErrAdminNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeTwoFactorResetter{found: tt.found}
+			id, err := ResetTwoFactor(context.Background(), fakeTwoFactorResetter{found: tt.found}, "admin@example.com")
 
-			err := ResetTwoFactor(context.Background(), store, "admin@example.com")
-
-			if !errors.Is(err, tt.wantErr) || store.cleared != tt.wantCleared {
-				t.Fatalf(
-					"ResetTwoFactor() = %v, cleared %v, want %v, %v",
-					err,
-					store.cleared,
-					tt.wantErr,
-					tt.wantCleared,
-				)
+			if !errors.Is(err, tt.wantErr) || id != tt.wantID {
+				t.Fatalf("ResetTwoFactor() = %v, %v, want %v, %v", id, err, tt.wantID, tt.wantErr)
 			}
 		})
 	}

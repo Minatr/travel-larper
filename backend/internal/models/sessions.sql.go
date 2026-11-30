@@ -12,16 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const clearAdminVerifications = `-- name: ClearAdminVerifications :exec
-UPDATE sessions SET admin_verified_at = NULL
-WHERE user_id = $1
-`
-
-func (q *Queries) ClearAdminVerifications(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearAdminVerifications, userID)
-	return err
-}
-
 const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (user_id, token_hash, expires_at)
 VALUES ($1, $2, $3)

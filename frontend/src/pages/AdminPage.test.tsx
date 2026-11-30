@@ -77,28 +77,12 @@ describe('AdminPage', () => {
     expect(router.state.location.search).toBe('?redirect=/admin')
   })
 
-  it('enrolls an admin, then opens the panel', async () => {
-    const fetchMock = stubApi([adminWith('not_enrolled')], {
-      '/api/auth/totp/enrollment': () =>
-        Response.json({
-          secret: 'JBSWY3DPEHPK3PXP',
-          otpauthUri: 'otpauth://totp/x',
-          qrCode: 'data:image/png;base64,x',
-        }),
-      '/api/auth/totp/enrollment/confirm': () => new Response(null, { status: 204 }),
-    })
+  it('tells an admin without two-factor authentication to have it set up on the server', async () => {
+    stubApi([adminWith('not_enrolled')])
     renderAt('/admin')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Set it up' }))
-    expect(await screen.findByRole('img', { name: 'QR code to scan with your authenticator app' })).toBeInTheDocument()
-    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
-    enterCode('123456', 'Enable')
-
-    expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/auth/totp/enrollment/confirm',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: '123456' }) }),
-    )
+    expect(await screen.findByRole('heading', { name: 'Two-factor authentication not set up' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Code from the app')).not.toBeInTheDocument()
   })
 
   it('asks an enrolled admin for a code, then opens the panel', async () => {

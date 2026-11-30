@@ -4,12 +4,10 @@ import { Navigate } from 'react-router'
 
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TwoFactorCodeForm } from '../components/TwoFactorCodeForm.tsx'
-import { Button } from '../components/ui/button.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
-import { useRefreshedCurrentUser, useTwoFactorCode, useTwoFactorEnrollment } from '../hooks/useTwoFactor.ts'
+import { useRefreshedCurrentUser, useTwoFactorCode } from '../hooks/useTwoFactor.ts'
 import { cn } from '../lib/utils.ts'
 import { ADMIN_PATH, type TwoFactorState } from '../models/auth.ts'
-import { confirmTwoFactorEnrollment, verifyTwoFactorCode } from '../services/auth.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 /**
@@ -36,7 +34,7 @@ function AdminArea({ twoFactor }: { twoFactor: TwoFactorState | undefined }) {
     case 'verified':
       return <AdminPanel />
     case 'not_enrolled':
-      return <TwoFactorEnrollmentCard />
+      return <TwoFactorNotEnrolledCard />
     default:
       return <TwoFactorVerificationCard />
   }
@@ -52,50 +50,20 @@ function AdminPanel() {
   )
 }
 
-function TwoFactorEnrollmentCard() {
+// The enrollment only runs on the server, so that a stolen password is not enough to tie a phone to the account.
+function TwoFactorNotEnrolledCard() {
   const { t } = useTranslation()
-  const enrollment = useTwoFactorEnrollment()
-  const code = useTwoFactorCode(confirmTwoFactorEnrollment)
 
   return (
-    <PaperCard title={t('admin.twoFactor.enrollTitle')}>
-      <p className="mb-4 text-card-muted-foreground">{t('admin.twoFactor.enrollIntro')}</p>
-      {enrollment.state.kind === 'ready' ? (
-        <>
-          <img
-            src={enrollment.state.enrollment.qrCode}
-            alt={t('admin.twoFactor.qrCodeAlt')}
-            className="mx-auto mb-4 size-56 rounded-md bg-white p-2"
-          />
-          <p className="mb-1 text-sm text-card-muted-foreground">{t('admin.twoFactor.manualKey')}</p>
-          {/* select-all: one tap selects the whole key, to copy it into the app. */}
-          <p className="mb-6 font-mono text-sm break-all select-all">{enrollment.state.enrollment.secret}</p>
-          <TwoFactorCodeForm state={code.state} submitLabel={t('admin.twoFactor.enable')} onSubmit={code.submit} />
-        </>
-      ) : (
-        <>
-          {enrollment.state.kind === 'failed' && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              {t('admin.twoFactor.errors.generic')}
-            </p>
-          )}
-          <Button
-            type="button"
-            disabled={enrollment.state.kind === 'starting'}
-            onClick={() => void enrollment.start()}
-            className="min-h-11 w-full"
-          >
-            {t('admin.twoFactor.start')}
-          </Button>
-        </>
-      )}
+    <PaperCard title={t('admin.twoFactor.notEnrolledTitle')}>
+      <p className="text-card-muted-foreground">{t('admin.twoFactor.notEnrolledMessage')}</p>
     </PaperCard>
   )
 }
 
 function TwoFactorVerificationCard() {
   const { t } = useTranslation()
-  const code = useTwoFactorCode(verifyTwoFactorCode)
+  const code = useTwoFactorCode()
 
   return (
     <PaperCard title={t('admin.twoFactor.verifyTitle')}>

@@ -55,8 +55,3 @@ func NewCurrentUser(id uuid.UUID, email, status, role, twoFactor string) api.Cur
 	}
 	return user
 }
-
-// NewTwoFactorEnrollment builds the answer of an enrollment: the only time the secret leaves the server.
-func NewTwoFactorEnrollment(secret, uri, qrCode string) api.TwoFactorEnrollment {
-	return api.TwoFactorEnrollment{Secret: secret, OtpauthUri: uri, QrCode: qrCode}
-}

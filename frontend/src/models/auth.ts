@@ -21,9 +21,6 @@ export const ACCOUNT_PATH = '/account'
 /** Whether the admin routes are open to an admin session; absent for a user who is not an admin. */
 export type TwoFactorState = NonNullable<CurrentUser['twoFactor']>
 
-/** The secret an admin scans, or types, in an authenticator app; returned once, by the enrollment. */
-export type TwoFactorEnrollment = components['schemas']['TwoFactorEnrollment']
-
 /** The admin panel, open to admins only. */
 export const ADMIN_PATH = '/admin'
 

@@ -15,7 +15,7 @@ import (
 func createAdmin(t *testing.T, queries *models.Queries, email string) models.User {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := queries.InsertAdmin(ctx, email, "hash"); err != nil {
+	if _, _, err := queries.InsertAdmin(ctx, email, "hash"); err != nil {
 		t.Fatalf("insert admin: %v", err)
 	}
 	admin, err := queries.GetUserByEmail(ctx, email)
@@ -97,6 +97,20 @@ func TestResetTotp(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()
 	admin := createAdmin(t, queries, "admin@example.com")
+	sessionID, err := queries.CreateSession(
+		ctx,
+		models.CreateSessionParams{
+			UserID:    admin.ID,
+			TokenHash: []byte("admin-token"),
+			ExpiresAt: time.Now().Add(time.Hour),
+		},
+	)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := queries.VerifyAdminSession(ctx, sessionID); err != nil {
+		t.Fatalf("verify session: %v", err)
+	}
 	if _, err := queries.StartTotpEnrollment(
 		ctx,
 		models.StartTotpEnrollmentParams{ID: admin.ID, TotpSecret: new("A")},
@@ -133,12 +147,16 @@ func TestResetTotp(t *testing.T) {
 	if err != nil || user.TotpSecret != nil || user.TotpEnabledAt != nil || user.TotpLastStep != nil {
 		t.Fatalf("after reset = %+v, %v, want no two-factor data", user, err)
 	}
+	row, _, err := queries.FindSessionUser(ctx, []byte("admin-token"))
+	if err != nil || row.AdminVerifiedAt != nil {
+		t.Fatalf("session verified at after reset = %v, %v, want nil", row.AdminVerifiedAt, err)
+	}
 }
 
 func TestAdminSessionVerification(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()
-	user := createSession(t, queries, "token", time.Now().Add(time.Hour))
+	createSession(t, queries, "token", time.Now().Add(time.Hour))
 	row, _, err := queries.FindSessionUser(ctx, []byte("token"))
 	if err != nil || row.AdminVerifiedAt != nil {
 		t.Fatalf("new session verified at = %v, %v, want nil", row.AdminVerifiedAt, err)
@@ -152,11 +170,4 @@ func TestAdminSessionVerification(t *testing.T) {
 		t.Fatalf("verified at = %v, %v, want a date", row.AdminVerifiedAt, err)
 	}
 
-	if err := queries.ClearAdminVerifications(ctx, user.ID); err != nil {
-		t.Fatalf("clear: %v", err)
-	}
-	row, _, err = queries.FindSessionUser(ctx, []byte("token"))
-	if err != nil || row.AdminVerifiedAt != nil {
-		t.Fatalf("verified at after clear = %v, %v, want nil", row.AdminVerifiedAt, err)
-	}
 }

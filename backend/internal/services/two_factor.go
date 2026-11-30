@@ -1,12 +1,9 @@
 package services
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
-	"encoding/base64"
 	"fmt"
-	"image/png"
 	"regexp"
 	"time"
 
@@ -30,7 +27,6 @@ const (
 	totpDigits = otp.DigitsSix
 	// One step before and after the current one: a phone clock up to 30 seconds off still works.
 	totpSkewSteps = 1
-	qrCodeSize    = 256
 )
 
 var totpCodePattern = regexp.MustCompile(`^[0-9]{6}$`)
@@ -77,13 +73,13 @@ type TwoFactorStore interface {
 // TwoFactorEnrollment is what an admin scans, or types, in an authenticator app.
 type TwoFactorEnrollment struct {
 	Secret string
-	URI    string
-	// QRCode is a PNG data URL.
-	QRCode string
+	// URI is the otpauth:// URI that the QR code holds.
+	URI string
 }
 
 // TwoFactorService enrolls the admins in TOTP and verifies their codes. Wrong codes are counted per account, whatever
-// the IP.
+// the IP. The enrollment only runs on the server (make create-admin, make reset-admin-2fa): someone who stole an admin
+// password cannot tie their own phone to the account.
 type TwoFactorService struct {
 	store    TwoFactorStore
 	attempts *LoginAttempts
@@ -97,13 +93,14 @@ func NewTwoFactorService(store TwoFactorStore, attempts *LoginAttempts, issuer s
 }
 
 // StartEnrollment creates a new secret for an admin who has not enabled two-factor authentication yet.
-func (s *TwoFactorService) StartEnrollment(ctx context.Context, user SessionUser) (TwoFactorEnrollment, error) {
-	if err := CheckAdmin(user.Role); err != nil {
-		return TwoFactorEnrollment{}, err
-	}
+func (s *TwoFactorService) StartEnrollment(
+	ctx context.Context,
+	adminID uuid.UUID,
+	email string,
+) (TwoFactorEnrollment, error) {
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      s.issuer,
-		AccountName: user.Email,
+		AccountName: email,
 		Period:      uint(totpPeriod.Seconds()),
 		Digits:      totpDigits,
 	})
@@ -113,7 +110,7 @@ func (s *TwoFactorService) StartEnrollment(ctx context.Context, user SessionUser
 	secret := key.Secret()
 	updated, err := s.store.StartTotpEnrollment(
 		ctx,
-		models.StartTotpEnrollmentParams{ID: user.ID, TotpSecret: &secret},
+		models.StartTotpEnrollmentParams{ID: adminID, TotpSecret: &secret},
 	)
 	if err != nil {
 		return TwoFactorEnrollment{}, fmt.Errorf("start two-factor enrollment: %w", err)
@@ -121,37 +118,33 @@ func (s *TwoFactorService) StartEnrollment(ctx context.Context, user SessionUser
 	if updated == 0 {
 		return TwoFactorEnrollment{}, ErrTwoFactorAlreadyEnrolled
 	}
-	qrCode, err := qrCodeDataURL(key)
-	if err != nil {
-		return TwoFactorEnrollment{}, fmt.Errorf("start two-factor enrollment: %w", err)
-	}
-	return TwoFactorEnrollment{Secret: secret, URI: key.URL(), QRCode: qrCode}, nil
+	return TwoFactorEnrollment{Secret: secret, URI: key.URL()}, nil
 }
 
-// ConfirmEnrollment enables two-factor authentication with a first code, then verifies the session.
-func (s *TwoFactorService) ConfirmEnrollment(ctx context.Context, user SessionUser, code string) error {
-	admin, err := s.loadAdmin(ctx, user)
+// ConfirmEnrollment enables two-factor authentication with a first code, which proves the phone holds the secret.
+func (s *TwoFactorService) ConfirmEnrollment(ctx context.Context, adminID uuid.UUID, code string) error {
+	admin, err := s.store.GetUserByID(ctx, adminID)
 	if err != nil {
-		return err
+		return fmt.Errorf("confirm two-factor enrollment: %w", err)
 	}
 	if admin.TotpEnabledAt != nil {
 		return ErrTwoFactorAlreadyEnrolled
 	}
 	if admin.TotpSecret == nil {
-		return ErrInvalidTwoFactorCode
+		return ErrTwoFactorNotEnrolled
 	}
-	step, ok := s.matchCode(user, *admin.TotpSecret, code)
+	step, ok := s.matchCode(admin.Email, *admin.TotpSecret, code)
 	if !ok {
 		return ErrInvalidTwoFactorCode
 	}
-	enabled, err := s.store.EnableTotp(ctx, models.EnableTotpParams{ID: user.ID, TotpLastStep: &step})
+	enabled, err := s.store.EnableTotp(ctx, models.EnableTotpParams{ID: adminID, TotpLastStep: &step})
 	if err != nil {
 		return fmt.Errorf("confirm two-factor enrollment: %w", err)
 	}
 	if enabled == 0 {
 		return ErrTwoFactorAlreadyEnrolled
 	}
-	return s.verifySession(ctx, user)
+	return nil
 }
 
 // Verify checks a code of an enrolled admin and verifies the session. A code is accepted once only.
@@ -163,7 +156,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, user SessionUser, code st
 	if admin.TotpEnabledAt == nil || admin.TotpSecret == nil {
 		return ErrTwoFactorNotEnrolled
 	}
-	step, ok := s.matchCode(user, *admin.TotpSecret, code)
+	step, ok := s.matchCode(user.Email, *admin.TotpSecret, code)
 	if !ok {
 		return ErrInvalidTwoFactorCode
 	}
@@ -195,7 +188,7 @@ func (s *TwoFactorService) loadAdmin(ctx context.Context, user SessionUser) (mod
 
 // matchCode returns the time step of code when it is valid now, give or take totpSkewSteps; a wrong code counts as a
 // failure of the account.
-func (s *TwoFactorService) matchCode(user SessionUser, secret, code string) (int64, bool) {
+func (s *TwoFactorService) matchCode(email, secret, code string) (int64, bool) {
 	if totpCodePattern.MatchString(code) {
 		now := s.now()
 		for skew := -totpSkewSteps; skew <= totpSkewSteps; skew++ {
@@ -210,7 +203,7 @@ func (s *TwoFactorService) matchCode(user SessionUser, secret, code string) (int
 			}
 		}
 	}
-	s.attempts.RecordFailure(user.Email)
+	s.attempts.RecordFailure(email)
 	return 0, false
 }
 
@@ -222,36 +215,20 @@ func (s *TwoFactorService) verifySession(ctx context.Context, user SessionUser) 
 	return nil
 }
 
-func qrCodeDataURL(key *otp.Key) (string, error) {
-	image, err := key.Image(qrCodeSize, qrCodeSize)
-	if err != nil {
-		return "", fmt.Errorf("draw QR code: %w", err)
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, image); err != nil {
-		return "", fmt.Errorf("encode QR code: %w", err)
-	}
-	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(encoded.Bytes()), nil
-}
-
-// TwoFactorResetter clears the two-factor authentication of an admin and the verification of its sessions.
+// TwoFactorResetter clears the two-factor authentication of an admin, with the verification of its sessions.
 type TwoFactorResetter interface {
 	ResetAdminTotp(ctx context.Context, email string) (uuid.UUID, bool, error)
-	ClearAdminVerifications(ctx context.Context, userID uuid.UUID) error
 }
 
-// ResetTwoFactor lets an admin who lost the phone enroll again (make reset-admin-2fa). Its sessions lose their
-// verification, so the admin routes need the new code.
-func ResetTwoFactor(ctx context.Context, store TwoFactorResetter, email string) error {
+// ResetTwoFactor clears the two-factor authentication of an admin who lost the phone (make reset-admin-2fa), and
+// returns the admin id so the command can enroll a new phone. The admin sessions lose their verification at once.
+func ResetTwoFactor(ctx context.Context, store TwoFactorResetter, email string) (uuid.UUID, error) {
 	id, found, err := store.ResetAdminTotp(ctx, email)
 	if err != nil {
-		return fmt.Errorf("reset two-factor authentication: %w", err)
+		return uuid.UUID{}, fmt.Errorf("reset two-factor authentication: %w", err)
 	}
 	if !found {
-		return ErrAdminNotFound
+		return uuid.UUID{}, ErrAdminNotFound
 	}
-	if err := store.ClearAdminVerifications(ctx, id); err != nil {
-		return fmt.Errorf("reset two-factor authentication: %w", err)
-	}
-	return nil
+	return id, nil
 }

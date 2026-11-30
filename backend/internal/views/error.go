@@ -44,8 +44,6 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusForbidden, "Set up two-factor authentication to open the admin panel."
 	case api.ErrorCodeTwoFactorRequired:
 		return http.StatusForbidden, "Enter a two-factor code to open the admin panel."
-	case api.ErrorCodeTwoFactorAlreadyEnrolled:
-		return http.StatusConflict, "Two-factor authentication is already set up."
 	case api.ErrorCodeInvalidTwoFactorCode:
 		return http.StatusBadRequest, "The code is incorrect or already used."
 	case api.ErrorCodeNotFound:

@@ -1,5 +1,5 @@
-// Command reset-admin-2fa clears the two-factor authentication of an admin who lost the phone
-// (`make reset-admin-2fa`): the admin enrolls again on the next visit to the admin panel.
+// Command reset-admin-2fa sets up a new phone for an admin who lost theirs (`make reset-admin-2fa`): it clears the
+// two-factor authentication of the admin, then shows a new QR code in the terminal and asks for a first code.
 //
 // It replaces recovery codes: only someone with access to the server and its database can run it.
 package main
@@ -9,11 +9,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
-	"strings"
 
+	"github.com/Minatr/travel-larper/backend/internal/cli"
 	"github.com/Minatr/travel-larper/backend/internal/config"
 	"github.com/Minatr/travel-larper/backend/internal/db"
 	"github.com/Minatr/travel-larper/backend/internal/models"
@@ -21,19 +20,25 @@ import (
 )
 
 func main() {
-	if err := run(context.Background()); err != nil {
-		if errors.Is(err, services.ErrAdminNotFound) {
-			fmt.Fprintln(os.Stderr, "Not reset: no admin has this email address.")
-		} else {
-			fmt.Fprintln(os.Stderr, "Not reset:", err)
-		}
+	err := run(context.Background())
+	switch {
+	case err == nil:
+		fmt.Println("Two-factor authentication set up on the new phone.")
+	case errors.Is(err, services.ErrAdminNotFound):
+		fmt.Fprintln(os.Stderr, "Not reset: no admin has this email address.")
+		os.Exit(1)
+	case errors.Is(err, cli.ErrEnrollmentNotConfirmed):
+		fmt.Fprintln(os.Stderr, "No code from the app was accepted: run make reset-admin-2fa again.")
+		os.Exit(1)
+	default:
+		fmt.Fprintln(os.Stderr, "Not reset:", err)
 		os.Exit(1)
 	}
-	fmt.Println("Two-factor authentication reset: the admin sets it up again on the next visit to the admin panel.")
 }
 
 func run(ctx context.Context) error {
-	email, err := askEmail(bufio.NewReader(os.Stdin), os.Stdout)
+	in := bufio.NewReader(os.Stdin)
+	email, err := cli.Ask(in, os.Stdout, "Email of the admin: ")
 	if err != nil {
 		return err
 	}
@@ -51,16 +56,11 @@ func run(ctx context.Context) error {
 	if err := db.Migrate(ctx, pool, slog.New(slog.NewTextHandler(os.Stderr, nil))); err != nil {
 		return fmt.Errorf("migrate database: %w", err)
 	}
-	return services.ResetTwoFactor(ctx, models.New(pool), email)
-}
 
-func askEmail(in *bufio.Reader, out io.Writer) (string, error) {
-	if _, err := fmt.Fprint(out, "Email of the admin: "); err != nil {
-		return "", fmt.Errorf("ask email: %w", err)
+	queries := models.New(pool)
+	adminID, err := services.ResetTwoFactor(ctx, queries, email)
+	if err != nil {
+		return err
 	}
-	email, err := in.ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("read email: %w", err)
-	}
-	return strings.TrimSpace(email), nil
+	return cli.EnrollTwoFactor(ctx, in, os.Stdout, cli.NewTwoFactorService(cfg, queries), adminID, email)
 }

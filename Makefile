@@ -17,7 +17,7 @@ TEST_DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:
 .PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa backend frontend test test-docker lint format audit check generate geo migrate-new
 
 help: ## Affiche cette aide
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 dev: ## Lance base + backend + frontend avec rechargement automatique (Ctrl+C pour arrêter)
 	$(COMPOSE) up --build --watch
@@ -47,10 +47,10 @@ db-seed: ## Ajoute les comptes de dev (dev@gmail.com et admin@gmail.com / 123456
 	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_accounts.sql
 
 # Aucune route de l'API ne crée d'admin : seul qui a accès au serveur et à sa base le peut.
-create-admin: ## Crée un compte admin actif (demande l'e-mail et le mot de passe, sans les afficher)
+create-admin: ## Crée un compte admin actif, puis associe son téléphone (QR code dans le terminal)
 	$(COMPOSE) run --rm --build backend go run ./cmd/create-admin
 
-reset-admin-2fa: ## Réinitialise la double authentification d'un admin qui a perdu son téléphone (demande l'e-mail)
+reset-admin-2fa: ## Associe un nouveau téléphone à un admin qui a perdu le sien (QR code dans le terminal)
 	$(COMPOSE) run --rm --build backend go run ./cmd/reset-admin-2fa
 
 backend: ## Lance la base et le backend Go seuls

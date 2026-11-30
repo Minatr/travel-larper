@@ -18,10 +18,6 @@ WHERE id = $1;
 UPDATE sessions SET admin_verified_at = now()
 WHERE id = $1;
 
--- name: ClearAdminVerifications :exec
-UPDATE sessions SET admin_verified_at = NULL
-WHERE user_id = $1;
-
 -- name: DeleteSession :exec
 DELETE FROM sessions
 WHERE token_hash = $1;

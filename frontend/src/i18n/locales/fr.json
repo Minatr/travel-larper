@@ -98,21 +98,17 @@
     "title": "Administration",
     "empty": "La gestion des comptes apparaîtra ici.",
     "twoFactor": {
-      "enrollTitle": "Configurer la double authentification",
-      "enrollIntro": "Le panneau d'administration demande un code d'une application d'authentification sur votre téléphone.",
-      "start": "Configurer",
-      "qrCodeAlt": "QR code à scanner avec votre application d'authentification",
-      "manualKey": "Impossible de le scanner ? Saisissez cette clé dans l'application :",
-      "enable": "Activer",
+      "notEnrolledTitle": "Double authentification non configurée",
+      "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
       "verifyTitle": "Double authentification",
-      "verifyIntro": "Saisissez le code à 6 chiffres que votre application d'authentification affiche pour Travel Larper.",
+      "verifyIntro": "Saisis le code à 6 chiffres que ton application d'authentification affiche pour Travel Larper.",
       "verify": "Ouvrir le panneau",
       "code": "Code de l'application",
       "errors": {
-        "invalidCode": "Ce code est incorrect ou déjà utilisé. Attendez le suivant.",
-        "rateLimited": "Trop de tentatives. Réessayez plus tard.",
-        "unreachable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
-        "generic": "Une erreur s'est produite. Réessayez."
+        "invalidCode": "Ce code est incorrect ou déjà utilisé. Attends le suivant.",
+        "rateLimited": "Trop de tentatives. Réessaie plus tard.",
+        "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
+        "generic": "Une erreur s'est produite. Réessaie."
       }
     }
   },

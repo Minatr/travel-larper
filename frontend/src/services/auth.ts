@@ -1,4 +1,4 @@
-import type { CurrentUser, LoginRequest, RegisterRequest, TwoFactorEnrollment } from '../models/auth.ts'
+import type { CurrentUser, LoginRequest, RegisterRequest } from '../models/auth.ts'
 import type { ApiErrorCode } from '../models/error.ts'
 import { readErrorCode } from './apiError.ts'
 
@@ -6,8 +6,6 @@ const REGISTER_URL = '/api/auth/register'
 const LOGIN_URL = '/api/auth/login'
 const LOGOUT_URL = '/api/auth/logout'
 const ME_URL = '/api/auth/me'
-const TWO_FACTOR_ENROLLMENT_URL = '/api/auth/totp/enrollment'
-const TWO_FACTOR_CONFIRM_URL = '/api/auth/totp/enrollment/confirm'
 const TWO_FACTOR_VERIFY_URL = '/api/auth/totp/verify'
 const UNAUTHORIZED = 401
 
@@ -17,11 +15,7 @@ export type RegisterResult = { ok: true } | { ok: false; code: ApiErrorCode }
 /** Outcome of a login. */
 export type LoginResult = { ok: true; user: CurrentUser } | { ok: false; code: ApiErrorCode }
 
-/** Outcome of a two-factor enrollment. */
-export type TwoFactorEnrollmentResult =
-  { ok: true; enrollment: TwoFactorEnrollment } | { ok: false; code: ApiErrorCode }
-
-/** Outcome of a two-factor code, at the enrollment or later. */
+/** Outcome of a two-factor code. */
 export type TwoFactorCodeResult = { ok: true } | { ok: false; code: ApiErrorCode }
 
 /** Calls POST /api/auth/register; throws only if the API is unreachable. */
@@ -62,27 +56,9 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   return (await response.json()) as CurrentUser
 }
 
-/** Calls POST /api/auth/totp/enrollment; throws only if the API is unreachable. */
-export async function startTwoFactorEnrollment(): Promise<TwoFactorEnrollmentResult> {
-  const response = await fetch(TWO_FACTOR_ENROLLMENT_URL, { method: 'POST' })
-  if (response.ok) {
-    return { ok: true, enrollment: (await response.json()) as TwoFactorEnrollment }
-  }
-  return { ok: false, code: await readErrorCode(response) }
-}
-
-/** Calls POST /api/auth/totp/enrollment/confirm; throws only if the API is unreachable. */
-export function confirmTwoFactorEnrollment(code: string): Promise<TwoFactorCodeResult> {
-  return postCode(TWO_FACTOR_CONFIRM_URL, code)
-}
-
 /** Calls POST /api/auth/totp/verify; throws only if the API is unreachable. */
-export function verifyTwoFactorCode(code: string): Promise<TwoFactorCodeResult> {
-  return postCode(TWO_FACTOR_VERIFY_URL, code)
-}
-
-async function postCode(url: string, code: string): Promise<TwoFactorCodeResult> {
-  const response = await postJSON(url, { code })
+export async function verifyTwoFactorCode(code: string): Promise<TwoFactorCodeResult> {
+  const response = await postJSON(TWO_FACTOR_VERIFY_URL, { code })
   if (response.ok) {
     return { ok: true }
   }

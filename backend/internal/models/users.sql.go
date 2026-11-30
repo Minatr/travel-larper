@@ -136,11 +136,18 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const resetTotp = `-- name: ResetTotp :one
-UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
-WHERE lower(email) = lower($1) AND role = 'admin'
-RETURNING id
+WITH reset AS (
+  UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
+  WHERE lower(email) = lower($1) AND role = 'admin'
+  RETURNING id
+), cleared AS (
+  UPDATE sessions SET admin_verified_at = NULL
+  WHERE user_id IN (SELECT id FROM reset)
+)
+SELECT id FROM reset
 `
 
+// Also clears the verification of the admin sessions, in the same statement: both happen or neither does.
 func (q *Queries) ResetTotp(ctx context.Context, email string) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, resetTotp, email)
 	var id uuid.UUID

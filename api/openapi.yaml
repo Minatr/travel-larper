@@ -94,43 +94,6 @@ paths:
                 $ref: "#/components/schemas/CurrentUser"
         default:
           $ref: "#/components/responses/Error"
-  /auth/totp/enrollment:
-    post:
-      operationId: startTwoFactorEnrollment
-      summary: Admins only. Create the TOTP secret to scan; refused once two-factor authentication is enabled.
-      description: >-
-        The secret is returned by this route only, until the enrollment is confirmed. Starting again before the
-        confirmation replaces it.
-      tags: [auth]
-      security:
-        - cookieAuth: []
-      responses:
-        "200":
-          description: The secret, to scan as a QR code or to type in an authenticator app.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TwoFactorEnrollment"
-        default:
-          $ref: "#/components/responses/Error"
-  /auth/totp/enrollment/confirm:
-    post:
-      operationId: confirmTwoFactorEnrollment
-      summary: Admins only. Enable two-factor authentication with a first code; the session is then verified.
-      tags: [auth]
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TwoFactorCode"
-      responses:
-        "204":
-          description: Two-factor authentication is enabled and the session is verified.
-        default:
-          $ref: "#/components/responses/Error"
   /auth/totp/verify:
     post:
       operationId: verifyTwoFactorCode
@@ -194,7 +157,6 @@ components:
             - admin_required
             - two_factor_not_enrolled
             - two_factor_required
-            - two_factor_already_enrolled
             - invalid_two_factor_code
             - not_found
             - method_not_allowed
@@ -223,19 +185,6 @@ components:
           type: string
           minLength: 8
           maxLength: 128
-    TwoFactorEnrollment:
-      type: object
-      required: [secret, otpauthUri, qrCode]
-      properties:
-        secret:
-          type: string
-          description: Base32 secret, to type by hand when the QR code cannot be scanned.
-        otpauthUri:
-          type: string
-          description: The otpauth:// URI that the QR code holds.
-        qrCode:
-          type: string
-          description: The QR code as a PNG data URL, ready for an <img>.
     TwoFactorCode:
       type: object
       required: [code]
@@ -276,5 +225,5 @@ components:
           type: string
           description: >-
             Admins only: whether the admin routes are open to this session. not_enrolled: two-factor authentication is
-            not set up yet. required: a code is needed (never verified, or the verification expired). verified: open.
+            not set up yet; it is set up on the server only (make create-admin, make reset-admin-2fa). required: a code is needed (never verified, or the verification expired). verified: open.
           enum: [not_enrolled, required, verified]

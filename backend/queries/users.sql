@@ -33,6 +33,13 @@ UPDATE users SET totp_last_step = $2, updated_at = now()
 WHERE id = $1 AND totp_enabled_at IS NOT NULL AND (totp_last_step IS NULL OR totp_last_step < $2);
 
 -- name: ResetTotp :one
-UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
-WHERE lower(email) = lower(sqlc.arg(email)) AND role = 'admin'
-RETURNING id;
+-- Also clears the verification of the admin sessions, in the same statement: both happen or neither does.
+WITH reset AS (
+  UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
+  WHERE lower(email) = lower(sqlc.arg(email)) AND role = 'admin'
+  RETURNING id
+), cleared AS (
+  UPDATE sessions SET admin_verified_at = NULL
+  WHERE user_id IN (SELECT id FROM reset)
+)
+SELECT id FROM reset;

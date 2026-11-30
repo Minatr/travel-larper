@@ -16,7 +16,6 @@ const API_ERROR_CODES: Record<ApiErrorCode, true> = {
   admin_required: true,
   two_factor_not_enrolled: true,
   two_factor_required: true,
-  two_factor_already_enrolled: true,
   invalid_two_factor_code: true,
   not_found: true,
   method_not_allowed: true,

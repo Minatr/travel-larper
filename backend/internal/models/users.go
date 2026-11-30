@@ -22,16 +22,17 @@ func (q *Queries) InsertUser(ctx context.Context, email, passwordHash string) (b
 	return true, nil
 }
 
-// InsertAdmin creates an active admin and returns false when the email is already taken, whatever its case.
-func (q *Queries) InsertAdmin(ctx context.Context, email, passwordHash string) (bool, error) {
-	_, err := q.CreateAdmin(ctx, CreateAdminParams{Email: email, PasswordHash: passwordHash})
+// InsertAdmin creates an active admin, returns its id, and returns false when the email is already taken, whatever its
+// case.
+func (q *Queries) InsertAdmin(ctx context.Context, email, passwordHash string) (uuid.UUID, bool, error) {
+	admin, err := q.CreateAdmin(ctx, CreateAdminParams{Email: email, PasswordHash: passwordHash})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return uuid.UUID{}, false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("insert admin: %w", err)
+		return uuid.UUID{}, false, fmt.Errorf("insert admin: %w", err)
 	}
-	return true, nil
+	return admin.ID, true, nil
 }
 
 // ResetAdminTotp clears the two-factor data of the admin with this email, whatever its case, and returns false when
