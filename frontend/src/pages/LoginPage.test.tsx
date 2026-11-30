@@ -37,13 +37,13 @@ describe('LoginPage', () => {
 
   it('logs in, then opens the page it was asked for', async () => {
     const fetchMock = stubFetch(Response.json(user))
-    const router = renderAt('/login?redirect=/status')
+    const router = renderAt('/login?redirect=/does-not-exist')
 
     await fillAndSubmit('bob@example.com', '12345678')
 
     expect(await screen.findByRole('button', { name: 'Account: Léa' })).toBeInTheDocument()
     expect(screen.getByText('You are logged in.')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/status')
+    expect(router.state.location.pathname).toBe('/does-not-exist')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/login',
       expect.objectContaining({
@@ -125,23 +125,23 @@ describe('LoginPage', () => {
 
   it('sends a logged-in user on to the page asked for', async () => {
     stubFetch(new Response(null, { status: 204 }), user)
-    const router = renderAt('/login?redirect=/status')
+    const router = renderAt('/login?redirect=/does-not-exist')
 
     await screen.findByRole('button', { name: 'Account: Léa' })
 
-    expect(router.state.location.pathname).toBe('/status')
+    expect(router.state.location.pathname).toBe('/does-not-exist')
   })
 
   it('closes with Escape, back to the page before', async () => {
     stubFetch(new Response(null, { status: 204 }))
-    const router = renderAt('/status')
+    const router = renderAt('/does-not-exist')
     fireEvent.click(await screen.findByRole('link', { name: 'Log in' }))
     await screen.findByRole('heading', { name: 'Log in' })
 
     fireEvent.keyDown(window, { key: 'Escape' })
 
-    await screen.findByRole('heading', { name: 'Service status' })
-    expect(router.state.location.pathname).toBe('/status')
+    await screen.findByRole('heading', { name: 'Page not found' })
+    expect(router.state.location.pathname).toBe('/does-not-exist')
   })
 
   it('closes to the globe when opened from its URL', async () => {
@@ -160,9 +160,10 @@ describe('header account action', () => {
     vi.unstubAllGlobals()
   })
 
+  // On a page that calls nothing else: the status page would also ask the API's health.
   it('offers to log in to a visitor', async () => {
     stubFetch(new Response(null, { status: 204 }))
-    renderAt('/status')
+    renderAt('/does-not-exist')
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
   })
@@ -175,14 +176,14 @@ describe('header account action', () => {
 
   it('shows the initial of a logged-in user', async () => {
     stubFetch(new Response(null, { status: 204 }), user)
-    renderAt('/status')
+    renderAt('/does-not-exist')
 
     expect(await screen.findByRole('button', { name: 'Account: Léa' })).toHaveTextContent('L')
   })
 
   it('logs a user out', async () => {
     const fetchMock = stubFetch(new Response(null, { status: 204 }), user)
-    renderAt('/status')
+    renderAt('/does-not-exist')
 
     await logOut()
 
@@ -196,7 +197,7 @@ describe('header account action', () => {
   it('logs a user out even when the server fails', async () => {
     stubFetch(Response.json({ code: 'internal_error', message: '' }, { status: 500 }), user)
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderAt('/status')
+    renderAt('/does-not-exist')
 
     await logOut()
 

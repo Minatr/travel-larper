@@ -229,10 +229,13 @@ travel-larper/
 - Chaque fonctionnalité arrive avec ses tests : **le cas nominal et les accès refusés** (non connecté, compte en attente, non-membre du voyage, mauvais rôle).
 - En Go, tests en tableau (table-driven) quand il y a plusieurs cas.
 - La logique métier (services, planner, calculs Tricount et budget) est testée en priorité.
+- **Où va un test frontend** : la logique pure dans `src/lib/` ou `src/services/`, testée sous Node (projet `unit`), sans `window`, `document`, `localStorage` ni `requestAnimationFrame` ; ce qui en a besoin va ailleurs (projet `dom`, jsdom). Un module qui charge MapLibre s'exclut de `unit` dans `vite.config.ts`.
+- **Sortie des tests propre** : aucun `stderr`. Chaque appel réseau est simulé (`test/fetch.ts` : `stubFetch`, `ME_URL`, `visitorResponse()`) ; une erreur attendue masque son `console.error` dans le test. Pour afficher l'en-tête sans autre appel, ouvrir une adresse inconnue (`/does-not-exist`), pas `/status`, qui interroge `/api/health`.
+- **Après le merge de `main` dans une branche** : vérifier que ses nouveaux tests suivent ces règles.
 
 ### Qualité automatisée
 - **Backend** : golangci-lint v2 (`backend/.golangci.yml`) avec revive, errorlint, gosec, lll et les formateurs gofmt/goimports/golines.
-- **Frontend** : ESLint avec eslint-plugin-jsdoc (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`).
+- **Frontend** : ESLint avec eslint-plugin-jsdoc (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`). Deux projets Vitest (`vite.config.ts`) : `unit` sous Node pour la logique pure (`src/lib/`, `src/services/`), `dom` sous jsdom pour le reste ; un nouveau test de logique n'a besoin d'aucun navigateur simulé.
 - **Avant chaque commit** : Lefthook (`lefthook.yml`) formate et vérifie les fichiers modifiés. Les outils sont installés sur la machine (voir README), pas dans Docker, pour que le commit reste instantané.
 - **Sur chaque PR** : `.github/workflows/ci.yml` (jobs `backend` : lint, build, tests ; `frontend` : lint, formatage, types et build ; `generated` : vérifie que le code généré est à jour). Les jobs `backend` et `frontend` cherchent aussi les failles connues des dépendances (govulncheck ; `npm audit` sur les dépendances livrées, gravité élevée ou critique).
 - **Dépendances** : Dependabot (`.github/dependabot.yml`) ouvre une PR uniquement quand une dépendance a une faille connue et qu'une version corrigée existe ; pas de mise à jour de version de routine.
@@ -333,7 +336,7 @@ Carte d'un pays (style sombre d'OpenFreeMap recoloré, détail couche par couche
   - *Vérifications* : cocher ce qui passe ; pour une case non cochée, dire en quelques mots pourquoi (ex. « pas encore configuré »).
 
 ### Commandes
-`make help` liste tout. L'application tourne dans Docker (Compose Watch pour le rechargement) : `make dev`, `down`, `backend`, `frontend`, `test` (tests Go, base comprise), `db-up`, `db-down`, `db-logs`, `db-psql`, `db-reset`, `db-seed`. `make lint`, `make format`, `make generate` et `make audit` (failles connues des dépendances) utilisent les outils installés sur la machine ; `make check` enchaîne toutes les vérifications de la CI (lint, tests, failles, types et build du frontend). `make geo` régénère les formes des pays (globe et cartes) depuis Natural Earth et OpenStreetMap. `make migrate-new name=…` crée une migration ; les migrations s'appliquent au démarrage du backend. Détails et passage en production : `docs/environnement.md`.
+`make help` liste tout. L'application tourne dans Docker (Compose Watch pour le rechargement) : `make dev`, `down`, `backend`, `frontend`, `db-up`, `db-down`, `db-logs`, `db-psql`, `db-reset`, `db-seed`. `make lint`, `make format`, `make generate`, `make audit` (failles connues des dépendances) et `make test` utilisent les outils installés sur la machine ; `make test` démarre la base dans Docker et lance les tests Go sur la machine, comme la CI (`make test-docker` : tout dans le conteneur, pour une machine sans Go) ; `make check` enchaîne toutes les vérifications de la CI (lint, tests, failles, types et build du frontend). `make geo` régénère les formes des pays (globe et cartes) depuis Natural Earth et OpenStreetMap. `make migrate-new name=…` crée une migration ; les migrations s'appliquent au démarrage du backend. Détails et passage en production : `docs/environnement.md`.
 
 ---
 
@@ -343,6 +346,7 @@ Carte d'un pays (style sombre d'OpenFreeMap recoloré, détail couche par couche
 - **Corriger franchement** les idées et proposer des améliorations, puis laisser l'équipe trancher. Ne pas prendre de décision d'architecture à sa place.
 - **Une courte spec avant chaque fonctionnalité** (routes, tables, cas d'erreur), validée avant d'écrire le code.
 - Avancer **petit à petit** : ne faire que ce que le ticket demande, sans sur-anticiper (pas de routes, de tables, de dépendances ou de code d'exemple « pour plus tard »).
+- **Vérifier vite, tester chez le développeur** : après une modification, Claude ne lance que les vérifications rapides sur les fichiers touchés (types, Prettier, ESLint) ; les tests passent par `make check`, lancé par le développeur avant chaque commit (bien plus rapide sur sa machine que dans l'environnement de Claude), qui colle seulement le bloc d'un échec. Claude ne lance un test lui-même que pour ce que ces vérifications ne voient pas (sortie `stderr`, comportement précis), en prévenant que ça prend une ou deux minutes.
 - **Ne jamais modifier la configuration Git globale, les clés SSH ni les comptes** : les développeurs s'en occupent eux-mêmes. Proposer plutôt des réglages au niveau du dépôt.
 - Ne jamais committer de secret ; ne jamais pousser directement sur `main`.
 - Respecter toutes les règles ci-dessus (MVC, centimes entiers, vérification d'appartenance au voyage, i18n, commentaires) et le signaler quand une demande les contredit.
