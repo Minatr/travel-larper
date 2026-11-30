@@ -84,12 +84,12 @@ func RequireActiveAccount(
 	}
 }
 
-// RequireAdmin answers 403 on every route that starts with adminPrefix when the session user is not an admin, so a new
+// RequireAdmin answers 403 on every admin route (see IsAdminRoute) when the session user is not an admin, so a new
 // admin route is closed to users without being listed anywhere. It runs after RequireSession.
 func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !strings.HasPrefix(chi.RouteContext(r.Context()).RoutePattern(), adminPrefix) {
+			if !IsAdminRoute(chi.RouteContext(r.Context()).RoutePattern(), adminPrefix) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -106,6 +106,12 @@ func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) ht
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// IsAdminRoute tells whether route is adminPrefix itself or below it: /api/admin and /api/admin/users are, while
+// /api/administrator is not.
+func IsAdminRoute(route, adminPrefix string) bool {
+	return route == adminPrefix || strings.HasPrefix(route, adminPrefix+"/")
 }
 
 func writeAccountError(w http.ResponseWriter, logger *slog.Logger, err error) {

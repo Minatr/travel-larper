@@ -38,8 +38,9 @@ var publicRoutes = []string{
 // blocked. Every other route with a session requires an active account.
 var anyStatusRoutes = []string{basePath + "/auth/me"}
 
-// adminRoutePrefix starts every route of the admin panel: they are all reserved to admins.
-const adminRoutePrefix = basePath + "/admin/"
+// adminRoutePrefix is the route of the admin panel and the start of all its other routes: they are all reserved to
+// admins.
+const adminRoutePrefix = basePath + "/admin"
 
 // Controllers bundles the controllers into a single api.ServerInterface.
 type Controllers struct {

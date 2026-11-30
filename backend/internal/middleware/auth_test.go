@@ -222,9 +222,12 @@ func TestRequireAdmin(t *testing.T) {
 		path       string
 		wantStatus int
 	}{
+		{role: services.RoleAdmin, path: "/admin", wantStatus: http.StatusOK},
 		{role: services.RoleAdmin, path: "/admin/users", wantStatus: http.StatusOK},
 		{role: services.RoleAdmin, path: "/private", wantStatus: http.StatusOK},
+		{role: services.RoleUser, path: "/admin", wantStatus: http.StatusForbidden},
 		{role: services.RoleUser, path: "/admin/users", wantStatus: http.StatusForbidden},
+		{role: services.RoleUser, path: "/administrator", wantStatus: http.StatusOK},
 		{role: services.RoleUser, path: "/private", wantStatus: http.StatusOK},
 	}
 
@@ -238,10 +241,11 @@ func TestRequireAdmin(t *testing.T) {
 			router := chi.NewRouter()
 			protected := router.With(
 				RequireSession(nil, authenticator, true, discardLogger()),
-				RequireAdmin("/admin/", discardLogger()),
+				RequireAdmin("/admin", discardLogger()),
 			)
-			protected.Get("/admin/users", okHandler)
-			protected.Get("/private", okHandler)
+			for _, path := range []string{"/admin", "/admin/users", "/administrator", "/private"} {
+				protected.Get(path, okHandler)
+			}
 
 			recorder := send(router, tt.path, "token")
 
@@ -258,7 +262,7 @@ func TestRequireAdmin(t *testing.T) {
 
 func TestRequireAdminWithoutSessionUser(t *testing.T) {
 	router := chi.NewRouter()
-	router.With(RequireAdmin("/admin/", discardLogger())).Get("/admin/users", okHandler)
+	router.With(RequireAdmin("/admin", discardLogger())).Get("/admin/users", okHandler)
 
 	recorder := send(router, "/admin/users", "")
 
