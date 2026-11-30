@@ -23,14 +23,26 @@ describe('AccountPage', () => {
   })
 
   it.each([
-    ['pending', 'Account pending approval'],
-    ['refused', 'Account refused'],
-    ['suspended', 'Account suspended'],
-  ] as const)('tells a %s account why it is blocked', async (status, title) => {
+    ['pending', 'Pending'],
+    ['refused', 'Refused'],
+    ['suspended', 'Suspended'],
+  ] as const)('stamps a %s account with its status', async (status, stamp) => {
     stubFetch(new Response(null, { status: 204 }), userWith(status))
     renderAt('/account')
 
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    expect(within(tag).getByText(stamp)).toBeInTheDocument()
+    expect(within(tag).getByText('bob@example.com')).toBeInTheDocument()
+  })
+
+  it('closes on the globe', async () => {
+    stubFetch(new Response(null, { status: 204 }), userWith('pending'))
+    const router = renderAt('/account')
+
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
   it('sends a visitor to the login page, then back here', async () => {
@@ -52,8 +64,8 @@ describe('AccountPage', () => {
     const fetchMock = stubFetch(new Response(null, { status: 204 }), userWith('pending'))
     const router = renderAt('/account')
 
-    const card = await screen.findByRole('region', { name: 'Account pending approval' })
-    fireEvent.click(within(card).getByRole('button', { name: 'Log out' }))
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')

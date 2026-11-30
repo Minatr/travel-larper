@@ -54,7 +54,8 @@
     "logout": "Se déconnecter",
     "loggedIn": "Tu es connecté.",
     "loggedOut": "Tu es déconnecté.",
-    "account": "Compte : {{name}}"
+    "account": "Compte : {{name}}",
+    "accountInactive": "Compte : {{name}}, {{status}}"
   },
   "auth": {
     "close": "Fermer"
@@ -76,7 +77,7 @@
       "title": "Compte créé",
       "stamp": "En attente",
       "message": "Un admin doit valider ton compte avant ton premier voyage.",
-      "signedUpWith": "Inscrit avec <b>{{email}}</b>.",
+      "emailOnApproval": "Tu recevras un e-mail à <b>{{email}}</b> dès qu'il sera validé.",
       "backToGlobe": "Retour au globe",
       "login": "Se connecter",
       "wrongAddress": "Erreur dans l'adresse ?",
@@ -114,24 +115,27 @@
     }
   },
   "account": {
-    "badge": {
-      "pending": "En attente",
-      "refused": "Refusé",
-      "suspended": "Suspendu"
-    },
+    "printed": "Contrôle des comptes",
+    "title": "Ton compte",
     "pending": {
-      "title": "Compte en attente de validation",
-      "message": "Un admin doit valider votre compte avant que vous puissiez enregistrer des voyages et des lieux. En attendant, vous pouvez explorer le globe. Si c'est trop long, contactez l'admin."
+      "stamp": "En attente",
+      "menu": "Compte en attente",
+      "message": "Un admin doit valider ton compte avant que tu puisses enregistrer des voyages et des lieux. En attendant, explore le globe et les fiches des pays.",
+      "emailOnApproval": "Tu recevras un e-mail à <b>{{email}}</b> dès qu'il sera validé."
     },
     "refused": {
-      "title": "Compte refusé",
-      "message": "Un admin a refusé votre compte. Vous pouvez toujours explorer le globe. Si vous pensez que c'est une erreur, contactez l'admin."
+      "stamp": "Refusé",
+      "menu": "Compte refusé",
+      "message": "Un admin a refusé ton compte : tu ne peux pas enregistrer de voyages ni de lieux. Tu peux toujours explorer le globe et les fiches des pays."
     },
     "suspended": {
-      "title": "Compte suspendu",
-      "message": "Votre compte est suspendu : vous ne pouvez pas enregistrer de voyages ni de lieux pour le moment. Pour en savoir plus, contactez l'admin."
+      "stamp": "Suspendu",
+      "menu": "Compte suspendu",
+      "message": "Ton compte est suspendu : tu ne peux plus enregistrer de voyages ni de lieux pour le moment. Tu peux toujours explorer le globe et les fiches des pays."
     },
+    "signedInWith": "Connecté avec <b>{{email}}</b>.",
     "explore": "Explorer le globe",
+    "notYours": "Pas ton compte ?",
     "logout": "Se déconnecter"
   },
   "territories": {

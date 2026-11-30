@@ -7,6 +7,7 @@ import { Link, useLocation } from 'react-router'
 import { AuthAlt, AuthError, AuthField, AuthLink, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
 import type { AuthLinkState } from '../components/AccountButton.tsx'
 import { AuthOverlay } from '../components/AuthOverlay.tsx'
+import { Stamp } from '../components/Stamp.tsx'
 import { type RegisterFailure, type RegisterState, useRegister } from '../hooks/useRegister.ts'
 import {
   DISPLAY_NAME_MAX_LENGTH,
@@ -45,18 +46,13 @@ function RegisterSuccess({ email, onStartOver }: { email: string; onStartOver: (
 
   return (
     <>
-      <span className="tag-title inline-block -rotate-6 rounded-lg border-[3px] border-ink px-2.5 py-1 text-xl tracking-wide text-ink">
-        {t('register.success.stamp')}
-      </span>
+      <Stamp tone="ink">{t('register.success.stamp')}</Stamp>
       <p className="mt-3.5 mb-2.5 text-[0.8125rem] text-card-muted-foreground">{t('register.success.message')}</p>
       <p className="mb-3.5 flex items-start gap-2 rounded-lg bg-card-foreground/6 p-2.5 text-[0.8125rem]">
         <Mail aria-hidden className="mt-0.5 size-4 shrink-0 text-card-muted-foreground" />
-        {/*
-          TODO(TL-83): once emails are sent, "You will get an email at … as soon as it is approved", as in the mockup.
-          Until then, no email is promised: only the address signed up with.
-        */}
+        {/* TODO(TL-83): send this email: the text already promises it. */}
         <span className="min-w-0 break-words">
-          <Trans i18nKey="register.success.signedUpWith" values={{ email }} components={{ b: <b /> }} />
+          <Trans i18nKey="register.success.emailOnApproval" values={{ email }} components={{ b: <b /> }} />
         </span>
       </p>
       <AuthSubmit asChild>

@@ -62,7 +62,7 @@ describe('LoginPage', () => {
 
     await fillAndSubmit('bob@example.com', '12345678')
 
-    expect(await screen.findByRole('heading', { name: 'Account pending approval' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Your account' })).toHaveTextContent('Pending')
     expect(router.state.location.pathname).toBe('/account')
   })
 

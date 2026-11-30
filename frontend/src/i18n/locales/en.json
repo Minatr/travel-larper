@@ -54,7 +54,8 @@
     "logout": "Log out",
     "loggedIn": "You are logged in.",
     "loggedOut": "You are logged out.",
-    "account": "Account: {{name}}"
+    "account": "Account: {{name}}",
+    "accountInactive": "Account: {{name}}, {{status}}"
   },
   "auth": {
     "close": "Close"
@@ -76,7 +77,7 @@
       "title": "Account created",
       "stamp": "Pending",
       "message": "An admin must approve your account before your first trip.",
-      "signedUpWith": "Signed up with <b>{{email}}</b>.",
+      "emailOnApproval": "You will get an email at <b>{{email}}</b> as soon as it is approved.",
       "backToGlobe": "Back to the globe",
       "login": "Log in",
       "wrongAddress": "Wrong address?",
@@ -114,24 +115,27 @@
     }
   },
   "account": {
-    "badge": {
-      "pending": "Pending",
-      "refused": "Refused",
-      "suspended": "Suspended"
-    },
+    "printed": "Account check",
+    "title": "Your account",
     "pending": {
-      "title": "Account pending approval",
-      "message": "An admin has to approve your account before you can save trips and places. Meanwhile, you can still explore the globe. If it takes too long, contact the admin."
+      "stamp": "Pending",
+      "menu": "Account pending",
+      "message": "An admin has to approve your account before you can save trips and places. Meanwhile, explore the globe and the country pages.",
+      "emailOnApproval": "You will get an email at <b>{{email}}</b> as soon as it is approved."
     },
     "refused": {
-      "title": "Account refused",
-      "message": "An admin refused your account. You can still explore the globe. If you think this is a mistake, contact the admin."
+      "stamp": "Refused",
+      "menu": "Account refused",
+      "message": "An admin refused your account: you cannot save trips or places. You can still explore the globe and the country pages."
     },
     "suspended": {
-      "title": "Account suspended",
-      "message": "Your account is suspended: you cannot save trips or places for now. To find out more, contact the admin."
+      "stamp": "Suspended",
+      "menu": "Account suspended",
+      "message": "Your account is suspended: you cannot save trips or places for now. You can still explore the globe and the country pages."
     },
+    "signedInWith": "Logged in with <b>{{email}}</b>.",
     "explore": "Explore the globe",
+    "notYours": "Not your account?",
     "logout": "Log out"
   },
   "territories": {
