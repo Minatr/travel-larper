@@ -14,7 +14,7 @@ POSTGRES_PORT ?= 5432
 TEST_DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=disable
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed backend frontend test test-docker lint format audit check generate geo migrate-new
+.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin backend frontend test test-docker lint format audit check generate geo migrate-new
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -42,8 +42,13 @@ db-reset: ## Supprime et recrée la base (perte des données locales)
 	$(COMPOSE) up -d --build --wait db
 
 # Les tables viennent des migrations, appliquées au démarrage du backend.
-db-seed: ## Ajoute le compte de dev (dev@gmail.com / 12345678) ; lancer après make dev
-	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_user.sql
+db-seed: ## Ajoute les comptes de dev (dev@gmail.com et admin@gmail.com / 12345678) ; lancer après make dev
+	$(if $(filter production,$(APP_ENV)),$(error make db-seed refuse de tourner en production (APP_ENV=production)))
+	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_accounts.sql
+
+# Aucune route de l'API ne crée d'admin : seul qui a accès au serveur et à sa base le peut.
+create-admin: ## Crée un compte admin actif (demande l'e-mail et le mot de passe, sans les afficher)
+	$(COMPOSE) run --rm --build backend go run ./cmd/create-admin
 
 backend: ## Lance la base et le backend Go seuls
 	$(COMPOSE) up --build --watch backend

@@ -50,7 +50,8 @@ func TestFindSessionUser(t *testing.T) {
 			if err != nil || found != tt.wantFound {
 				t.Fatalf("FindSessionUser() = %v, %v, want %v, nil", found, err, tt.wantFound)
 			}
-			if tt.wantFound && (row.UserID != user.ID || row.Email != user.Email || row.Status != "pending") {
+			if tt.wantFound &&
+				(row.UserID != user.ID || row.Email != user.Email || row.Status != "pending" || row.Role != "user") {
 				t.Fatalf("row = %+v, want the session user", row)
 			}
 		})

@@ -10,6 +10,7 @@ const user: CurrentUser = {
   id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
   email: 'bob@example.com',
   status: 'active',
+  role: 'user',
 }
 
 function renderAt(path: string) {

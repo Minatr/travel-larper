@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -81,6 +82,36 @@ func RequireActiveAccount(
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// RequireAdmin answers 403 on every admin route (see IsAdminRoute) when the session user is not an admin, so a new
+// admin route is closed to users without being listed anywhere. It runs after RequireSession.
+func RequireAdmin(adminPrefix string, logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !IsAdminRoute(chi.RouteContext(r.Context()).RoutePattern(), adminPrefix) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			user, ok := SessionUser(r.Context())
+			if !ok {
+				logger.Error("no session user: RequireSession must run before RequireAdmin")
+				views.WriteError(w, logger, api.ErrorCodeInternalError)
+				return
+			}
+			if err := services.CheckAdmin(user.Role); err != nil {
+				views.WriteError(w, logger, api.ErrorCodeAdminRequired)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// IsAdminRoute tells whether route is adminPrefix itself or below it: /api/admin and /api/admin/users are, while
+// /api/administrator is not.
+func IsAdminRoute(route, adminPrefix string) bool {
+	return route == adminPrefix || strings.HasPrefix(route, adminPrefix+"/")
 }
 
 func writeAccountError(w http.ResponseWriter, logger *slog.Logger, err error) {

@@ -38,6 +38,10 @@ var publicRoutes = []string{
 // blocked. Every other route with a session requires an active account.
 var anyStatusRoutes = []string{basePath + "/auth/me"}
 
+// adminRoutePrefix is the route of the admin panel and the start of all its other routes: they are all reserved to
+// admins.
+const adminRoutePrefix = basePath + "/admin"
+
 // Controllers bundles the controllers into a single api.ServerInterface.
 type Controllers struct {
 	*controllers.HealthController
@@ -89,8 +93,10 @@ func Routes(
 	return api.HandlerWithOptions(handlers, api.ChiServerOptions{
 		BaseURL:    basePath,
 		BaseRouter: router,
-		// Applied in reverse order: the rate limits run first, then the session check, then the account status check.
+		// Applied in reverse order: the rate limits run first, then the session check, the account status check and the
+		// admin check.
 		Middlewares: []api.MiddlewareFunc{
+			middleware.RequireAdmin(adminRoutePrefix, logger),
 			middleware.RequireActiveAccount(publicRoutes, anyStatusRoutes, logger),
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),

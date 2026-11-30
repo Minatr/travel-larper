@@ -19,6 +19,7 @@ import (
 
 	"github.com/Minatr/travel-larper/backend/internal/api"
 	"github.com/Minatr/travel-larper/backend/internal/controllers"
+	"github.com/Minatr/travel-larper/backend/internal/middleware"
 	"github.com/Minatr/travel-larper/backend/internal/services"
 )
 
@@ -221,6 +222,16 @@ func TestPublicRoutesMatchTheContract(t *testing.T) {
 	got := slices.Sorted(slices.Values(publicRoutes))
 	if !slices.Equal(got, wantPublic) {
 		t.Fatalf("publicRoutes = %v, want the routes without security in openapi.yaml: %v", got, wantPublic)
+	}
+}
+
+// TestNoAdminRouteIsExempt guards the only ways around RequireAdmin: listing an admin route as public or open to any
+// account status.
+func TestNoAdminRouteIsExempt(t *testing.T) {
+	for _, route := range slices.Concat(publicRoutes, anyStatusRoutes) {
+		if middleware.IsAdminRoute(route, adminRoutePrefix) {
+			t.Errorf("%s is an admin route: it must need a session and an admin", route)
+		}
 	}
 }
 

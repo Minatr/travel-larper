@@ -20,7 +20,7 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/services"
 )
 
-var testSessionUser = services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Status: "pending"}
+var testSessionUser = services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Status: "pending", Role: "admin"}
 
 type fakeSessionManager struct {
 	loginErr       error
@@ -221,6 +221,7 @@ func assertCurrentUser(t *testing.T, recorder *httptest.ResponseRecorder) {
 		"id":     testSessionUser.ID.String(),
 		"email":  testSessionUser.Email,
 		"status": testSessionUser.Status,
+		"role":   testSessionUser.Role,
 	}
 	if len(fields) != len(want) {
 		t.Fatalf("body = %v, want exactly %v", fields, want)

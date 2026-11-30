@@ -9,11 +9,38 @@ import (
 	"context"
 )
 
+const createAdmin = `-- name: CreateAdmin :one
+INSERT INTO users (email, password_hash, role, status)
+VALUES ($1, $2, 'admin', 'active')
+ON CONFLICT ((lower(email))) DO NOTHING
+RETURNING id, email, password_hash, status, created_at, updated_at, role
+`
+
+type CreateAdminParams struct {
+	Email        string
+	PasswordHash string
+}
+
+func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User, error) {
+	row := q.db.QueryRow(ctx, createAdmin, arg.Email, arg.PasswordHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Role,
+	)
+	return i, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash)
 VALUES ($1, $2)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at
+RETURNING id, email, password_hash, status, created_at, updated_at, role
 `
 
 type CreateUserParams struct {
@@ -31,12 +58,13 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Role,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -50,6 +78,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Role,
 	)
 	return i, err
 }

@@ -53,7 +53,8 @@
   },
   "nav": {
     "login": "Log in",
-    "logout": "Log out"
+    "logout": "Log out",
+    "admin": "Admin"
   },
   "register": {
     "title": "Create an account",
@@ -92,6 +93,10 @@
       "unreachable": "The server cannot be reached. Check your connection and try again.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "admin": {
+    "title": "Administration",
+    "empty": "Account management will appear here."
   },
   "account": {
     "badge": {

@@ -42,6 +42,9 @@ func TestCreateUser(t *testing.T) {
 	if user.Status != "pending" {
 		t.Errorf("status = %q, want %q", user.Status, "pending")
 	}
+	if user.Role != "user" {
+		t.Errorf("role = %q, want %q", user.Role, "user")
+	}
 	if user.CreatedAt.IsZero() {
 		t.Error("created_at is not set")
 	}
@@ -59,6 +62,28 @@ func TestInsertUserReportsTakenEmail(t *testing.T) {
 
 	if err != nil || created {
 		t.Fatalf("second insert = %v, %v, want false, nil", created, err)
+	}
+}
+
+func TestInsertAdmin(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+
+	created, err := queries.InsertAdmin(ctx, "admin@example.com", "hash")
+	if err != nil || !created {
+		t.Fatalf("insert admin = %v, %v, want true, nil", created, err)
+	}
+	admin, err := queries.GetUserByEmail(ctx, "admin@example.com")
+	if err != nil {
+		t.Fatalf("get admin: %v", err)
+	}
+	if admin.Role != "admin" || admin.Status != "active" {
+		t.Fatalf("role, status = %q, %q, want admin, active", admin.Role, admin.Status)
+	}
+
+	created, err = queries.InsertAdmin(ctx, "Admin@Example.com", "hash")
+	if err != nil || created {
+		t.Fatalf("insert with a taken email = %v, %v, want false, nil", created, err)
 	}
 }
 

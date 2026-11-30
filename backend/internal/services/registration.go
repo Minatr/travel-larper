@@ -39,6 +39,20 @@ func NewRegistrationService(users UserInserter, hasher Hasher) *RegistrationServ
 
 // Register validates the credentials and creates a pending account.
 func (s *RegistrationService) Register(ctx context.Context, email, password string) error {
+	if err := createAccount(ctx, s.hasher, s.users.InsertUser, email, password); err != nil {
+		return fmt.Errorf("register: %w", err)
+	}
+	return nil
+}
+
+// createAccount validates the credentials, hashes the password and stores the account with insert, which reports
+// false when the email is already taken.
+func createAccount(
+	ctx context.Context,
+	hasher Hasher,
+	insert func(ctx context.Context, email, passwordHash string) (bool, error),
+	email, password string,
+) error {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return err
@@ -47,13 +61,13 @@ func (s *RegistrationService) Register(ctx context.Context, email, password stri
 		return err
 	}
 
-	hash, err := s.hasher.Hash(ctx, password)
+	hash, err := hasher.Hash(ctx, password)
 	if err != nil {
-		return fmt.Errorf("register: %w", err)
+		return err
 	}
-	created, err := s.users.InsertUser(ctx, email, hash)
+	created, err := insert(ctx, email, hash)
 	if err != nil {
-		return fmt.Errorf("register: %w", err)
+		return err
 	}
 	if !created {
 		return ErrEmailTaken

@@ -53,7 +53,8 @@
   },
   "nav": {
     "login": "Se connecter",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "admin": "Admin"
   },
   "register": {
     "title": "Créer un compte",
@@ -92,6 +93,10 @@
       "unreachable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
       "generic": "Une erreur s'est produite. Réessayez."
     }
+  },
+  "admin": {
+    "title": "Administration",
+    "empty": "La gestion des comptes apparaîtra ici."
   },
   "account": {
     "badge": {

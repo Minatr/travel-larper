@@ -13,6 +13,7 @@ const API_ERROR_CODES: Record<ApiErrorCode, true> = {
   account_pending: true,
   account_refused: true,
   account_suspended: true,
+  admin_required: true,
   not_found: true,
   method_not_allowed: true,
   request_too_large: true,
