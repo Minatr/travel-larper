@@ -11,6 +11,9 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
+// maxAccountPage is far beyond any real number of accounts; a larger page reads as an empty one.
+const maxAccountPage = 1_000_000
+
 // allowedTransitions lists, for each status, the statuses an admin can move an account to.
 var allowedTransitions = map[string][]string{
 	AccountPending:   {AccountActive, AccountRefused},
@@ -57,11 +60,12 @@ func NewAccountService(store AccountStore, codes CodeVerifier, pageSize int) *Ac
 
 // List returns a page of accounts, from 1, pending ones first, and whether a next page exists.
 func (s *AccountService) List(ctx context.Context, status *string, page int) ([]Account, bool, error) {
-	page = max(page, 1)
+	// The page comes from the request: capped, so that the offset can never overflow.
+	page = min(max(page, 1), maxAccountPage)
 	users, err := s.store.ListAccounts(ctx, models.ListAccountsParams{
 		Status:    status,
-		RowLimit:  int32(s.pageSize + 1),
-		RowOffset: int32((page - 1) * s.pageSize),
+		RowLimit:  int64(s.pageSize) + 1,
+		RowOffset: int64(page-1) * int64(s.pageSize),
 	})
 	if err != nil {
 		return nil, false, fmt.Errorf("list accounts: %w", err)

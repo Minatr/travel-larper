@@ -187,13 +187,13 @@ const listAccounts = `-- name: ListAccounts :many
 SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
 WHERE $1::text IS NULL OR status = $1
 ORDER BY (status = 'pending') DESC, created_at DESC, id
-LIMIT $3 OFFSET $2
+LIMIT $3::bigint OFFSET $2::bigint
 `
 
 type ListAccountsParams struct {
 	Status    *string
-	RowOffset int32
-	RowLimit  int32
+	RowOffset int64
+	RowLimit  int64
 }
 
 // Pending accounts first, then the newest. row_limit is one more than a page, to tell whether a next page exists.

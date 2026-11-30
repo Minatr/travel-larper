@@ -49,7 +49,7 @@ SELECT id FROM reset;
 SELECT * FROM users
 WHERE sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)
 ORDER BY (status = 'pending') DESC, created_at DESC, id
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
 
 -- name: ChangeAccountStatus :one
 -- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are

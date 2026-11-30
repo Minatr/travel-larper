@@ -216,13 +216,20 @@ func TestAccountServiceList(t *testing.T) {
 		name        string
 		page        int
 		listed      []models.User
-		wantOffset  int32
+		wantOffset  int64
 		wantCount   int
 		wantHasMore bool
 	}{
 		{name: "first page with more after", page: 1, listed: listed, wantOffset: 0, wantCount: 2, wantHasMore: true},
 		{name: "second page, the last", page: 2, listed: listed[:1], wantOffset: 2, wantCount: 1},
 		{name: "page below 1 reads the first", page: 0, listed: listed[:2], wantOffset: 0, wantCount: 2},
+		{
+			name:       "huge page is capped",
+			page:       1 << 62,
+			listed:     nil,
+			wantOffset: (maxAccountPage - 1) * pageSize,
+			wantCount:  0,
+		},
 	}
 
 	for _, tt := range tests {
