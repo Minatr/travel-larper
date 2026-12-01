@@ -168,7 +168,7 @@
    */
   .scrollbar-paper {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--card-foreground) 25%, transparent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--card-foreground) 50%, transparent) transparent;
   }
   .scrollbar-paper::-webkit-scrollbar {
     width: 6px;
@@ -178,7 +178,7 @@
   }
   .scrollbar-paper::-webkit-scrollbar-thumb {
     border-radius: 3px;
-    background: color-mix(in srgb, var(--card-foreground) 25%, transparent);
+    background: color-mix(in srgb, var(--card-foreground) 50%, transparent);
   }
 
   /* Small label tag: a point on the left, where the string goes. */

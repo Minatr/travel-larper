@@ -1,9 +1,10 @@
 import { Ban, CircleX, Hourglass, LogIn, LogOut, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useMatch } from 'react-router'
+import { Link, Outlet, useLocation, useMatch } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
+import { redirectQuery } from '../lib/redirect.ts'
 import { cn } from '../lib/utils.ts'
 import { ACCOUNT_PATH, ADMIN_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 import { AuthProvider } from './AuthProvider.tsx'
@@ -73,16 +74,23 @@ export function Layout() {
   )
 }
 
+/** The pages that log in: never a redirect to themselves. */
+const AUTH_PATHS = ['/login', '/register']
+
 function AccountAction() {
   const { t } = useTranslation()
   const { state, signOut } = useAuth()
+  // Logged in from a country's map, back on it rather than on the globe. From the login or sign-up page, the redirect
+  // it already carries is kept.
+  const { pathname, search } = useLocation()
+  const loginTarget = AUTH_PATHS.includes(pathname) ? `/login${search}` : `/login${redirectQuery(pathname + search)}`
 
   switch (state.status) {
     case 'loading':
       return null
     case 'anonymous':
       return (
-        <Link to="/login" className={headerLabelClass}>
+        <Link to={loginTarget} className={headerLabelClass}>
           <AccountLabel icon={<LogIn />} text={t('nav.login')} />
         </Link>
       )
