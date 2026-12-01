@@ -126,6 +126,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the places of the user's library in a country, oldest first.
+         * @description Unknown country: 404.
+         */
+        get: operations["listPlaces"];
+        put?: never;
+        /**
+         * Add a place to the user's library.
+         * @description Blank or too long name, unknown category or country, position out of range: invalid_place (400).
+         */
+        post: operations["createPlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of the user's places, from the library and so from every trip.
+         * @description A place of another user answers 404, like an unknown one.
+         */
+        delete: operations["deletePlace"];
+        options?: never;
+        head?: never;
+        /**
+         * Change some fields of one of the user's places.
+         * @description A place of another user answers 404, like an unknown one. Invalid field, or a latitude without its longitude: invalid_place (400).
+         */
+        patch: operations["updatePlace"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -135,7 +183,7 @@ export interface components {
              * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code.
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_place" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -181,6 +229,56 @@ export interface components {
             text?: string;
             /** @description The article, for the source link; set when available. */
             url?: string;
+        };
+        /**
+         * @description Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
+         * @enum {string}
+         */
+        PlaceCategory: "visit" | "nature" | "food" | "nightlife" | "shopping" | "lodging" | "other";
+        /** @description A place of the user's library. */
+        Place: {
+            /** Format: uuid */
+            id: string;
+            /** @description ISO 3166-1 alpha-2 code of the map it is on; a distant territory keeps its country's (FR). */
+            country: string;
+            name: string;
+            category: components["schemas"]["PlaceCategory"];
+            /** @description To do absolutely, placed first by the planner; otherwise a "maybe". */
+            mustDo: boolean;
+            visited: boolean;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PlaceInput: {
+            /** @description ISO 3166-1 alpha-2 code of the map the place is added on. */
+            country: string;
+            /** @description Trimmed; in characters, not bytes. */
+            name: string;
+            category: components["schemas"]["PlaceCategory"];
+            /** @default false */
+            mustDo: boolean;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        /** @description Only the fields sent change. latitude and longitude go together. */
+        PlaceUpdate: {
+            /** @description Trimmed; in characters, not bytes. */
+            name?: string;
+            category?: components["schemas"]["PlaceCategory"];
+            mustDo?: boolean;
+            visited?: boolean;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
         };
         CurrentUser: {
             /** Format: uuid */
@@ -386,6 +484,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountryInfo"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPlaces: {
+        parameters: {
+            query: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. */
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's places in the country; an empty list when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceInput"];
+            };
+        };
+        responses: {
+            /** @description The place as saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updatePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceUpdate"];
+            };
+        };
+        responses: {
+            /** @description The place as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
                 };
             };
             default: components["responses"]["Error"];

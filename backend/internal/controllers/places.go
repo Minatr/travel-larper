@@ -1,0 +1,139 @@
+package controllers
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/Minatr/travel-larper/backend/internal/api"
+	"github.com/Minatr/travel-larper/backend/internal/middleware"
+	"github.com/Minatr/travel-larper/backend/internal/services"
+	"github.com/Minatr/travel-larper/backend/internal/views"
+)
+
+// PlaceKeeper manages the places of the users' libraries.
+type PlaceKeeper interface {
+	List(ctx context.Context, userID uuid.UUID, country string) ([]services.Place, error)
+	Create(ctx context.Context, userID uuid.UUID, place services.NewPlace) (services.Place, error)
+	Update(ctx context.Context, userID, id uuid.UUID, changes services.PlaceChanges) (services.Place, error)
+	Delete(ctx context.Context, userID, id uuid.UUID) error
+}
+
+// PlaceController serves the places of the session user's library. RequireSession and RequireActiveAccount guard its
+// routes.
+type PlaceController struct {
+	places PlaceKeeper
+	logger *slog.Logger
+}
+
+// NewPlaceController creates a PlaceController.
+func NewPlaceController(places PlaceKeeper, logger *slog.Logger) *PlaceController {
+	return &PlaceController{places: places, logger: logger}
+}
+
+// ListPlaces answers the places of the session user in a country.
+func (c *PlaceController) ListPlaces(w http.ResponseWriter, r *http.Request, params api.ListPlacesParams) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	places, err := c.places.List(r.Context(), user.ID, params.Country)
+	if err != nil {
+		c.writeError(w, "list places", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlaces(places))
+}
+
+// CreatePlace adds a place to the session user's library.
+func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	var body api.PlaceInput
+	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+		views.WriteError(w, c.logger, errorCode)
+		return
+	}
+	place, err := c.places.Create(r.Context(), user.ID, services.NewPlace{
+		Country:   body.Country,
+		Name:      body.Name,
+		Category:  string(body.Category),
+		MustDo:    body.MustDo != nil && *body.MustDo,
+		Latitude:  body.Latitude,
+		Longitude: body.Longitude,
+	})
+	if err != nil {
+		c.writeError(w, "create place", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusCreated, views.NewPlace(place))
+}
+
+// UpdatePlace changes some fields of one of the session user's places.
+func (c *PlaceController) UpdatePlace(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	var body api.PlaceUpdate
+	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+		views.WriteError(w, c.logger, errorCode)
+		return
+	}
+	changes := services.PlaceChanges{
+		Name:      body.Name,
+		MustDo:    body.MustDo,
+		Visited:   body.Visited,
+		Latitude:  body.Latitude,
+		Longitude: body.Longitude,
+	}
+	if body.Category != nil {
+		category := string(*body.Category)
+		changes.Category = &category
+	}
+	place, err := c.places.Update(r.Context(), user.ID, id, changes)
+	if err != nil {
+		c.writeError(w, "update place", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
+}
+
+// DeletePlace deletes one of the session user's places.
+func (c *PlaceController) DeletePlace(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	if err := c.places.Delete(r.Context(), user.ID, id); err != nil {
+		c.writeError(w, "delete place", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *PlaceController) sessionUser(w http.ResponseWriter, r *http.Request) (services.SessionUser, bool) {
+	user, ok := middleware.SessionUser(r.Context())
+	if !ok {
+		c.logger.Error("place route not protected by RequireSession")
+		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
+	}
+	return user, ok
+}
+
+func (c *PlaceController) writeError(w http.ResponseWriter, action string, err error) {
+	switch {
+	case errors.Is(err, services.ErrCountryNotFound), errors.Is(err, services.ErrPlaceNotFound):
+		views.WriteError(w, c.logger, api.ErrorCodeNotFound)
+	case errors.Is(err, services.ErrInvalidPlace):
+		views.WriteError(w, c.logger, api.ErrorCodeInvalidPlace)
+	default:
+		c.logger.Error(action, "error", err)
+		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
+	}
+}

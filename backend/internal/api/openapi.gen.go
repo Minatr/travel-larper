@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for CountrySummaryStatus.
@@ -109,6 +111,7 @@ const (
 	ErrorCodeInvalidCredentials   ErrorCode = "invalid_credentials"
 	ErrorCodeInvalidEmail         ErrorCode = "invalid_email"
 	ErrorCodeInvalidParameter     ErrorCode = "invalid_parameter"
+	ErrorCodeInvalidPlace         ErrorCode = "invalid_place"
 	ErrorCodeInvalidTwoFactorCode ErrorCode = "invalid_two_factor_code"
 	ErrorCodeMethodNotAllowed     ErrorCode = "method_not_allowed"
 	ErrorCodeNotFound             ErrorCode = "not_found"
@@ -143,6 +146,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidEmail:
 		return true
 	case ErrorCodeInvalidParameter:
+		return true
+	case ErrorCodeInvalidPlace:
 		return true
 	case ErrorCodeInvalidTwoFactorCode:
 		return true
@@ -199,6 +204,39 @@ func (e HealthStatus) Valid() bool {
 	case HealthStatusDegraded:
 		return true
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceCategory.
+const (
+	PlaceCategoryFood      PlaceCategory = "food"
+	PlaceCategoryLodging   PlaceCategory = "lodging"
+	PlaceCategoryNature    PlaceCategory = "nature"
+	PlaceCategoryNightlife PlaceCategory = "nightlife"
+	PlaceCategoryOther     PlaceCategory = "other"
+	PlaceCategoryShopping  PlaceCategory = "shopping"
+	PlaceCategoryVisit     PlaceCategory = "visit"
+)
+
+// Valid indicates whether the value is a known member of the PlaceCategory enum.
+func (e PlaceCategory) Valid() bool {
+	switch e {
+	case PlaceCategoryFood:
+		return true
+	case PlaceCategoryLodging:
+		return true
+	case PlaceCategoryNature:
+		return true
+	case PlaceCategoryNightlife:
+		return true
+	case PlaceCategoryOther:
+		return true
+	case PlaceCategoryShopping:
+		return true
+	case PlaceCategoryVisit:
 		return true
 	default:
 		return false
@@ -309,6 +347,56 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// Place A place of the user's library.
+type Place struct {
+	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
+	Category PlaceCategory `json:"category"`
+
+	// Country ISO 3166-1 alpha-2 code of the map it is on; a distant territory keeps its country's (FR).
+	Country   string    `json:"country"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        uuid.UUID `json:"id"`
+	Latitude  float64   `json:"latitude"`
+	Longitude float64   `json:"longitude"`
+
+	// MustDo To do absolutely, placed first by the planner; otherwise a "maybe".
+	MustDo    bool      `json:"mustDo"`
+	Name      string    `json:"name"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Visited   bool      `json:"visited"`
+}
+
+// PlaceCategory Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
+type PlaceCategory string
+
+// PlaceInput defines model for PlaceInput.
+type PlaceInput struct {
+	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
+	Category PlaceCategory `json:"category"`
+
+	// Country ISO 3166-1 alpha-2 code of the map the place is added on.
+	Country   string  `json:"country"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	MustDo    *bool   `json:"mustDo,omitempty"`
+
+	// Name Trimmed; in characters, not bytes.
+	Name string `json:"name"`
+}
+
+// PlaceUpdate Only the fields sent change. latitude and longitude go together.
+type PlaceUpdate struct {
+	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
+	Category  *PlaceCategory `json:"category,omitempty"`
+	Latitude  *float64       `json:"latitude,omitempty"`
+	Longitude *float64       `json:"longitude,omitempty"`
+	MustDo    *bool          `json:"mustDo,omitempty"`
+
+	// Name Trimmed; in characters, not bytes.
+	Name    *string `json:"name,omitempty"`
+	Visited *bool   `json:"visited,omitempty"`
+}
+
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
 	Email    string `json:"email"`
@@ -330,6 +418,12 @@ type GetCountryInfoParams struct {
 // GetCountryInfoParamsLang defines parameters for GetCountryInfo.
 type GetCountryInfoParamsLang string
 
+// ListPlacesParams defines parameters for ListPlaces.
+type ListPlacesParams struct {
+	// Country ISO 3166-1 alpha-2 code, upper case.
+	Country string `form:"country" json:"country"`
+}
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -338,6 +432,12 @@ type RegisterJSONRequestBody = RegisterRequest
 
 // VerifyTwoFactorCodeJSONRequestBody defines body for VerifyTwoFactorCode for application/json ContentType.
 type VerifyTwoFactorCodeJSONRequestBody = TwoFactorCode
+
+// CreatePlaceJSONRequestBody defines body for CreatePlace for application/json ContentType.
+type CreatePlaceJSONRequestBody = PlaceInput
+
+// UpdatePlaceJSONRequestBody defines body for UpdatePlace for application/json ContentType.
+type UpdatePlaceJSONRequestBody = PlaceUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -362,6 +462,18 @@ type ServerInterface interface {
 	// GetHealth Report whether the API and its database are reachable.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListPlaces Return the places of the user's library in a country, oldest first.
+	// (GET /places)
+	ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams)
+	// CreatePlace Add a place to the user's library.
+	// (POST /places)
+	CreatePlace(w http.ResponseWriter, r *http.Request)
+	// DeletePlace Delete one of the user's places, from the library and so from every trip.
+	// (DELETE /places/{id})
+	DeletePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdatePlace Change some fields of one of the user's places.
+	// (PATCH /places/{id})
+	UpdatePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -407,6 +519,30 @@ func (_ Unimplemented) GetCountryInfo(w http.ResponseWriter, r *http.Request, co
 // GetHealth Report whether the API and its database are reachable.
 // (GET /health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPlaces Return the places of the user's library in a country, oldest first.
+// (GET /places)
+func (_ Unimplemented) ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePlace Add a place to the user's library.
+// (POST /places)
+func (_ Unimplemented) CreatePlace(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePlace Delete one of the user's places, from the library and so from every trip.
+// (DELETE /places/{id})
+func (_ Unimplemented) DeletePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePlace Change some fields of one of the user's places.
+// (PATCH /places/{id})
+func (_ Unimplemented) UpdatePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -536,6 +672,105 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPlaces operation middleware
+func (siw *ServerInterfaceWrapper) ListPlaces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPlacesParams
+
+	// ------------- Required query parameter "country" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "country"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "country", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlaces(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePlace operation middleware
+func (siw *ServerInterfaceWrapper) CreatePlace(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePlace(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePlace operation middleware
+func (siw *ServerInterfaceWrapper) DeletePlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePlace(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePlace operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePlace(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -678,6 +913,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/countries/{code}", wrapper.GetCountryInfo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/places", wrapper.ListPlaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/places", wrapper.CreatePlace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/places/{id}", wrapper.DeletePlace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/places/{id}", wrapper.UpdatePlace)
 	})
 
 	return r

@@ -46,3 +46,12 @@ var (
 	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
 	ErrAdminNotFound            = errors.New("admin not found")
 )
+
+// Errors on the places of a user's library.
+var (
+	// ErrInvalidPlace is returned for a blank or too long name, an unknown category or country, or a position out of
+	// range.
+	ErrInvalidPlace = errors.New("invalid place")
+	// ErrPlaceNotFound is returned for an unknown place, and for a place of another user.
+	ErrPlaceNotFound = errors.New("place not found")
+)

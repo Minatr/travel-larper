@@ -46,6 +46,8 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusForbidden, "Enter a two-factor code to open the admin panel."
 	case api.ErrorCodeInvalidTwoFactorCode:
 		return http.StatusBadRequest, "The code is incorrect or already used."
+	case api.ErrorCodeInvalidPlace:
+		return http.StatusBadRequest, "The place is invalid: check its name, category and position."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

@@ -16,10 +16,11 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # Database for the integration tests. Plain postgres is enough until a migration needs PostGIS.
+    # Database for the integration tests, with PostGIS (places). The postgis/postgis image is amd64 only, which the CI
+    # runners are; db/Dockerfile builds the same for arm64 machines.
     services:
       postgres:
-        image: postgres:17
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_USER: travel
           POSTGRES_PASSWORD: travel

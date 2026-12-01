@@ -53,6 +53,7 @@ type Controllers struct {
 	*controllers.RegistrationController
 	*controllers.SessionController
 	*controllers.CountryController
+	*controllers.PlaceController
 	*controllers.TwoFactorController
 }
 
