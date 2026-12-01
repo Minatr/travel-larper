@@ -114,7 +114,8 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
 
-	countryController, err := buildCountryController(logger)
+	apiCallRecorder := services.NewAPICallRecorder(queries, logger)
+	countryController, err := buildCountryController(apiCallRecorder, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +146,8 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	}), nil
 }
 
-// buildCountryController wires the country fact sheet: its list of countries and Wikivoyage.
-func buildCountryController(logger *slog.Logger) (*controllers.CountryController, error) {
+// buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.
+func buildCountryController(calls services.APICallSink, logger *slog.Logger) (*controllers.CountryController, error) {
 	catalog, err := models.LoadCountryCatalog()
 	if err != nil {
 		return nil, err
@@ -162,6 +163,7 @@ func buildCountryController(logger *slog.Logger) (*controllers.CountryController
 	countryInfoService := services.NewCountryInfoService(
 		catalog,
 		external.NewWikivoyage(external.WikivoyageURL, options),
+		calls,
 		config.CountryInfoCacheTTL,
 		config.CountryInfoStaleTTL,
 		logger,

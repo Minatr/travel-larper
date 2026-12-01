@@ -53,7 +53,7 @@ func (rejectingSessionManager) Logout(context.Context, string) error {
 
 type unknownCountries struct{}
 
-func (unknownCountries) Find(context.Context, string, string) (services.CountryInfo, error) {
+func (unknownCountries) Find(context.Context, string, string, *uuid.UUID) (services.CountryInfo, error) {
 	return services.CountryInfo{}, services.ErrCountryNotFound
 }
 

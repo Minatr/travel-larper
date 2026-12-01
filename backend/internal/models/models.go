@@ -10,6 +10,17 @@ import (
 	"github.com/google/uuid"
 )
 
+type ApiCall struct {
+	ID         uuid.UUID
+	Service    string
+	UserID     *uuid.UUID
+	Outcome    string
+	ErrorKind  *string
+	HttpStatus *int32
+	DurationMs *int32
+	CreatedAt  time.Time
+}
+
 type Session struct {
 	ID              uuid.UUID
 	UserID          uuid.UUID

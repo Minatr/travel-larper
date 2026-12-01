@@ -3,6 +3,7 @@ package external
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -45,9 +46,9 @@ func (w *Wikivoyage) Summary(ctx context.Context, language, title string) (Summa
 	if err := w.client.get(ctx, address, nil, &answer); err != nil {
 		return Summary{}, err
 	}
-	// A disambiguation page lists other articles: no summary of the country.
+	// A disambiguation page lists other articles: no summary of the country. Wikivoyage did answer, with a 200.
 	if answer.Type == "disambiguation" || strings.TrimSpace(answer.Extract) == "" {
-		return Summary{}, ErrNotFound
+		return Summary{}, &StatusError{Status: http.StatusOK, Err: ErrNotFound}
 	}
 	return Summary{Text: strings.TrimSpace(answer.Extract), URL: answer.ContentURLs.Desktop.Page}, nil
 }
