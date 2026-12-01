@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Minatr/travel-larper/backend/internal/external"
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
@@ -23,6 +25,11 @@ var supportedLanguages = map[string]bool{"en": true, "fr": true}
 // CountryCatalog finds the countries of the globe, their facts and Wikivoyage articles.
 type CountryCatalog interface {
 	Country(code string) (models.Country, bool)
+}
+
+// APICallSink keeps a trace of the calls to the external services (APICallRecorder).
+type APICallSink interface {
+	Record(ctx context.Context, call APICall)
 }
 
 // SummarySource gives the summary of a Wikivoyage article.
@@ -74,29 +81,33 @@ type summaryAnswer struct {
 type CountryInfoService struct {
 	catalog      CountryCatalog
 	summaries    SummarySource
+	calls        APICallSink
 	logger       *slog.Logger
 	summaryCache *sourceCache[summaryAnswer]
 }
 
 // NewCountryInfoService creates a CountryInfoService. Summaries are fresh for ttl, and still served up to staleTTL
-// when Wikivoyage fails.
+// when Wikivoyage fails; every call to Wikivoyage, and every answer of the cache instead, goes to calls.
 func NewCountryInfoService(
 	catalog CountryCatalog,
 	summaries SummarySource,
+	calls APICallSink,
 	ttl, staleTTL time.Duration,
 	logger *slog.Logger,
 ) *CountryInfoService {
 	return &CountryInfoService{
 		catalog:      catalog,
 		summaries:    summaries,
+		calls:        calls,
 		logger:       logger,
 		summaryCache: newSourceCache[summaryAnswer](ttl, staleTTL, time.Now),
 	}
 }
 
 // Find returns the fact sheet of the country `code` (ISO 3166-1 alpha-2, upper case), its summary in `language`.
-// Wikivoyage failing leaves the summary unavailable rather than failing the whole sheet.
-func (s *CountryInfoService) Find(ctx context.Context, code, language string) (CountryInfo, error) {
+// Wikivoyage failing leaves the summary unavailable rather than failing the whole sheet. userID is the logged-in user
+// who asks, nil for a visitor: the calls to Wikivoyage are counted for them.
+func (s *CountryInfoService) Find(ctx context.Context, code, language string, userID *uuid.UUID) (CountryInfo, error) {
 	if !supportedLanguages[language] {
 		return CountryInfo{}, ErrUnsupportedLanguage
 	}
@@ -104,11 +115,12 @@ func (s *CountryInfoService) Find(ctx context.Context, code, language string) (C
 	if !ok {
 		return CountryInfo{}, ErrCountryNotFound
 	}
+	request := summaryRequest{code: code, language: language, title: country.Wikivoyage[language], userID: userID}
 	return CountryInfo{
 		Code:       code,
 		Currencies: country.Currencies,
 		Languages:  languagesIn(country.Languages, language),
-		Summary:    s.findSummary(ctx, code, language, country.Wikivoyage[language]),
+		Summary:    s.findSummary(ctx, request),
 	}, nil
 }
 
@@ -125,19 +137,30 @@ func languagesIn(languages []models.Language, language string) []CountryLanguage
 	return named
 }
 
-func (s *CountryInfoService) findSummary(ctx context.Context, code, language, title string) CountrySummary {
-	// No article in this language: said as is, without falling back to another language.
-	if title == "" {
+// summaryRequest is the summary asked for: a country's article in a language, and who asks.
+type summaryRequest struct {
+	code, language, title string
+	userID                *uuid.UUID
+}
+
+func (s *CountryInfoService) findSummary(ctx context.Context, request summaryRequest) CountrySummary {
+	code, language := request.code, request.language
+	// No article in this language: said as is, without falling back to another language. No call, nothing counted.
+	if request.title == "" {
 		return CountrySummary{Status: SummaryMissing}
 	}
-	answer, err := s.summaryCache.get(ctx, language+":"+code, func(ctx context.Context) (summaryAnswer, error) {
-		summary, err := s.summaries.Summary(ctx, language, title)
-		if errors.Is(err, external.ErrNotFound) {
-			return summaryAnswer{found: false}, nil
-		}
+	answer, hit, err := s.summaryCache.get(ctx, language+":"+code, func(ctx context.Context) (summaryAnswer, error) {
+		// The time counted includes the wait for a free slot (external.Options.MinInterval).
+		start := time.Now()
+		summary, err := s.summaries.Summary(ctx, language, request.title)
 		if errors.Is(err, external.ErrBusy) {
+			// Not called at all: nothing to count.
 			s.logger.Warn("country summary skipped: Wikivoyage queue full", "code", code, "language", language)
 			return summaryAnswer{}, err
+		}
+		s.calls.Record(ctx, NewAPICall(APIServiceWikivoyage, request.userID, err, time.Since(start)))
+		if errors.Is(err, external.ErrNotFound) {
+			return summaryAnswer{found: false}, nil
 		}
 		if err != nil {
 			s.logger.Error("fetch country summary", "code", code, "language", language, "error", err)
@@ -145,6 +168,9 @@ func (s *CountryInfoService) findSummary(ctx context.Context, code, language, ti
 		}
 		return summaryAnswer{found: true, summary: summary}, nil
 	})
+	if hit {
+		s.calls.Record(ctx, NewAPICacheHit(APIServiceWikivoyage, request.userID))
+	}
 	switch {
 	case err != nil:
 		return CountrySummary{Status: SummaryUnavailable}

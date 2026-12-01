@@ -34,7 +34,11 @@ func (a *fakeAuthenticator) Authenticate(_ context.Context, token string) (servi
 func newAuthRouter(authenticator Authenticator) http.Handler {
 	router := chi.NewRouter()
 	protected := router.With(RequireSession([]string{"/public"}, authenticator, true, discardLogger()))
-	protected.Get("/public", okHandler)
+	protected.Get("/public", func(w http.ResponseWriter, r *http.Request) {
+		if user, ok := SessionUser(r.Context()); ok {
+			w.Header().Set(userHeader, user.Email)
+		}
+	})
 	protected.Get("/private", func(w http.ResponseWriter, r *http.Request) {
 		user, ok := SessionUser(r.Context())
 		if !ok {
@@ -63,6 +67,45 @@ func TestRequireSessionLetsPublicRoutesThrough(t *testing.T) {
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
+// On a public route, a valid session tells who asks; anything else serves a visitor, never a refusal.
+func TestRequireSessionReadsTheSessionOnPublicRoutes(t *testing.T) {
+	bob := services.Session{
+		Token:     "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+		User:      services.SessionUser{ID: uuid.New(), Email: "bob@example.com", Status: "active"},
+	}
+	tests := []struct {
+		name     string
+		token    string
+		session  services.Session
+		err      error
+		wantUser string
+	}{
+		{name: "valid session", token: "token", session: bob, wantUser: "bob@example.com"},
+		{name: "no cookie", err: errors.New("must not be asked")},
+		{name: "unknown or expired cookie", token: "stale", err: services.ErrInvalidSession},
+		{name: "database down", token: "token", err: errors.New("connection reset")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authenticator := &fakeAuthenticator{session: tt.session, err: tt.err}
+
+			recorder := send(newAuthRouter(authenticator), "/public", tt.token)
+
+			if recorder.Code != http.StatusOK || recorder.Header().Get(userHeader) != tt.wantUser {
+				t.Fatalf("response = %d, user %q; want 200, user %q", recorder.Code, recorder.Header().Get(userHeader),
+					tt.wantUser)
+			}
+			if tt.token == "" && authenticator.gotToken != "" {
+				t.Fatal("asked for a session without a cookie")
+			}
+			if recorder.Header().Get("Set-Cookie") != "" {
+				t.Fatalf("cookie changed on a public route: %q", recorder.Header().Get("Set-Cookie"))
+			}
+		})
 	}
 }
 
