@@ -21,3 +21,9 @@ export type CountryInfo = components['schemas']['CountryInfo']
 
 /** Languages the fact sheet can be asked in: those of the app, which have a Wikivoyage edition. */
 export type CountryInfoLanguage = 'en' | 'fr'
+
+/** The user's private note on a country, from GET /api/countries/{code}/notes: empty text when there is none. */
+export type CountryNote = components['schemas']['CountryNote']
+
+/** Longest note the backend accepts, in characters (config.CountryNoteMaxLength). */
+export const COUNTRY_NOTE_MAX_LENGTH = 5000

@@ -35,6 +35,7 @@ function renderInsets(current: 'french-guiana' | null) {
       countryName="France"
       mainShape={square}
       mainBounds={[-5, 42, 8, 51]}
+      onHeight={() => {}}
     />
   )
   render(

@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { useAuth } from '../hooks/useAuth.ts'
 import { useClamped } from '../hooks/useClamped.ts'
 import { useCountryInfo } from '../hooks/useCountryInfo.ts'
 import { useDrawerDrag } from '../hooks/useDrawerDrag.ts'
@@ -11,10 +12,14 @@ import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
 import { cn } from '../lib/utils.ts'
 import type { CountryInfo } from '../models/country.ts'
+import { CountryNoteSection } from './CountryNoteSection.tsx'
 import { Flag } from './Flag.tsx'
 
 /** Small printed labels, in the ink: decoration, never clickable. */
 const PRINTED_LABEL = 'text-[0.625rem] font-semibold tracking-[0.18em] text-ink uppercase'
+
+/** Room left between the panel and the drawer below it: the drawer's 16 px from the bottom, then 12 px. */
+const RESERVED_GAP_PX = 28
 
 /** Props of {@link CountryInfoPanel}. */
 type CountryInfoPanelProps = {
@@ -24,15 +29,17 @@ type CountryInfoPanelProps = {
   title: string
   /** On a phone, the passes of its distant territories, in their own tab; null without any. */
   territories: { count: number; list: ReactNode } | null
+  /** On a computer, the height of what lies at the bottom of the map (the territories' drawer), in pixels. */
+  reservedBottom?: number
 }
 
 /**
  * The country's paper panel, over its map: the way back to the globe, its flag and name, then its currencies,
- * languages and Wikivoyage summary. On a computer, top left, as tall as its content. On a phone, a drawer at the
+ * languages, the user's notes and the Wikivoyage summary. On a computer, top left, as tall as its content. On a phone, a drawer at the
  * bottom, folded down to its name until pulled up (dragged, or its handle tapped), with tabs for its overview and its
  * distant territories; choosing a territory folds it again.
  */
-export function CountryInfoPanel({ code, title, territories }: CountryInfoPanelProps) {
+export function CountryInfoPanel({ code, title, territories, reservedBottom = 0 }: CountryInfoPanelProps) {
   const { t } = useTranslation()
   const state = useCountryInfo(code)
   // Open for one place: the page of another (a territory chosen in the drawer) starts folded.
@@ -53,10 +60,15 @@ export function CountryInfoPanel({ code, title, territories }: CountryInfoPanelP
     <section
       ref={sectionRef}
       aria-label={title}
-      style={drag.offset === 0 ? undefined : { transform: `translateY(${drag.offset}px)` }}
+      style={
+        {
+          '--reserved-bottom': `${reservedBottom === 0 ? 0 : reservedBottom + RESERVED_GAP_PX}px`,
+          transform: drag.offset === 0 ? undefined : `translateY(${drag.offset}px)`,
+        } as CSSProperties
+      }
       className={cn(
         'absolute inset-x-0 bottom-0 z-10 flex max-h-[80dvh] flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom,0px)] text-card-foreground shadow-[0_-10px_30px_rgb(0_0_0/0.5)]',
-        'sm:inset-x-auto sm:top-4 sm:bottom-auto sm:left-4 sm:max-h-[calc(100dvh-2rem)] sm:w-[300px] sm:rounded-xl sm:pb-0 sm:shadow-2xl 2xl:w-[340px]',
+        'sm:inset-x-auto sm:top-4 sm:bottom-auto sm:left-4 sm:max-h-[calc(100dvh-2rem-var(--reserved-bottom))] sm:w-[300px] sm:rounded-xl sm:pb-0 sm:shadow-2xl 2xl:w-[340px]',
         !drag.dragging && 'transition-transform duration-200 ease-out motion-reduce:transition-none',
       )}
     >
@@ -119,7 +131,7 @@ export function CountryInfoPanel({ code, title, territories }: CountryInfoPanelP
         <div ref={bodyRef} className="px-3.5 pb-3.5">
           {/* A computer always shows the overview: the territories have their own drawer there. */}
           <div className={cn(showTerritories && 'hidden sm:block')}>
-            <Body state={state} />
+            <Body state={state} code={code.toUpperCase()} />
           </div>
           {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
         </div>
@@ -150,8 +162,13 @@ function TabButton({ selected, controls, onSelect, children }: TabButtonProps) {
   )
 }
 
-function Body({ state }: { state: ReturnType<typeof useCountryInfo> }) {
+function Body({ state, code }: { state: ReturnType<typeof useCountryInfo>; code: string }) {
   const { t } = useTranslation()
+  const { state: auth } = useAuth()
+  // The user's own notes come first: they are what helps during the trip. For anyone else, the invitation (or why an
+  // account cannot keep notes) comes after the summary, out of the way. Nothing until the session is known.
+  const notesFirst = auth.status === 'authenticated' && auth.user.status === 'active'
+  const notes = auth.status === 'loading' ? null : <CountryNoteSection code={code} labelClassName={PRINTED_LABEL} />
   if (state.kind === 'loading') {
     return (
       <div role="status" aria-label={t('countryInfo.loading')} className="mt-3.5 flex flex-col gap-2">
@@ -165,17 +182,31 @@ function Body({ state }: { state: ReturnType<typeof useCountryInfo> }) {
     )
   }
   if (state.kind === 'failed') {
+    // The notes do not depend on the fact sheet: still there when it fails.
     return (
       <div className="mt-3.5">
         <Notice>{t('countryInfo.unavailable')}</Notice>
+        {notes && notesFirst && <div className="mt-3">{notes}</div>}
       </div>
     )
   }
   return (
     <>
       <Facts info={state.info} />
+      {notes && notesFirst && (
+        <>
+          <hr className="my-3 border-card-foreground/12" />
+          {notes}
+        </>
+      )}
       <hr className="my-3 border-card-foreground/12" />
       <Summary info={state.info} />
+      {notes && !notesFirst && (
+        <>
+          <hr className="my-3 border-card-foreground/12" />
+          {notes}
+        </>
+      )}
     </>
   )
 }
@@ -236,14 +267,15 @@ function SummaryText({ text, url }: { text: string; url?: string }) {
         {text}
       </p>
       {/*
-        Stuck to the bottom of the panel's scrolling area: "Show less" and the source stay in sight however long the
-        summary (Serbia's, 1,400 characters). Unrolled, the text fades out above it.
+        Unrolled, stuck to the bottom of the panel's scrolling area: "Show less" and the source stay in sight however
+        long the summary (Serbia's, 1,400 characters). Not while cut to three lines: it would cover the section's title
+        when only its top shows. Its own bottom padding takes the place of the panel's: as far from the edge stuck as
+        at the very end.
       */}
       <div
         className={cn(
-          'sticky bottom-0 mt-1 flex flex-wrap items-center justify-between gap-x-3 bg-card text-xs text-card-muted-foreground',
-          expanded &&
-            'before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-card before:to-transparent',
+          'mt-1 -mb-3.5 flex flex-wrap items-center justify-between gap-x-3 bg-card pb-3.5 text-xs text-card-muted-foreground',
+          expanded && 'sticky bottom-0',
         )}
       >
         {(clamped || expanded) && (

@@ -1,8 +1,9 @@
 import type { MultiPolygon } from 'geojson'
-import { useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import { useScrollEdges } from '../hooks/useScrollEdges.ts'
 import { useTerritoryInsetsOpen } from '../hooks/useTerritoryInsetsOpen.ts'
 import { useTerritoryTags } from '../hooks/useTerritoryTags.ts'
@@ -39,18 +40,28 @@ export type TerritoryInsetsProps = {
   mainBounds: Bounds
 }
 
+/** Props of {@link TerritoryInsets}: the territories, and who wants to know its height. */
+type TerritoryInsetsDrawerProps = TerritoryInsetsProps & {
+  /** Told the drawer's height, in pixels, whenever it changes (0 on a phone, where it is hidden). */
+  onHeight: (height: number) => void
+}
+
 /**
  * The passes in a drawer at the bottom left of the map, on a computer, whose tab folds it down to the tab alone (out
  * at first, then as last left). In a row, scrolling sideways when there are too many. On a phone, the passes go in the
  * country's drawer instead (CountryInfoPanel, {@link TerritoryPassList}).
  */
-export function TerritoryInsets(props: TerritoryInsetsProps) {
+export function TerritoryInsets({ onHeight, ...props }: TerritoryInsetsDrawerProps) {
   const { t } = useTranslation()
   const { title, tags } = useTerritoryTags(props)
   const [open, toggle] = useTerritoryInsetsOpen()
   const railId = useId()
   const railRef = useRef<HTMLDivElement>(null)
   const { moreBefore, moreAfter, scrollStep } = useScrollEdges(railRef)
+  // The country's panel stops above the drawer rather than covering it.
+  const navRef = useRef<HTMLElement>(null)
+  const height = useMeasuredHeight(navRef)
+  useEffect(() => onHeight(height), [height, onHeight])
   if (tags.length === 0) {
     return null
   }
@@ -60,6 +71,7 @@ export function TerritoryInsets(props: TerritoryInsetsProps) {
     // A drawer of the map's dark, floating like the other panels, clear of the credit. Clicks go through the room
     // beside the tab, to the map and its credit.
     <nav
+      ref={navRef}
       aria-label={title}
       className="pointer-events-none absolute bottom-4 left-4 hidden w-max max-w-[calc(100%-6rem)] flex-col items-start drop-shadow-2xl sm:flex"
     >

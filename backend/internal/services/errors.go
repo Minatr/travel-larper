@@ -46,3 +46,6 @@ var (
 	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
 	ErrAdminNotFound            = errors.New("admin not found")
 )
+
+// ErrNoteTooLong is returned for a note on a country longer than allowed.
+var ErrNoteTooLong = errors.New("note too long")
