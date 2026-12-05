@@ -19,7 +19,11 @@ func NewAdminAccount(id uuid.UUID, email, status, role string, createdAt time.Ti
 	}
 }
 
-// NewAdminAccountPage builds a page of accounts.
-func NewAdminAccountPage(accounts []api.AdminAccount, hasMore bool) api.AdminAccountPage {
-	return api.AdminAccountPage{Accounts: accounts, HasMore: hasMore}
+// NewAdminAccountPage builds a page of accounts; nextCursor is empty on the last page.
+func NewAdminAccountPage(accounts []api.AdminAccount, nextCursor string) api.AdminAccountPage {
+	page := api.AdminAccountPage{Accounts: accounts}
+	if nextCursor != "" {
+		page.NextCursor = &nextCursor
+	}
+	return page
 }

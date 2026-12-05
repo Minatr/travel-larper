@@ -143,7 +143,6 @@ const (
 	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
 	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
 	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
-	ErrorCodeUnblockCodeRequired     ErrorCode = "unblock_code_required"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -192,8 +191,6 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeTwoFactorRequired:
 		return true
 	case ErrorCodeUnauthorized:
-		return true
-	case ErrorCodeUnblockCodeRequired:
 		return true
 	default:
 		return false
@@ -276,8 +273,8 @@ type AdminAccountRole string
 type AdminAccountPage struct {
 	Accounts []AdminAccount `json:"accounts"`
 
-	// HasMore Whether a next page exists.
-	HasMore bool `json:"hasMore"`
+	// NextCursor Opaque; asks for the next page. Absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
 // CurrentUser defines model for CurrentUser.
@@ -304,12 +301,12 @@ type CurrentUserTwoFactor string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
 type ErrorCode string
 
 // Health defines model for Health.
@@ -344,8 +341,6 @@ type TwoFactorCode struct {
 
 // UpdateAccountStatusRequest defines model for UpdateAccountStatusRequest.
 type UpdateAccountStatusRequest struct {
-	// Code The 6-digit two-factor code of the admin; required to unblock an account.
-	Code   *string                          `json:"code,omitempty"`
 	Status UpdateAccountStatusRequestStatus `json:"status"`
 }
 
@@ -357,12 +352,15 @@ type ListAdminAccountsParams struct {
 	// Status Only the accounts with this status.
 	Status *AccountStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// Page Page number, from 1.
-	Page *int `form:"page,omitempty" json:"page,omitempty"`
+	// Cursor The nextCursor of the previous page; the first page without it.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
 type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
+
+// UnblockAdminAccountJSONRequestBody defines body for UnblockAdminAccount for application/json ContentType.
+type UnblockAdminAccountJSONRequestBody = TwoFactorCode
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -378,9 +376,12 @@ type ServerInterface interface {
 	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
-	// UpdateAdminAccount Admins only. Change the status of an account.
+	// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
 	// (PATCH /admin/users/{id})
 	UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
+	// UnblockAdminAccount Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+	// (POST /admin/users/{id}/unblock)
+	UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// Login Open a session; whatever its status, the account can log in.
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -411,9 +412,15 @@ func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateAdminAccount Admins only. Change the status of an account.
+// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
 // (PATCH /admin/users/{id})
 func (_ Unimplemented) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnblockAdminAccount Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+// (POST /admin/users/{id}/unblock)
+func (_ Unimplemented) UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -484,15 +491,15 @@ func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *h
 		return
 	}
 
-	// ------------- Optional query parameter "page" -------------
+	// ------------- Optional query parameter "cursor" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
@@ -525,6 +532,32 @@ func (siw *ServerInterfaceWrapper) UpdateAdminAccount(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) UnblockAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockAdminAccount(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -754,6 +787,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/admin/users/{id}", wrapper.UpdateAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)
 	})
 
 	return r

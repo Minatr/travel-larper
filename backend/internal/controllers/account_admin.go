@@ -16,13 +16,14 @@ import (
 
 // AccountManager lists the accounts and changes their status for the admins.
 type AccountManager interface {
-	List(ctx context.Context, status *string, page int) ([]services.Account, bool, error)
+	List(ctx context.Context, status *string, cursor string) ([]services.Account, string, error)
 	ChangeStatus(
 		ctx context.Context,
 		admin services.SessionUser,
 		accountID uuid.UUID,
-		status, code string,
+		status string,
 	) (services.Account, error)
+	Unblock(ctx context.Context, admin services.SessionUser, accountID uuid.UUID, code string) (services.Account, error)
 }
 
 // AccountAdminController serves the account management of the admin panel. RequireAdmin guards its routes.
@@ -50,12 +51,16 @@ func (c *AccountAdminController) ListAdminAccounts(
 		}
 		status = (*string)(params.Status)
 	}
-	page := 1
-	if params.Page != nil {
-		page = *params.Page
+	var cursor string
+	if params.Cursor != nil {
+		cursor = *params.Cursor
 	}
 
-	accounts, hasMore, err := c.accounts.List(r.Context(), status, page)
+	accounts, nextCursor, err := c.accounts.List(r.Context(), status, cursor)
+	if errors.Is(err, services.ErrInvalidAccountCursor) {
+		views.WriteError(w, c.logger, api.ErrorCodeInvalidParameter)
+		return
+	}
 	if err != nil {
 		c.logger.Error("list accounts", "error", err)
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
@@ -65,10 +70,10 @@ func (c *AccountAdminController) ListAdminAccounts(
 	for i, account := range accounts {
 		items[i] = newAdminAccount(account)
 	}
-	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccountPage(items, hasMore))
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccountPage(items, nextCursor))
 }
 
-// UpdateAdminAccount changes the status of an account.
+// UpdateAdminAccount approves, refuses or suspends an account.
 func (c *AccountAdminController) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	admin, ok := middleware.SessionUser(r.Context())
 	if !ok {
@@ -85,12 +90,30 @@ func (c *AccountAdminController) UpdateAdminAccount(w http.ResponseWriter, r *ht
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidBody)
 		return
 	}
-	var code string
-	if body.Code != nil {
-		code = *body.Code
+
+	account, err := c.accounts.ChangeStatus(r.Context(), admin, id, string(body.Status))
+	if err != nil {
+		c.writeError(w, err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, newAdminAccount(account))
+}
+
+// UnblockAdminAccount unblocks an account with the two-factor code of the admin.
+func (c *AccountAdminController) UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	admin, ok := middleware.SessionUser(r.Context())
+	if !ok {
+		c.logger.Error("unblock account: route not protected by RequireSession")
+		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
+		return
+	}
+	var body api.TwoFactorCode
+	if code, ok := decodeJSONBody(r, &body); !ok {
+		views.WriteError(w, c.logger, code)
+		return
 	}
 
-	account, err := c.accounts.ChangeStatus(r.Context(), admin, id, string(body.Status), code)
+	account, err := c.accounts.Unblock(r.Context(), admin, id, body.Code)
 	if err != nil {
 		c.writeError(w, err)
 		return
@@ -106,8 +129,6 @@ func (c *AccountAdminController) writeError(w http.ResponseWriter, err error) {
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidStatusTransition)
 	case errors.Is(err, services.ErrAdminAccountProtected):
 		views.WriteError(w, c.logger, api.ErrorCodeAdminAccountProtected)
-	case errors.Is(err, services.ErrUnblockCodeRequired):
-		views.WriteError(w, c.logger, api.ErrorCodeUnblockCodeRequired)
 	case errors.Is(err, services.ErrInvalidTwoFactorCode):
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidTwoFactorCode)
 	case errors.Is(err, services.ErrTooManyTwoFactorFailures):

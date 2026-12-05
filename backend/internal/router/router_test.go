@@ -64,10 +64,11 @@ func (healthyChecker) Check(context.Context) error {
 const contractPath = "../../../api/openapi.yaml"
 
 var testOptions = Options{
-	RateLimitPerMinute:       1000,
-	MaxBodyBytes:             1 << 20,
-	RegisterRateLimitPerHour: 1000,
-	LoginRateLimitPerMinute:  1000,
+	RateLimitPerMinute:          1000,
+	MaxBodyBytes:                1 << 20,
+	RegisterRateLimitPerHour:    1000,
+	LoginRateLimitPerMinute:     1000,
+	TwoFactorRateLimitPerMinute: 1000,
 }
 
 func discardLogger() *slog.Logger {
@@ -214,6 +215,37 @@ func TestRoutesLimitLogin(t *testing.T) {
 	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 }
 
+func TestRoutesLimitUnblockingOnly(t *testing.T) {
+	options := testOptions
+	options.TwoFactorRateLimitPerMinute = 2
+	handler := Routes(Controllers{}, rejectingAuthenticator{}, discardLogger(), options)
+	account := "/api/admin/users/" + uuid.NewString()
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return recorder
+	}
+
+	// The other actions on an account share its path but check no code: never limited.
+	for i := range options.TwoFactorRateLimitPerMinute + 1 {
+		recorder := send(http.MethodPatch, account, `{"status":"active"}`)
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("status change %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
+		}
+	}
+	for i := range options.TwoFactorRateLimitPerMinute {
+		recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("unblock %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
+		}
+	}
+	recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("unblock over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+}
+
 // TestPublicRoutesMatchTheContract keeps publicRoutes and openapi.yaml in
 // step: a route is public exactly when the contract declares no `security`.
 func TestPublicRoutesMatchTheContract(t *testing.T) {
@@ -348,8 +380,8 @@ func (a userAuthenticator) Authenticate(context.Context, string) (services.Sessi
 
 type emptyAccountManager struct{}
 
-func (emptyAccountManager) List(context.Context, *string, int) ([]services.Account, bool, error) {
-	return nil, false, nil
+func (emptyAccountManager) List(context.Context, *string, string) ([]services.Account, string, error) {
+	return nil, "", nil
 }
 
 func (emptyAccountManager) ChangeStatus(
@@ -357,9 +389,12 @@ func (emptyAccountManager) ChangeStatus(
 	services.SessionUser,
 	uuid.UUID,
 	string,
-	string,
 ) (services.Account, error) {
-	return services.Account{}, services.ErrAccountNotFound
+	return services.Account{}, nil
+}
+
+func (emptyAccountManager) Unblock(context.Context, services.SessionUser, uuid.UUID, string) (services.Account, error) {
+	return services.Account{}, nil
 }
 
 // TestAdminRoutesNeedAVerifiedAdmin checks the real admin routes end to end: RequireAdmin is wired in the router.

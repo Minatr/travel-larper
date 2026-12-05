@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAccounts } from '../hooks/useAccounts.ts'
-import { availableActions } from '../lib/accountActions.ts'
+import { actionErrorKey, availableActions } from '../lib/accountActions.ts'
 import { cn } from '../lib/utils.ts'
 import type { AccountAction, AccountStatus, AdminAccount } from '../models/admin.ts'
+import type { ApiErrorCode } from '../models/error.ts'
 import { AccountActionDialog, type PendingAction } from './AccountActionDialog.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -15,7 +16,7 @@ export function AccountManager({ ownId }: { ownId: string }) {
   const { t } = useTranslation()
   const { filter, setFilter, state, loadMore, apply } = useAccounts()
   const [pending, setPending] = useState<PendingAction | null>(null)
-  const [approveFailed, setApproveFailed] = useState(false)
+  const [approveError, setApproveError] = useState<ApiErrorCode | 'unreachable' | null>(null)
 
   // Approving gives access and is easy to undo by suspending: no confirmation.
   async function act(account: AdminAccount, action: AccountAction) {
@@ -23,13 +24,13 @@ export function AccountManager({ ownId }: { ownId: string }) {
       setPending({ account, action })
       return
     }
-    setApproveFailed(false)
+    setApproveError(null)
     try {
       const result = await apply(account, action)
-      setApproveFailed(!result.ok)
+      setApproveError(result.ok ? null : result.code)
     } catch (error: unknown) {
       console.error('approve account failed', error)
-      setApproveFailed(true)
+      setApproveError('unreachable')
     }
   }
 
@@ -51,9 +52,9 @@ export function AccountManager({ ownId }: { ownId: string }) {
           </button>
         ))}
       </div>
-      {approveFailed && (
+      {approveError && (
         <p role="alert" className="mb-4 text-sm text-destructive">
-          {t('admin.twoFactor.errors.generic')}
+          {t(actionErrorKey(approveError))}
         </p>
       )}
       {state.kind === 'loading' && <p className="text-card-muted-foreground">{t('admin.accounts.loading')}</p>}
@@ -79,7 +80,7 @@ export function AccountManager({ ownId }: { ownId: string }) {
               ))}
             </ul>
           )}
-          {state.hasMore && (
+          {state.nextCursor && (
             <Button
               type="button"
               variant="link"

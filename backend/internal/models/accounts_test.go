@@ -20,6 +20,11 @@ func TestListAccounts(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	pending, err := queries.GetUserByEmail(ctx, "pending@example.com")
+	if err != nil {
+		t.Fatalf("get pending@example.com: %v", err)
+	}
+	var newest models.User
 	for _, email := range []string{"old@example.com", "new@example.com"} {
 		user, err := queries.GetUserByEmail(ctx, email)
 		if err != nil {
@@ -30,6 +35,7 @@ func TestListAccounts(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("activate %s: %v", email, err)
 		}
+		newest = user
 	}
 	active := "active"
 
@@ -49,8 +55,24 @@ func TestListAccounts(t *testing.T) {
 			wantEmails: []string{"new@example.com", "old@example.com"},
 		},
 		{
-			name:       "second page",
-			params:     models.ListAccountsParams{RowLimit: 2, RowOffset: 2},
+			name: "after the pending accounts",
+			params: models.ListAccountsParams{
+				RowLimit:       10,
+				HasCursor:      true,
+				AfterPending:   true,
+				AfterCreatedAt: pending.CreatedAt,
+				AfterID:        pending.ID,
+			},
+			wantEmails: []string{"new@example.com", "old@example.com"},
+		},
+		{
+			name: "after an active account",
+			params: models.ListAccountsParams{
+				RowLimit:       10,
+				HasCursor:      true,
+				AfterCreatedAt: newest.CreatedAt,
+				AfterID:        newest.ID,
+			},
 			wantEmails: []string{"old@example.com"},
 		},
 	}

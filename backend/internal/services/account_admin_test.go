@@ -15,12 +15,15 @@ type fakeAccountStore struct {
 	account    models.User
 	found      bool
 	notApplied bool
-	listed     []models.User
+	listed     []models.ListAccountsRow
 	listArg    models.ListAccountsParams
 	applied    *models.ChangeAccountStatusParams
 }
 
-func (s *fakeAccountStore) ListAccounts(_ context.Context, arg models.ListAccountsParams) ([]models.User, error) {
+func (s *fakeAccountStore) ListAccounts(
+	_ context.Context,
+	arg models.ListAccountsParams,
+) ([]models.ListAccountsRow, error) {
 	s.listArg = arg
 	return s.listed, nil
 }
@@ -61,6 +64,7 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 		status        string
 		code          string
 		codeErr       error
+		unblock       bool
 		wantErr       error
 		wantClosed    bool
 		wantCodeCheck bool
@@ -73,6 +77,7 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			account:       user(AccountSuspended, RoleUser),
 			status:        AccountActive,
 			code:          "123456",
+			unblock:       true,
 			wantCodeCheck: true,
 		},
 		{
@@ -80,22 +85,32 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			account:       user(AccountRefused, RoleUser),
 			status:        AccountActive,
 			code:          "123456",
+			unblock:       true,
 			wantCodeCheck: true,
-		},
-		{
-			name:    "unblock without a code",
-			account: user(AccountSuspended, RoleUser),
-			status:  AccountActive,
-			wantErr: ErrUnblockCodeRequired,
 		},
 		{
 			name:          "unblock with a wrong code",
 			account:       user(AccountSuspended, RoleUser),
 			status:        AccountActive,
 			code:          "000000",
+			unblock:       true,
 			codeErr:       ErrInvalidTwoFactorCode,
 			wantErr:       ErrInvalidTwoFactorCode,
 			wantCodeCheck: true,
+		},
+		{
+			name:    "unblock an active account",
+			account: user(AccountActive, RoleUser),
+			status:  AccountActive,
+			code:    "123456",
+			unblock: true,
+			wantErr: ErrInvalidStatusTransition,
+		},
+		{
+			name:    "unblock without the unblock route",
+			account: user(AccountSuspended, RoleUser),
+			status:  AccountActive,
+			wantErr: ErrInvalidStatusTransition,
 		},
 		{
 			name:    "suspend a pending account",
@@ -120,6 +135,7 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			account:       user(AccountSuspended, RoleAdmin),
 			status:        AccountActive,
 			code:          "123456",
+			unblock:       true,
 			wantCodeCheck: true,
 		},
 	}
@@ -129,12 +145,17 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			store := &fakeAccountStore{account: tt.account, found: true}
 			codes := &fakeCodeVerifier{err: tt.codeErr}
 
-			account, err := NewAccountService(store, codes, 50).ChangeStatus(
-				context.Background(), testAdmin, tt.account.ID, tt.status, tt.code,
-			)
+			service := NewAccountService(store, codes, 50)
+			var account Account
+			var err error
+			if tt.unblock {
+				account, err = service.Unblock(context.Background(), testAdmin, tt.account.ID, tt.code)
+			} else {
+				account, err = service.ChangeStatus(context.Background(), testAdmin, tt.account.ID, tt.status)
+			}
 
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("ChangeStatus() error = %v, want %v", err, tt.wantErr)
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}
 			if (codes.checked != "") != tt.wantCodeCheck {
 				t.Fatalf("code checked = %q, want checked: %v", codes.checked, tt.wantCodeCheck)
@@ -193,12 +214,13 @@ func TestAccountServiceChangeStatusRefusals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewAccountService(&tt.store, &fakeCodeVerifier{}, 50).ChangeStatus(
-				context.Background(), testAdmin, tt.target, AccountActive, "",
-			)
+			service := NewAccountService(&tt.store, &fakeCodeVerifier{}, 50)
 
-			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("ChangeStatus() error = %v, want %v", err, tt.wantErr)
+			_, changeErr := service.ChangeStatus(context.Background(), testAdmin, tt.target, AccountActive)
+			_, unblockErr := service.Unblock(context.Background(), testAdmin, tt.target, "123456")
+
+			if !errors.Is(changeErr, tt.wantErr) || !errors.Is(unblockErr, tt.wantErr) {
+				t.Fatalf("ChangeStatus() error = %v, Unblock() error = %v, want %v", changeErr, unblockErr, tt.wantErr)
 			}
 		})
 	}
@@ -206,58 +228,64 @@ func TestAccountServiceChangeStatusRefusals(t *testing.T) {
 
 func TestAccountServiceList(t *testing.T) {
 	const pageSize = 2
-	listed := []models.User{
-		{ID: uuid.New(), Email: "a@example.com", CreatedAt: time.Now()},
-		{ID: uuid.New(), Email: "b@example.com", CreatedAt: time.Now()},
-		{ID: uuid.New(), Email: "c@example.com", CreatedAt: time.Now()},
+	signedUp := time.Date(2026, 11, 1, 12, 0, 0, 123456000, time.UTC)
+	listed := []models.ListAccountsRow{
+		{ID: uuid.New(), Email: "a@example.com", Status: AccountPending, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "b@example.com", Status: AccountPending, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "c@example.com", Status: AccountActive, CreatedAt: signedUp},
 	}
 
-	tests := []struct {
-		name        string
-		page        int
-		listed      []models.User
-		wantOffset  int64
-		wantCount   int
-		wantHasMore bool
-	}{
-		{name: "first page with more after", page: 1, listed: listed, wantOffset: 0, wantCount: 2, wantHasMore: true},
-		{name: "second page, the last", page: 2, listed: listed[:1], wantOffset: 2, wantCount: 1},
-		{name: "page below 1 reads the first", page: 0, listed: listed[:2], wantOffset: 0, wantCount: 2},
-		{
-			name:       "huge page is capped",
-			page:       1 << 62,
-			listed:     nil,
-			wantOffset: (maxAccountPage - 1) * pageSize,
-			wantCount:  0,
-		},
-	}
+	t.Run("first page with more after", func(t *testing.T) {
+		store := &fakeAccountStore{listed: listed}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeAccountStore{listed: tt.listed}
+		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize)
 
-			accounts, hasMore, err := NewAccountService(store, &fakeCodeVerifier{}, pageSize).List(
-				context.Background(), nil, tt.page,
-			)
+		accounts, next, err := service.List(context.Background(), nil, "")
 
-			if err != nil || len(accounts) != tt.wantCount || hasMore != tt.wantHasMore {
-				t.Fatalf(
-					"List() = %d accounts, %v, %v, want %d, %v",
-					len(accounts),
-					hasMore,
-					err,
-					tt.wantCount,
-					tt.wantHasMore,
-				)
-			}
-			if store.listArg.RowLimit != pageSize+1 || store.listArg.RowOffset != tt.wantOffset {
-				t.Fatalf(
-					"query limit, offset = %d, %d, want %d, %d",
-					store.listArg.RowLimit,
-					store.listArg.RowOffset,
-					pageSize+1,
-					tt.wantOffset,
-				)
+		if err != nil || len(accounts) != pageSize || next == "" {
+			t.Fatalf("List() = %d accounts, cursor %q, %v, want %d and a cursor", len(accounts), next, err, pageSize)
+		}
+		if store.listArg.HasCursor || store.listArg.RowLimit != pageSize+1 {
+			t.Fatalf("query = %+v, want no cursor and a limit of %d", store.listArg, pageSize+1)
+		}
+
+		// The cursor asks for the accounts after the last one of the page.
+		if _, _, err := service.List(context.Background(), nil, next); err != nil {
+			t.Fatalf("List() with the cursor: %v", err)
+		}
+		last := listed[pageSize-1]
+		if !store.listArg.HasCursor || !store.listArg.AfterPending || store.listArg.AfterID != last.ID ||
+			!store.listArg.AfterCreatedAt.Equal(last.CreatedAt) {
+			t.Fatalf("query = %+v, want after %+v", store.listArg, last)
+		}
+	})
+
+	t.Run("last page", func(t *testing.T) {
+		store := &fakeAccountStore{listed: listed[:pageSize]}
+
+		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize)
+
+		accounts, next, err := service.List(context.Background(), nil, "")
+
+		if err != nil || len(accounts) != pageSize || next != "" {
+			t.Fatalf("List() = %d accounts, cursor %q, %v, want %d and no cursor", len(accounts), next, err, pageSize)
+		}
+	})
+}
+
+func TestAccountServiceListRejectsAnInvalidCursor(t *testing.T) {
+	id := uuid.New().String()
+
+	cursors := []string{"abc", "2.1." + id, "1.x." + id, "1.-5." + id, "1.5.not-a-uuid", "1.5." + id + ".7"}
+
+	for _, cursor := range cursors {
+		t.Run(cursor, func(t *testing.T) {
+			store := &fakeAccountStore{}
+
+			_, _, err := NewAccountService(store, &fakeCodeVerifier{}, 2).List(context.Background(), nil, cursor)
+
+			if !errors.Is(err, ErrInvalidAccountCursor) || store.listArg.RowLimit != 0 {
+				t.Fatalf("List() error = %v, query %+v, want ErrInvalidAccountCursor and no query", err, store.listArg)
 			}
 		})
 	}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AdminAccount } from '../models/admin.ts'
-import { availableActions } from './accountActions.ts'
+import { actionErrorKey, availableActions } from './accountActions.ts'
 
 const OWN_ID = 'own'
 
@@ -20,5 +20,15 @@ describe('availableActions', () => {
     ['own account', account('active', 'admin', OWN_ID), []],
   ])('offers the right actions on a %s', (_, target, expected) => {
     expect(availableActions(target, OWN_ID)).toEqual(expected)
+  })
+})
+
+describe('actionErrorKey', () => {
+  it.each([
+    ['invalid_status_transition', 'admin.accounts.errors.changed'],
+    ['unreachable', 'admin.twoFactor.errors.unreachable'],
+    ['internal_error', 'admin.twoFactor.errors.generic'],
+  ] as const)('explains %s', (reason, expected) => {
+    expect(actionErrorKey(reason)).toBe(expected)
   })
 })

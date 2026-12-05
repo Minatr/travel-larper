@@ -3,7 +3,7 @@ import type { components } from './api.gen.ts'
 /** An account as the admin panel lists it. */
 export type AdminAccount = components['schemas']['AdminAccount']
 
-/** One page of accounts, and whether a next one exists. */
+/** One page of accounts, and the cursor of the next one. */
 export type AdminAccountPage = components['schemas']['AdminAccountPage']
 
 /** Status of an account, also the filter of the list. */

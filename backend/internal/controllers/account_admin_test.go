@@ -23,7 +23,7 @@ import (
 type fakeAccountManager struct {
 	err        error
 	gotStatus  *string
-	gotPage    int
+	gotCursor  string
 	gotChange  string
 	gotCode    string
 	gotAccount uuid.UUID
@@ -37,18 +37,32 @@ var testAccount = services.Account{
 	CreatedAt: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
 }
 
-func (m *fakeAccountManager) List(_ context.Context, status *string, page int) ([]services.Account, bool, error) {
-	m.gotStatus, m.gotPage = status, page
-	return []services.Account{testAccount}, true, m.err
+func (m *fakeAccountManager) List(
+	_ context.Context,
+	status *string,
+	cursor string,
+) ([]services.Account, string, error) {
+	m.gotStatus, m.gotCursor = status, cursor
+	return []services.Account{testAccount}, "next", m.err
 }
 
 func (m *fakeAccountManager) ChangeStatus(
 	_ context.Context,
 	_ services.SessionUser,
 	accountID uuid.UUID,
-	status, code string,
+	status string,
 ) (services.Account, error) {
-	m.gotAccount, m.gotChange, m.gotCode = accountID, status, code
+	m.gotAccount, m.gotChange = accountID, status
+	return testAccount, m.err
+}
+
+func (m *fakeAccountManager) Unblock(
+	_ context.Context,
+	_ services.SessionUser,
+	accountID uuid.UUID,
+	code string,
+) (services.Account, error) {
+	m.gotAccount, m.gotCode = accountID, code
 	return testAccount, m.err
 }
 
@@ -64,10 +78,16 @@ func sendAccountAdmin(manager *fakeAccountManager, method, target, body string) 
 			value := api.AccountStatus(status)
 			params.Status = &value
 		}
+		if cursor := r.URL.Query().Get("cursor"); cursor != "" {
+			params.Cursor = &cursor
+		}
 		controller.ListAdminAccounts(w, r, params)
 	})
 	protected.Patch("/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		controller.UpdateAdminAccount(w, r, uuid.MustParse(chi.URLParam(r, "id")))
+	})
+	protected.Post("/admin/users/{id}/unblock", func(w http.ResponseWriter, r *http.Request) {
+		controller.UnblockAdminAccount(w, r, uuid.MustParse(chi.URLParam(r, "id")))
 	})
 	request := httptest.NewRequest(method, target, strings.NewReader(body))
 	request.Header.Set("Cookie", "session=token")
@@ -79,15 +99,15 @@ func sendAccountAdmin(manager *fakeAccountManager, method, target, body string) 
 func TestAccountAdminControllerList(t *testing.T) {
 	manager := &fakeAccountManager{}
 
-	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?status=pending", "")
+	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?status=pending&cursor=previous", "")
 
 	if recorder.Code != http.StatusOK || manager.gotStatus == nil || *manager.gotStatus != "pending" ||
-		manager.gotPage != 1 {
+		manager.gotCursor != "previous" {
 		t.Fatalf(
-			"status %d, filter %v, page %d, want 200, pending, 1",
+			"status %d, filter %v, cursor %q, want 200, pending, previous",
 			recorder.Code,
 			manager.gotStatus,
-			manager.gotPage,
+			manager.gotCursor,
 		)
 	}
 	var body map[string]any
@@ -97,9 +117,9 @@ func TestAccountAdminControllerList(t *testing.T) {
 	accounts, _ := body["accounts"].([]any)
 	account, _ := accounts[0].(map[string]any)
 	// Exactly the public fields: no password hash nor two-factor secret.
-	if body["hasMore"] != true || len(account) != 5 || account["email"] != testAccount.Email ||
+	if body["nextCursor"] != "next" || len(account) != 5 || account["email"] != testAccount.Email ||
 		account["createdAt"] != "2026-11-01T12:00:00Z" {
-		t.Fatalf("body = %v, want one public account and hasMore", body)
+		t.Fatalf("body = %v, want one public account and the next cursor", body)
 	}
 }
 
@@ -112,21 +132,44 @@ func TestAccountAdminControllerListRejectsAnUnknownStatus(t *testing.T) {
 	assertErrorBody(t, recorder, api.ErrorCodeInvalidParameter)
 }
 
+func TestAccountAdminControllerListRejectsAnInvalidCursor(t *testing.T) {
+	manager := &fakeAccountManager{err: services.ErrInvalidAccountCursor}
+
+	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?cursor=forged", "")
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
+	}
+	assertErrorBody(t, recorder, api.ErrorCodeInvalidParameter)
+}
+
 func TestAccountAdminControllerUpdate(t *testing.T) {
 	manager := &fakeAccountManager{}
 	target := "/admin/users/" + testAccount.ID.String()
 
-	recorder := sendAccountAdmin(manager, http.MethodPatch, target, `{"status":"active","code":"123456"}`)
+	recorder := sendAccountAdmin(manager, http.MethodPatch, target, `{"status":"suspended"}`)
 
-	if recorder.Code != http.StatusOK || manager.gotAccount != testAccount.ID || manager.gotChange != "active" ||
-		manager.gotCode != "123456" {
-		t.Fatalf("status %d, got %+v, want 200 with the account, the status and the code", recorder.Code, manager)
+	if recorder.Code != http.StatusOK || manager.gotAccount != testAccount.ID || manager.gotChange != "suspended" {
+		t.Fatalf("status %d, got %+v, want 200 with the account and the status", recorder.Code, manager)
+	}
+}
+
+func TestAccountAdminControllerUnblock(t *testing.T) {
+	manager := &fakeAccountManager{}
+	target := "/admin/users/" + testAccount.ID.String() + "/unblock"
+
+	recorder := sendAccountAdmin(manager, http.MethodPost, target, `{"code":"123456"}`)
+
+	if recorder.Code != http.StatusOK || manager.gotAccount != testAccount.ID || manager.gotCode != "123456" {
+		t.Fatalf("status %d, got %+v, want 200 with the account and the code", recorder.Code, manager)
 	}
 }
 
 func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 	tests := []struct {
-		name       string
+		name string
+		// path is appended to the account route: empty for PATCH, /unblock for its POST.
+		path       string
 		body       string
 		err        error
 		wantStatus int
@@ -155,22 +198,17 @@ func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 			wantCode:   api.ErrorCodeAdminAccountProtected,
 		},
 		{
-			name:       "unblock without a code",
-			body:       `{"status":"active"}`,
-			err:        services.ErrUnblockCodeRequired,
-			wantStatus: http.StatusForbidden,
-			wantCode:   api.ErrorCodeUnblockCodeRequired,
-		},
-		{
 			name:       "wrong code",
-			body:       `{"status":"active","code":"000000"}`,
+			path:       "/unblock",
+			body:       `{"code":"000000"}`,
 			err:        services.ErrInvalidTwoFactorCode,
 			wantStatus: http.StatusBadRequest,
 			wantCode:   api.ErrorCodeInvalidTwoFactorCode,
 		},
 		{
 			name:       "too many wrong codes",
-			body:       `{"status":"active","code":"000000"}`,
+			path:       "/unblock",
+			body:       `{"code":"000000"}`,
 			err:        services.ErrTooManyTwoFactorFailures,
 			wantStatus: http.StatusTooManyRequests,
 			wantCode:   api.ErrorCodeRateLimited,
@@ -186,10 +224,14 @@ func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			method := http.MethodPatch
+			if tt.path != "" {
+				method = http.MethodPost
+			}
 			recorder := sendAccountAdmin(
 				&fakeAccountManager{err: tt.err},
-				http.MethodPatch,
-				"/admin/users/"+testAccount.ID.String(),
+				method,
+				"/admin/users/"+testAccount.ID.String()+tt.path,
 				tt.body,
 			)
 

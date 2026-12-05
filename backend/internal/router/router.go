@@ -24,6 +24,7 @@ const (
 	registerRoute        = basePath + "/auth/register"
 	loginRoute           = basePath + "/auth/login"
 	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
+	unblockAccountRoute  = basePath + "/admin/users/{id}/unblock"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -66,7 +67,7 @@ type Options struct {
 
 	RegisterRateLimitPerHour int
 	LoginRateLimitPerMinute  int
-	// TwoFactorRateLimitPerMinute applies to the route that checks a two-factor code.
+	// TwoFactorRateLimitPerMinute applies to each route that checks a two-factor code.
 	TwoFactorRateLimitPerMinute int
 }
 
@@ -107,6 +108,7 @@ func Routes(
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(unblockAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),
 	})

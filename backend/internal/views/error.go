@@ -48,8 +48,6 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusConflict, "This status change is not allowed for the account."
 	case api.ErrorCodeAdminAccountProtected:
 		return http.StatusForbidden, "This action is not allowed on this account."
-	case api.ErrorCodeUnblockCodeRequired:
-		return http.StatusForbidden, "Unblocking an account needs a two-factor code."
 	case api.ErrorCodeInvalidTwoFactorCode:
 		return http.StatusBadRequest, "The code is incorrect or already used."
 	case api.ErrorCodeNotFound:

@@ -126,14 +126,12 @@ paths:
           description: Only the accounts with this status.
           schema:
             $ref: "#/components/schemas/AccountStatus"
-        - name: page
+        - name: cursor
           in: query
           required: false
-          description: Page number, from 1.
+          description: The nextCursor of the previous page; the first page without it.
           schema:
-            type: integer
-            minimum: 1
-            default: 1
+            type: string
       responses:
         "200":
           description: One page of accounts.
@@ -146,11 +144,11 @@ paths:
   /admin/users/{id}:
     patch:
       operationId: updateAdminAccount
-      summary: Admins only. Change the status of an account.
+      summary: Admins only. Approve, refuse or suspend an account.
       description: >-
-        Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend), suspended or refused to
-        active (unblock). Unblocking needs a two-factor code in the request. An admin account can only be unblocked,
-        and no action applies to one's own account. Refusing or suspending closes the sessions of the account.
+        Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own
+        route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the
+        sessions of the account.
       tags: [admin]
       security:
         - cookieAuth: []
@@ -173,6 +171,41 @@ paths:
       responses:
         "200":
           description: The account with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}/unblock:
+    post:
+      operationId: unblockAdminAccount
+      summary: Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+      description: >-
+        A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts
+        too, but not on one's own account.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCode"
+      responses:
+        "200":
+          description: The account, active again.
           content:
             application/json:
               schema:
@@ -208,9 +241,9 @@ components:
             The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not
             active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on
             the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an
-            admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}:
-            invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or
-            one's own account) and unblock_code_required (403).
+            admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
+            /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
+            account other than unblocked, or one's own account).
           enum:
             - invalid_parameter
             - invalid_body
@@ -229,7 +262,6 @@ components:
             - invalid_two_factor_code
             - invalid_status_transition
             - admin_account_protected
-            - unblock_code_required
             - not_found
             - method_not_allowed
             - request_too_large
@@ -282,15 +314,15 @@ components:
           format: date-time
     AdminAccountPage:
       type: object
-      required: [accounts, hasMore]
+      required: [accounts]
       properties:
         accounts:
           type: array
           items:
             $ref: "#/components/schemas/AdminAccount"
-        hasMore:
-          type: boolean
-          description: Whether a next page exists.
+        nextCursor:
+          type: string
+          description: Opaque; asks for the next page. Absent on the last page.
     UpdateAccountStatusRequest:
       type: object
       required: [status]
@@ -298,10 +330,6 @@ components:
         status:
           type: string
           enum: [active, refused, suspended]
-        code:
-          type: string
-          description: The 6-digit two-factor code of the admin; required to unblock an account.
-          pattern: "^[0-9]{6}$"
     TwoFactorCode:
       type: object
       required: [code]

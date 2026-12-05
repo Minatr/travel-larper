@@ -45,11 +45,18 @@ WITH reset AS (
 SELECT id FROM reset;
 
 -- name: ListAccounts :many
--- Pending accounts first, then the newest. row_limit is one more than a page, to tell whether a next page exists.
-SELECT * FROM users
-WHERE sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)
-ORDER BY (status = 'pending') DESC, created_at DESC, id
-LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+-- Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
+-- that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
+-- whether a next page exists.
+SELECT id, email, status, role, created_at FROM users
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
+  AND (
+    NOT sqlc.arg(has_cursor)::boolean
+    OR ((status = 'pending'), created_at, id)
+      < (sqlc.arg(after_pending)::boolean, sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
+  )
+ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit)::bigint;
 
 -- name: ChangeAccountStatus :one
 -- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are

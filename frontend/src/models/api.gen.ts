@@ -137,10 +137,30 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Admins only. Change the status of an account.
-         * @description Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend), suspended or refused to active (unblock). Unblocking needs a two-factor code in the request. An admin account can only be unblocked, and no action applies to one's own account. Refusing or suspending closes the sessions of the account.
+         * Admins only. Approve, refuse or suspend an account.
+         * @description Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the sessions of the account.
          */
         patch: operations["updateAdminAccount"];
+        trace?: never;
+    };
+    "/admin/users/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+         * @description A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts too, but not on one's own account.
+         */
+        post: operations["unblockAdminAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -149,10 +169,10 @@ export interface components {
     schemas: {
         Error: {
             /**
-             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On PATCH /admin/users/{id}: invalid_status_transition (409), admin_account_protected (403, an admin account other than unblocked, or one's own account) and unblock_code_required (403).
+             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "unblock_code_required" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -179,14 +199,12 @@ export interface components {
         };
         AdminAccountPage: {
             accounts: components["schemas"]["AdminAccount"][];
-            /** @description Whether a next page exists. */
-            hasMore: boolean;
+            /** @description Opaque; asks for the next page. Absent on the last page. */
+            nextCursor?: string;
         };
         UpdateAccountStatusRequest: {
             /** @enum {string} */
             status: "active" | "refused" | "suspended";
-            /** @description The 6-digit two-factor code of the admin; required to unblock an account. */
-            code?: string;
         };
         TwoFactorCode: {
             /** @description The 6-digit code shown by the authenticator app. */
@@ -383,8 +401,8 @@ export interface operations {
             query?: {
                 /** @description Only the accounts with this status. */
                 status?: components["schemas"]["AccountStatus"];
-                /** @description Page number, from 1. */
-                page?: number;
+                /** @description The nextCursor of the previous page; the first page without it. */
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -420,6 +438,33 @@ export interface operations {
         };
         responses: {
             /** @description The account with its new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description The account, active again. */
             200: {
                 headers: {
                     [name: string]: unknown;

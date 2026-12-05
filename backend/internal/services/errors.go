@@ -52,5 +52,5 @@ var (
 	ErrAccountNotFound         = errors.New("account not found")
 	ErrInvalidStatusTransition = errors.New("invalid status transition")
 	ErrAdminAccountProtected   = errors.New("admin account protected")
-	ErrUnblockCodeRequired     = errors.New("unblock code required")
+	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
 )

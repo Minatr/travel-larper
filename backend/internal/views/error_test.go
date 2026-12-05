@@ -26,7 +26,6 @@ func TestWriteError(t *testing.T) {
 		{code: api.ErrorCodeInvalidTwoFactorCode, wantStatus: http.StatusBadRequest},
 		{code: api.ErrorCodeInvalidStatusTransition, wantStatus: http.StatusConflict},
 		{code: api.ErrorCodeAdminAccountProtected, wantStatus: http.StatusForbidden},
-		{code: api.ErrorCodeUnblockCodeRequired, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeNotFound, wantStatus: http.StatusNotFound},
 		{code: api.ErrorCodeMethodNotAllowed, wantStatus: http.StatusMethodNotAllowed},
 		{code: api.ErrorCodeRequestTooLarge, wantStatus: http.StatusRequestEntityTooLarge},

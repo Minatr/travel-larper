@@ -184,39 +184,59 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
-WHERE $1::text IS NULL OR status = $1
-ORDER BY (status = 'pending') DESC, created_at DESC, id
-LIMIT $3::bigint OFFSET $2::bigint
+SELECT id, email, status, role, created_at FROM users
+WHERE ($1::text IS NULL OR status = $1)
+  AND (
+    NOT $2::boolean
+    OR ((status = 'pending'), created_at, id)
+      < ($3::boolean, $4::timestamptz, $5::uuid)
+  )
+ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+LIMIT $6::bigint
 `
 
 type ListAccountsParams struct {
-	Status    *string
-	RowOffset int64
-	RowLimit  int64
+	Status         *string
+	HasCursor      bool
+	AfterPending   bool
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	RowLimit       int64
 }
 
-// Pending accounts first, then the newest. row_limit is one more than a page, to tell whether a next page exists.
-func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]User, error) {
-	rows, err := q.db.Query(ctx, listAccounts, arg.Status, arg.RowOffset, arg.RowLimit)
+type ListAccountsRow struct {
+	ID        uuid.UUID
+	Email     string
+	Status    string
+	Role      string
+	CreatedAt time.Time
+}
+
+// Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
+// that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
+// whether a next page exists.
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listAccounts,
+		arg.Status,
+		arg.HasCursor,
+		arg.AfterPending,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []User
+	var items []ListAccountsRow
 	for rows.Next() {
-		var i User
+		var i ListAccountsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.PasswordHash,
 			&i.Status,
-			&i.CreatedAt,
-			&i.UpdatedAt,
 			&i.Role,
-			&i.TotpSecret,
-			&i.TotpEnabledAt,
-			&i.TotpLastStep,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

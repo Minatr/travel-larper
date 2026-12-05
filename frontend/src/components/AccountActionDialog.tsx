@@ -1,11 +1,10 @@
-import type { TFunction } from 'i18next'
 import { AlertDialog } from 'radix-ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { CodeState } from '../hooks/useTwoFactor.ts'
+import { actionErrorKey } from '../lib/accountActions.ts'
 import type { AccountAction, AdminAccount } from '../models/admin.ts'
-import type { ApiErrorCode } from '../models/error.ts'
 import type { AccountChangeResult } from '../services/admin.ts'
 import { TwoFactorCodeForm } from './TwoFactorCodeForm.tsx'
 import { Button } from './ui/button.tsx'
@@ -72,7 +71,7 @@ export function AccountActionDialog({
             <>
               {state.kind === 'failed' && (
                 <p role="alert" className="mb-4 text-sm text-destructive">
-                  {errorMessage(t, state.reason)}
+                  {t(actionErrorKey(state.reason))}
                 </p>
               )}
               <Button
@@ -94,15 +93,4 @@ export function AccountActionDialog({
       </AlertDialog.Portal>
     </AlertDialog.Root>
   )
-}
-
-function errorMessage(t: TFunction, reason: ApiErrorCode | 'unreachable'): string {
-  switch (reason) {
-    case 'invalid_status_transition':
-      return t('admin.accounts.errors.changed')
-    case 'unreachable':
-      return t('admin.twoFactor.errors.unreachable')
-    default:
-      return t('admin.twoFactor.errors.generic')
-  }
 }

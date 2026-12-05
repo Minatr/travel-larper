@@ -1,4 +1,5 @@
 import type { AccountAction, AccountStatusChange, AdminAccount } from '../models/admin.ts'
+import type { ApiErrorCode } from '../models/error.ts'
 
 /**
  * The actions the admin panel offers on an account, following the server rules: none on one's own account, only
@@ -23,15 +24,26 @@ export function availableActions(account: AdminAccount, ownId: string): AccountA
   }
 }
 
-/** The status an action gives the account. */
-export function statusAfter(action: AccountAction): AccountStatusChange {
+/** The status an action gives the account; unblocking has its own route. */
+export function statusAfter(action: Exclude<AccountAction, 'unblock'>): AccountStatusChange {
   switch (action) {
     case 'approve':
-    case 'unblock':
       return 'active'
     case 'refuse':
       return 'refused'
     case 'suspend':
       return 'suspended'
+  }
+}
+
+/** The text key telling why an action on an account failed. */
+export function actionErrorKey(reason: ApiErrorCode | 'unreachable') {
+  switch (reason) {
+    case 'invalid_status_transition':
+      return 'admin.accounts.errors.changed'
+    case 'unreachable':
+      return 'admin.twoFactor.errors.unreachable'
+    default:
+      return 'admin.twoFactor.errors.generic'
   }
 }

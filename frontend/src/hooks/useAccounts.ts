@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react'
 import { statusAfter } from '../lib/accountActions.ts'
 import type { AccountAction, AccountStatus, AdminAccount } from '../models/admin.ts'
 import type { ApiErrorCode } from '../models/error.ts'
-import { type AccountChangeResult, changeAccountStatus, listAccounts } from '../services/admin.ts'
+import { type AccountChangeResult, changeAccountStatus, listAccounts, unblockAccount } from '../services/admin.ts'
 import { useAuth } from './useAuth.ts'
 
 /** State of the account list. */
 export type AccountsState =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; accounts: AdminAccount[]; hasMore: boolean; page: number; loadingMore: boolean }
+  | { kind: 'ready'; accounts: AdminAccount[]; nextCursor?: string; loadingMore: boolean }
 
 /** The errors that mean the admin routes closed: the two-factor verification expired or was reset. */
 const VERIFICATION_ERRORS: ApiErrorCode[] = ['two_factor_required', 'two_factor_not_enrolled']
@@ -34,7 +34,7 @@ export function useAccounts() {
 
   useEffect(() => {
     let cancelled = false
-    listAccounts(filter, 1)
+    listAccounts(filter)
       .then((result) => {
         if (cancelled) {
           return
@@ -49,8 +49,7 @@ export function useAccounts() {
         setState({
           kind: 'ready',
           accounts: result.page.accounts,
-          hasMore: result.page.hasMore,
-          page: 1,
+          nextCursor: result.page.nextCursor,
           loadingMore: false,
         })
       })
@@ -75,34 +74,47 @@ export function useAccounts() {
     setReloads((count) => count + 1)
   }
 
+  // Functional updates: an action applied while the next page loads must not be overwritten by its answer.
+  function updateList(change: (list: Extract<AccountsState, { kind: 'ready' }>) => AccountsState) {
+    setState((current) => (current.kind === 'ready' ? change(current) : current))
+  }
+
   async function loadMore() {
-    if (state.kind !== 'ready') {
+    if (state.kind !== 'ready' || !state.nextCursor) {
       return
     }
-    setState({ ...state, loadingMore: true })
+    const cursor = state.nextCursor
+    updateList((list) => ({ ...list, loadingMore: true }))
     try {
-      const result = await listAccounts(filter, state.page + 1)
+      const result = await listAccounts(filter, cursor)
       if (!result.ok) {
         closeOnExpiredVerification(result.code)
-        setState({ ...state, loadingMore: false })
+        updateList((list) => ({ ...list, loadingMore: false }))
         return
       }
-      setState({
-        kind: 'ready',
-        accounts: [...state.accounts, ...result.page.accounts],
-        hasMore: result.page.hasMore,
-        page: state.page + 1,
-        loadingMore: false,
+      // An account approved since the previous page moved after the cursor: it comes again, already listed.
+      updateList((list) => {
+        const listed = new Set(list.accounts.map((item) => item.id))
+        const added = result.page.accounts.filter((item) => !listed.has(item.id))
+        return {
+          ...list,
+          accounts: [...list.accounts, ...added],
+          nextCursor: result.page.nextCursor,
+          loadingMore: false,
+        }
       })
     } catch (error: unknown) {
       console.error('load more accounts failed', error)
-      setState({ ...state, loadingMore: false })
+      updateList((list) => ({ ...list, loadingMore: false }))
     }
   }
 
   /** Applies an action; the account is updated in the list, or leaves it when it no longer matches the filter. */
   async function apply(account: AdminAccount, action: AccountAction, code?: string): Promise<AccountChangeResult> {
-    const result = await changeAccountStatus(account.id, statusAfter(action), code)
+    const result =
+      action === 'unblock'
+        ? await unblockAccount(account.id, code ?? '')
+        : await changeAccountStatus(account.id, statusAfter(action))
     if (!result.ok) {
       closeOnExpiredVerification(result.code)
       if (result.code === 'invalid_status_transition') {
@@ -110,14 +122,11 @@ export function useAccounts() {
       }
       return result
     }
-    setState((current) => {
-      if (current.kind !== 'ready') {
-        return current
-      }
-      const accounts = current.accounts
+    updateList((list) => {
+      const accounts = list.accounts
         .map((item) => (item.id === result.account.id ? result.account : item))
         .filter((item) => filter === null || item.status === filter)
-      return { ...current, accounts }
+      return { ...list, accounts }
     })
     return result
   }
