@@ -44,12 +44,13 @@ type CodeVerifier interface {
 
 // Account is an account as the admin panel shows it.
 type Account struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
-	Status      string
-	Role        string
-	CreatedAt   time.Time
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	Status          string
+	Role            string
+	CreatedAt       time.Time
+	StatusChangedAt time.Time
 }
 
 // AccountFilter narrows the account list. Status nil lists every status; Search empty searches nothing.
@@ -114,12 +115,13 @@ func (s *AccountService) List(ctx context.Context, filter AccountFilter, cursor 
 	}
 	for _, row := range rows {
 		page.Accounts = append(page.Accounts, Account{
-			ID:          row.ID,
-			Email:       row.Email,
-			DisplayName: row.DisplayName,
-			Status:      row.Status,
-			Role:        row.Role,
-			CreatedAt:   row.CreatedAt,
+			ID:              row.ID,
+			Email:           row.Email,
+			DisplayName:     row.DisplayName,
+			Status:          row.Status,
+			Role:            row.Role,
+			CreatedAt:       row.CreatedAt,
+			StatusChangedAt: row.StatusChangedAt,
 		})
 	}
 	return page, nil
@@ -284,11 +286,12 @@ func (s *AccountService) apply(ctx context.Context, account models.User, status 
 		return Account{}, ErrInvalidStatusTransition
 	}
 	return Account{
-		ID:          changed.ID,
-		Email:       changed.Email,
-		DisplayName: changed.DisplayName,
-		Status:      changed.Status,
-		Role:        changed.Role,
-		CreatedAt:   changed.CreatedAt,
+		ID:              changed.ID,
+		Email:           changed.Email,
+		DisplayName:     changed.DisplayName,
+		Status:          changed.Status,
+		Role:            changed.Role,
+		CreatedAt:       changed.CreatedAt,
+		StatusChangedAt: changed.StatusChangedAt,
 	}, nil
 }

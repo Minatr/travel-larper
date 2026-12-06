@@ -20,7 +20,15 @@ const admin: CurrentUser = {
 
 function account(email: string, status: AdminAccount['status'], role: AdminAccount['role'] = 'user'): AdminAccount {
   const name = email.split('@')[0]
-  return { id: `id-${name}`, email, displayName: name, status, role, createdAt: '2026-11-01T12:00:00Z' }
+  return {
+    id: `id-${name}`,
+    email,
+    displayName: name,
+    status,
+    role,
+    createdAt: '2026-11-01T12:00:00Z',
+    statusChangedAt: '2026-11-20T12:00:00Z',
+  }
 }
 
 const pendingUser = account('pending@example.com', 'pending')
@@ -152,6 +160,14 @@ describe('admin accounts', () => {
     await waitFor(() => expect(screen.queryByText('active@example.com')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/users?status=pending')
+  })
+
+  it('dates a suspended or refused account from its change of status, the others from their sign-up', async () => {
+    stubApi({ [FIRST_PAGE]: page([pendingUser, suspendedAdmin]) })
+    renderPanel()
+
+    expect(await (await card('pending@example.com')).findByText('Signed up on Nov 1')).toBeInTheDocument()
+    expect((await card('other-admin@example.com')).getByText('Suspended on Nov 20')).toBeInTheDocument()
   })
 
   it('shows the counts by status on the tabs, and moves one on an approval', async () => {

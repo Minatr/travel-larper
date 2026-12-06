@@ -246,6 +246,11 @@ export interface components {
             role: "user" | "admin";
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the account got its current status; its sign-up time while it waits for approval.
+             */
+            statusChangedAt: string;
         };
         /** @description How many accounts have each status. */
         AccountCounts: {

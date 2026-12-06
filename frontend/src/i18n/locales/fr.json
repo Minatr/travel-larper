@@ -190,7 +190,7 @@
       "searchPlaceholder": "Nom ou e-mail",
       "columns": {
         "traveller": "Voyageur",
-        "signedUp": "Inscription",
+        "signedUp": "Date",
         "status": "Statut"
       },
       "groups": {
@@ -207,7 +207,12 @@
       },
       "adminBadge": "Admin",
       "you": "(toi)",
-      "signedUp": "Inscrit le {{date}}",
+      "dates": {
+        "pending": "Inscrit le {{date}}",
+        "active": "Inscrit le {{date}}",
+        "suspended": "Suspendu le {{date}}",
+        "refused": "Refusé le {{date}}"
+      },
       "actions": {
         "approve": "Valider",
         "refuse": "Refuser",

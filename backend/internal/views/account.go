@@ -8,12 +8,13 @@ import (
 // NewAdminAccount builds an account as the admin panel shows it: never its password hash nor its two-factor secret.
 func NewAdminAccount(account services.Account) api.AdminAccount {
 	return api.AdminAccount{
-		Id:          account.ID,
-		Email:       account.Email,
-		DisplayName: account.DisplayName,
-		Status:      api.AccountStatus(account.Status),
-		Role:        api.AdminAccountRole(account.Role),
-		CreatedAt:   account.CreatedAt.UTC(),
+		Id:              account.ID,
+		Email:           account.Email,
+		DisplayName:     account.DisplayName,
+		Status:          api.AccountStatus(account.Status),
+		Role:            api.AdminAccountRole(account.Role),
+		CreatedAt:       account.CreatedAt.UTC(),
+		StatusChangedAt: account.StatusChangedAt.UTC(),
 	}
 }
 

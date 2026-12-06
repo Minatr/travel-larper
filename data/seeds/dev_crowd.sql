@@ -2,7 +2,7 @@
 -- every status, names with accents and long ones. Same password as the other dev accounts (12345678).
 -- Loaded by `make db-seed` after dev_accounts.sql; the unaccent extension comes from the migrations. Both lists have
 -- a prime length (31 and 13): every status, one account in ten, still gets a mix of names.
-INSERT INTO users (email, display_name, password_hash, status, role, created_at, updated_at)
+INSERT INTO users (email, display_name, password_hash, status, role, created_at, updated_at, status_changed_at)
 SELECT
   format(
     '%s.%s%s@example.com',
@@ -16,7 +16,10 @@ SELECT
   CASE n % 10 WHEN 0 THEN 'pending' WHEN 1 THEN 'suspended' WHEN 2 THEN 'refused' ELSE 'active' END,
   'user',
   now() - n * interval '13 hours',
-  now() - n * interval '13 hours'
+  now() - n * interval '13 hours',
+  -- Approved, suspended or refused a few days after signing up, never in the future.
+  CASE WHEN n % 10 = 0 THEN now() - n * interval '13 hours'
+    ELSE least(now(), now() - n * interval '13 hours' + (n % 5) * interval '1 day') END
 FROM
   generate_series(1, 150) AS n,
   (

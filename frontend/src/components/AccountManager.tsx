@@ -265,7 +265,10 @@ function LedgerRow({
   onAction: (action: AccountAction) => void
 }) {
   const { t, i18n } = useTranslation()
-  const signedUp = new Date(account.createdAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
+  // The date that matters for each status: the sign-up, or when the account was suspended or refused.
+  const shownDate =
+    account.status === 'suspended' || account.status === 'refused' ? account.statusChangedAt : account.createdAt
+  const date = new Date(shownDate).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
   const initial = Array.from(account.displayName || account.email)[0]?.toUpperCase()
 
   return (
@@ -292,7 +295,7 @@ function LedgerRow({
         </div>
       </div>
       <p className="pl-12 text-sm text-card-muted-foreground [grid-area:date] sm:pl-0">
-        {t('admin.accounts.signedUp', { date: signedUp })}
+        {t(`admin.accounts.dates.${account.status}`, { date })}
       </p>
       <span className="[grid-area:stamp]">
         <span

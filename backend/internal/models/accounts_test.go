@@ -202,6 +202,10 @@ func TestApplyAccountStatus(t *testing.T) {
 			if err != nil || applied != tt.wantApplied || (applied && account.Status != tt.to) {
 				t.Fatalf("ApplyAccountStatus() = %+v, %v, %v, want applied: %v", account, applied, err, tt.wantApplied)
 			}
+			// The change of status is dated, apart from the sign-up.
+			if applied && !account.StatusChangedAt.After(user.CreatedAt) {
+				t.Fatalf("status changed at %v, want after the sign-up at %v", account.StatusChangedAt, user.CreatedAt)
+			}
 			if _, found, err := queries.FindSessionUser(ctx, []byte("token")); err != nil || found != tt.wantSession {
 				t.Fatalf("session found = %v, %v, want %v", found, err, tt.wantSession)
 			}

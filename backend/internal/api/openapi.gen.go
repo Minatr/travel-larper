@@ -318,6 +318,9 @@ type AdminAccount struct {
 	Id          uuid.UUID        `json:"id"`
 	Role        AdminAccountRole `json:"role"`
 	Status      AccountStatus    `json:"status"`
+
+	// StatusChangedAt When the account got its current status; its sign-up time while it waits for approval.
+	StatusChangedAt time.Time `json:"statusChangedAt"`
 }
 
 // AdminAccountRole defines model for AdminAccount.Role.

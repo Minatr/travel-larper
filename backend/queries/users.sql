@@ -53,7 +53,7 @@ SELECT id FROM reset;
 -- whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller; case and accents
 -- aside. unaccent and its dictionary are named with their schema: the tests' search_path holds only their own schema,
 -- and the one-argument unaccent looks its dictionary up there.
-SELECT id, email, display_name, status, role, created_at,
+SELECT id, email, display_name, status, role, created_at, status_changed_at,
   (CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END)::int AS status_order
 FROM users
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
@@ -76,14 +76,15 @@ LIMIT sqlc.arg(row_limit)::bigint;
 -- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
 -- closed in the same statement when asked: both happen or neither does.
 WITH changed AS (
-  UPDATE users SET status = sqlc.arg(to_status), updated_at = now()
+  UPDATE users SET status = sqlc.arg(to_status), status_changed_at = now(), updated_at = now()
   WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
-  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at,
+    users.status_changed_at
 ), closed AS (
   DELETE FROM sessions
   WHERE sqlc.arg(close_sessions)::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, display_name, status, role, created_at FROM changed;
+SELECT id, email, display_name, status, role, created_at, status_changed_at FROM changed;
 
 -- name: CountAccountsByStatus :many
 -- The number of accounts of each status; a status without any account has no row.

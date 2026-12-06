@@ -403,7 +403,7 @@ components:
       enum: [pending, active, refused, suspended]
     AdminAccount:
       type: object
-      required: [id, email, displayName, status, role, createdAt]
+      required: [id, email, displayName, status, role, createdAt, statusChangedAt]
       properties:
         id:
           type: string
@@ -423,6 +423,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        statusChangedAt:
+          type: string
+          format: date-time
+          description: When the account got its current status; its sign-up time while it waits for approval.
     AccountCounts:
       type: object
       description: How many accounts have each status.

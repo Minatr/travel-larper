@@ -30,12 +30,13 @@ type fakeAccountManager struct {
 }
 
 var testAccount = services.Account{
-	ID:          uuid.New(),
-	Email:       "bob@example.com",
-	DisplayName: "Bob",
-	Status:      "active",
-	Role:        "user",
-	CreatedAt:   time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+	ID:              uuid.New(),
+	Email:           "bob@example.com",
+	DisplayName:     "Bob",
+	Status:          "active",
+	Role:            "user",
+	CreatedAt:       time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+	StatusChangedAt: time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC),
 }
 
 func (m *fakeAccountManager) List(
@@ -127,8 +128,9 @@ func TestAccountAdminControllerList(t *testing.T) {
 	accounts, _ := body["accounts"].([]any)
 	account, _ := accounts[0].(map[string]any)
 	// Exactly the public fields: no password hash nor two-factor secret.
-	if body["nextCursor"] != "next" || len(account) != 6 || account["email"] != testAccount.Email ||
-		account["displayName"] != "Bob" || account["createdAt"] != "2026-11-01T12:00:00Z" {
+	if body["nextCursor"] != "next" || len(account) != 7 || account["email"] != testAccount.Email ||
+		account["displayName"] != "Bob" || account["createdAt"] != "2026-11-01T12:00:00Z" ||
+		account["statusChangedAt"] != "2026-11-02T09:30:00Z" {
 		t.Fatalf("body = %v, want one public account and the next cursor", body)
 	}
 	counts, _ := body["counts"].(map[string]any)

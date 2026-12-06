@@ -14,14 +14,15 @@ import (
 
 const changeAccountStatus = `-- name: ChangeAccountStatus :one
 WITH changed AS (
-  UPDATE users SET status = $1, updated_at = now()
+  UPDATE users SET status = $1, status_changed_at = now(), updated_at = now()
   WHERE users.id = $2 AND users.status = $3
-  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at,
+    users.status_changed_at
 ), closed AS (
   DELETE FROM sessions
   WHERE $4::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, display_name, status, role, created_at FROM changed
+SELECT id, email, display_name, status, role, created_at, status_changed_at FROM changed
 `
 
 type ChangeAccountStatusParams struct {
@@ -32,12 +33,13 @@ type ChangeAccountStatusParams struct {
 }
 
 type ChangeAccountStatusRow struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
-	Status      string
-	Role        string
-	CreatedAt   time.Time
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	Status          string
+	Role            string
+	CreatedAt       time.Time
+	StatusChangedAt time.Time
 }
 
 // The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
@@ -57,6 +59,7 @@ func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStat
 		&i.Status,
 		&i.Role,
 		&i.CreatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -96,7 +99,7 @@ const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, display_name, role, status)
 VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at
 `
 
 type CreateAdminParams struct {
@@ -121,6 +124,7 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -129,7 +133,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name)
 VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at
 `
 
 type CreateUserParams struct {
@@ -153,6 +157,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -176,7 +181,7 @@ func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, 
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -195,12 +200,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at FROM users
 WHERE id = $1
 `
 
@@ -219,12 +225,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, email, display_name, status, role, created_at,
+SELECT id, email, display_name, status, role, created_at, status_changed_at,
   (CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END)::int AS status_order
 FROM users
 WHERE ($1::text IS NULL OR status = $1)
@@ -255,13 +262,14 @@ type ListAccountsParams struct {
 }
 
 type ListAccountsRow struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
-	Status      string
-	Role        string
-	CreatedAt   time.Time
-	StatusOrder int32
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	Status          string
+	Role            string
+	CreatedAt       time.Time
+	StatusChangedAt time.Time
+	StatusOrder     int32
 }
 
 // Grouped by status (pending, active, suspended, refused: status_order 3 to 0), the newest first in each group. Keyset
@@ -294,6 +302,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.Status,
 			&i.Role,
 			&i.CreatedAt,
+			&i.StatusChangedAt,
 			&i.StatusOrder,
 		); err != nil {
 			return nil, err
