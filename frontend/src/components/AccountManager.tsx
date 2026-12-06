@@ -55,11 +55,13 @@ export function AccountManager({ ownId }: { ownId: string }) {
     }
   }
 
+  // The panel's height, of which only the list scrolls: the tabs, the search, the column titles and the heading of the
+  // group in view stay put.
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-col">
       <StatusTabs filter={filter} counts={state.kind === 'ready' ? state.counts : null} onSelect={setFilter} />
-      <div className="relative rounded-xl bg-card px-3 pb-3 text-card-foreground shadow-[0_18px_40px_rgb(0_0_0/0.5)] sm:px-5">
-        <label className="flex min-h-11 translate-y-3 items-center gap-2 rounded-[10px] bg-field px-3 ring-1 ring-card-foreground/20 focus-within:ring-2 focus-within:ring-ring sm:absolute sm:right-0 sm:bottom-[calc(100%+0.375rem)] sm:w-64 sm:translate-y-0">
+      <div className="relative flex min-h-0 flex-1 flex-col rounded-xl bg-card text-card-foreground shadow-[0_18px_40px_rgb(0_0_0/0.5)]">
+        <label className="mx-3 mt-3 flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] bg-field px-3 ring-1 ring-card-foreground/20 focus-within:ring-2 focus-within:ring-ring sm:absolute sm:right-0 sm:bottom-[calc(100%+0.375rem)] sm:m-0 sm:w-64">
           <Search aria-hidden className="size-4 shrink-0 text-card-muted-foreground" />
           <input
             type="search"
@@ -73,7 +75,10 @@ export function AccountManager({ ownId }: { ownId: string }) {
         </label>
         <div
           aria-busy={updating}
-          className={cn('pt-3 transition-opacity sm:pt-0', updating && 'pointer-events-none opacity-50')}
+          className={cn(
+            'scrollbar-paper min-h-0 flex-1 overflow-y-auto px-3 pb-3 transition-opacity sm:px-5',
+            updating && 'pointer-events-none opacity-50',
+          )}
         >
           {approveError && (
             <p role="alert" className="pt-3 text-sm text-destructive">
@@ -198,7 +203,7 @@ function Ledger({
       }
       return (
         <>
-          <div className="hidden min-h-10 grid-cols-[minmax(0,2.2fr)_9rem_8rem_minmax(12rem,auto)] items-center gap-4 border-b-[1.5px] border-card-foreground/20 text-[0.625rem] font-semibold tracking-[0.18em] text-ink uppercase sm:grid">
+          <div className="sticky top-0 z-20 hidden h-10 grid-cols-[minmax(0,2.2fr)_9rem_8rem_minmax(12rem,auto)] items-center gap-4 border-b-[1.5px] border-card-foreground/20 bg-card text-[0.625rem] font-semibold tracking-[0.18em] text-ink uppercase sm:grid">
             <span>{t('admin.accounts.columns.traveller')}</span>
             <span>{t('admin.accounts.columns.signedUp')}</span>
             <span>{t('admin.accounts.columns.status')}</span>
@@ -211,7 +216,9 @@ function Ledger({
             {state.accounts.map((account, index) => (
               <Fragment key={account.id}>
                 {filter === null && state.accounts[index - 1]?.status !== account.status && (
-                  <li className="tag-title flex items-baseline gap-2 border-b border-card-foreground/12 pt-5 pb-1.5 text-base tracking-wide">
+                  // Stays under the column titles while its group is in view, until the next group's heading
+                  // pushes it away.
+                  <li className="tag-title sticky top-0 z-10 flex items-baseline gap-2 border-b border-card-foreground/12 bg-card pt-5 pb-1.5 text-base tracking-wide sm:top-10">
                     <h3>{t(`admin.accounts.groups.${account.status}`)}</h3>
                     <span className="font-sans text-xs font-semibold tracking-normal text-card-muted-foreground">
                       {state.counts[account.status]}

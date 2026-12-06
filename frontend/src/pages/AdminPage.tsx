@@ -39,10 +39,16 @@ function AdminArea({ ownId, twoFactor }: { ownId: string; twoFactor: TwoFactorSt
   useRefreshedCurrentUser()
   const open = twoFactor === 'verified'
 
+  // The panel takes the screen and never scrolls as a whole: the top bar stays, the section below scrolls on its own
+  // (or, for the accounts, only their list).
   return (
-    <div className="globe-space min-h-dvh px-[max(1rem,env(safe-area-inset-left))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pt-4">
-      <AdminTopBar withSections={open} />
-      {open ? <AdminBody ownId={ownId} /> : <AdminGate twoFactor={twoFactor} />}
+    <div className="globe-space flex h-dvh flex-col pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-4">
+      <div className="shrink-0 px-[max(1rem,env(safe-area-inset-left))] sm:px-5">
+        <AdminTopBar withSections={open} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-[max(1rem,env(safe-area-inset-left))] pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pt-5">
+        {open ? <AdminBody ownId={ownId} /> : <AdminGate twoFactor={twoFactor} />}
+      </div>
     </div>
   )
 }
@@ -50,11 +56,7 @@ function AdminArea({ ownId, twoFactor }: { ownId: string; twoFactor: TwoFactorSt
 function AdminBody({ ownId }: { ownId: string }) {
   const context: AdminOutletContext = { ownId }
 
-  return (
-    <div className="mt-4 sm:mt-5">
-      <Outlet context={context} />
-    </div>
-  )
+  return <Outlet context={context} />
 }
 
 // The tag sits over the sealed panel on a computer, alone on a phone, like the login tag.
