@@ -75,6 +75,7 @@
     "saving": "Enregistrement…",
     "saved": "Enregistré · privé",
     "failed": "Pas encore enregistré, nouvel essai…",
+    "rejected": "Pas enregistré. Modifie la note pour réessayer, ou recharge la page.",
     "loading": "Chargement de tes notes…",
     "unavailable": "Tes notes sont indisponibles pour le moment. Réessaie plus tard.",
     "invite": "Connecte-toi pour garder tes notes sur ce pays : transports, prix, bons plans…",

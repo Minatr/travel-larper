@@ -75,6 +75,7 @@
     "saving": "Saving…",
     "saved": "Saved · private",
     "failed": "Not saved yet, trying again…",
+    "rejected": "Not saved. Change the note to try again, or reload the page.",
     "loading": "Loading your notes…",
     "unavailable": "Your notes are unavailable for now. Try again later.",
     "invite": "Log in to keep your own notes on this country: getting around, prices, good deals…",

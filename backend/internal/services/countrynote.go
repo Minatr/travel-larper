@@ -12,6 +12,9 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
+// nulCharacter is the character PostgreSQL refuses in a text.
+const nulCharacter = "\x00"
+
 // CountryNoteStore reads and writes the users' notes on countries.
 type CountryNoteStore interface {
 	FindCountryNote(ctx context.Context, userID uuid.UUID, countryCode string) (models.GetCountryNoteRow, bool, error)
@@ -57,6 +60,8 @@ func (s *CountryNoteService) Save(ctx context.Context, userID uuid.UUID, code, t
 	if _, ok := s.catalog.Country(code); !ok {
 		return CountryNote{}, ErrCountryNotFound
 	}
+	// PostgreSQL refuses the NUL character in a text: removed rather than refused, nobody types it on purpose.
+	text = strings.ReplaceAll(text, nulCharacter, "")
 	// Characters, not bytes: an accent or an emoji counts as one.
 	if utf8.RuneCountInString(text) > s.maxLength {
 		return CountryNote{}, ErrNoteTooLong

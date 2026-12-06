@@ -132,6 +132,21 @@ func TestCountryNoteControllerErrors(t *testing.T) {
 			wantCode:   api.ErrorCodeInvalidBody,
 		},
 		{
+			// Read as an empty note, it would delete the note.
+			name:       "note missing",
+			method:     http.MethodPut,
+			body:       `{}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
+			name:       "note null",
+			method:     http.MethodPut,
+			body:       `{"note":null}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
 			name:       "unexpected error",
 			method:     http.MethodPut,
 			body:       `{"note":"TGV"}`,

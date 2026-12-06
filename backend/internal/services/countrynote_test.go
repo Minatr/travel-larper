@@ -97,6 +97,9 @@ func TestCountryNoteServiceSave(t *testing.T) {
 		{name: "too long", text: strings.Repeat("a", testNoteMaxLength+1), wantErr: ErrNoteTooLong},
 		{name: "empty deletes", text: "", wantDeleted: true},
 		{name: "blank deletes", text: " \n\t ", wantDeleted: true},
+		// PostgreSQL would refuse it, and the save fail.
+		{name: "NUL removed", text: "Nav\x00igo", wantText: "Navigo"},
+		{name: "only NUL deletes", text: "\x00", wantDeleted: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

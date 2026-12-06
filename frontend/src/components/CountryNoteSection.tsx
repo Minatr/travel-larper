@@ -111,7 +111,7 @@ function SaveStatus({ status, empty }: { status: NoteSaveStatus | null; empty: b
       aria-live="polite"
       className={cn(
         'mt-1.5 flex min-h-5 items-center gap-1.5 text-xs',
-        status === 'failed' ? 'text-destructive' : 'text-card-muted-foreground',
+        status === 'failed' || status === 'rejected' ? 'text-destructive' : 'text-card-muted-foreground',
       )}
     >
       {status === 'saved' && <Check aria-hidden className="size-3.5" />}
@@ -128,6 +128,8 @@ function statusMessage(t: TFunction, status: NoteSaveStatus | null, empty: boole
       return empty ? t('countryNote.private') : t('countryNote.saved')
     case 'failed':
       return t('countryNote.failed')
+    case 'rejected':
+      return t('countryNote.rejected')
     default:
       return t('countryNote.private')
   }

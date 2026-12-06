@@ -35,9 +35,9 @@ type CountryInfoPanelProps = {
 
 /**
  * The country's paper panel, over its map: the way back to the globe, its flag and name, then its currencies,
- * languages, the user's notes and the Wikivoyage summary. On a computer, top left, as tall as its content. On a phone, a drawer at the
- * bottom, folded down to its name until pulled up (dragged, or its handle tapped), with tabs for its overview and its
- * distant territories; choosing a territory folds it again.
+ * languages, the user's notes and the Wikivoyage summary. On a computer, top left, as tall as its content. On a phone,
+ * a drawer at the bottom, folded down to its name until pulled up (dragged, or its handle tapped), with tabs for its
+ * overview and its distant territories; choosing a territory folds it again.
  */
 export function CountryInfoPanel({ code, title, territories, reservedBottom = 0 }: CountryInfoPanelProps) {
   const { t } = useTranslation()

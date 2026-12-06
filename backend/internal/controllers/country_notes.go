@@ -53,7 +53,8 @@ func (c *CountryNoteController) PutCountryNote(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var body api.CountryNoteInput
-	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+	// Without "note", the body would read as an empty note, which deletes it.
+	if errorCode, ok := decodeJSONBody(r, &body, "note"); !ok {
 		views.WriteError(w, c.logger, errorCode)
 		return
 	}
