@@ -52,7 +52,7 @@
 ### Fiche pays
 - Un panneau crème sur la carte du pays : retour au globe, drapeau, nom, puis les infos. En haut à gauche sur ordinateur ; sur téléphone, un tiroir en bas, replié jusqu'à l'essentiel, avec des onglets « Aperçu » et « Territoires » (et plus tard les lieux).
 - Automatique : drapeau (`flag-icons`), monnaie et langues (instantané versionné, `make country-data`), résumé Wikivoyage (en direct, mis en cache par le backend, sans repli sur une autre langue).
-- Manuelle : moyens de transport, prix moyens constatés ou estimés, conseils. Il n'y a pas de barème de coûts.
+- Manuelle : « Mes notes », une note libre et privée par utilisateur et par pays (moyens de transport, prix constatés ou estimés, conseils), dans l'Aperçu, enregistrée automatiquement. Un visiteur est invité à se connecter. Il n'y a pas de barème de coûts.
 
 ### Lieux
 - Ajout **manuel** uniquement, aucun lieu affiché par défaut.
@@ -173,7 +173,7 @@ travel-larper/
 - **Dates en UTC** en base et dans l'API ; conversion en heure locale uniquement à l'affichage.
 - **Montants en centimes entiers (`int64`) + code devise ISO 4217. Jamais de float** pour de l'argent (0.1 + 0.2 = 0.30000000000000004, et les erreurs s'accumulent sur les soldes Tricount).
 - Les routes et les tables sont définies **dans le ticket qui en a besoin**, jamais à l'avance.
-- Tables prévues, créées au fil des tickets : `users`, `sessions`, `trips`, `trip_members`, `places`, `trip_places`, `audit_log`, `api_calls` (agrégée par jour après 30 jours) ; `categories` et `geocode_cache` sont optionnelles (liste dans le code et cache mémoire au début).
+- Tables prévues, créées au fil des tickets : `users`, `sessions`, `country_notes`, `trips`, `trip_members`, `places`, `trip_places`, `audit_log`, `api_calls` (agrégée par jour après 30 jours) ; `categories` et `geocode_cache` sont optionnelles (liste dans le code et cache mémoire au début).
 
 ---
 
@@ -196,7 +196,7 @@ travel-larper/
 ### Général
 - **Code, noms, commentaires, commits et messages de log en anglais.** Textes affichés à l'utilisateur via i18n (anglais par défaut, français disponible). Documentation du projet (README, ce fichier, PR) en français.
 - Respecter `.editorconfig` : UTF-8, fins de ligne LF, 2 espaces (tabulations pour Go et Makefile), retour à la ligne final.
-- **120 caractères par ligne au maximum**, partout (une tabulation compte pour 4). Prettier et golines coupent le code au `make format` ; les commentaires se coupent à la main à 120 (Prettier ne les touche pas, `lll` les signale en Go). Seules exceptions : ce qu'on ne peut pas couper sans changer le code (classes Tailwind, URL, commandes shell).
+- **120 caractères par ligne au maximum**, partout (une tabulation compte pour 4). Prettier et golines coupent le code au `make format` ; les commentaires se coupent à la main à 120 (Prettier ne les touche pas ; `lll` les signale en Go, la règle ESLint `@stylistic/max-len` en TypeScript). Seules exceptions : ce qu'on ne peut pas couper sans changer le code (classes Tailwind, URL, commandes shell).
 - Des noms explicites plutôt que des abréviations ; des fonctions courtes qui font une seule chose.
 - **Pas de code mort ni de code commenté** : Git garde l'historique.
 - **Pas de `TODO` orphelin** : toujours lié à un ticket, par exemple `// TODO(TL-12): handle expired invitations`.
@@ -235,7 +235,7 @@ travel-larper/
 
 ### Qualité automatisée
 - **Backend** : golangci-lint v2 (`backend/.golangci.yml`) avec revive, errorlint, gosec, lll et les formateurs gofmt/goimports/golines.
-- **Frontend** : ESLint avec eslint-plugin-jsdoc (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`). Deux projets Vitest (`vite.config.ts`) : `unit` sous Node pour la logique pure (`src/lib/`, `src/services/`), `dom` sous jsdom pour le reste ; un nouveau test de logique n'a besoin d'aucun navigateur simulé.
+- **Frontend** : ESLint avec eslint-plugin-jsdoc et `@stylistic/max-len` pour la longueur des commentaires (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`). Deux projets Vitest (`vite.config.ts`) : `unit` sous Node pour la logique pure (`src/lib/`, `src/services/`), `dom` sous jsdom pour le reste ; un nouveau test de logique n'a besoin d'aucun navigateur simulé.
 - **Avant chaque commit** : Lefthook (`lefthook.yml`) formate et vérifie les fichiers modifiés. Les outils sont installés sur la machine (voir README), pas dans Docker, pour que le commit reste instantané.
 - **Sur chaque PR** : `.github/workflows/ci.yml` (jobs `backend` : lint, build, tests ; `frontend` : lint, formatage, types et build ; `generated` : vérifie que le code généré est à jour). Les jobs `backend` et `frontend` cherchent aussi les failles connues des dépendances (govulncheck ; `npm audit` sur les dépendances livrées, gravité élevée ou critique).
 - **Dépendances** : Dependabot (`.github/dependabot.yml`) ouvre une PR uniquement quand une dépendance a une faille connue et qu'une version corrigée existe ; pas de mise à jour de version de routine.

@@ -139,6 +139,13 @@ func TestRoutes(t *testing.T) {
 			wantErrorCode: api.ErrorCodeNotFound,
 		},
 		{
+			name:          "country note without a session",
+			method:        http.MethodGet,
+			path:          "/api/countries/FR/notes",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
 			name:          "country fact sheet without its language",
 			method:        http.MethodGet,
 			path:          "/api/countries/FR",
@@ -343,6 +350,24 @@ func TestRoutesLetAnInactiveAccountReadItself(t *testing.T) {
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
+// A pending account reaches neither its notes nor anything else that saves data: RequireActiveAccount answers first.
+func TestRoutesRefuseCountryNotesToAPendingAccount(t *testing.T) {
+	handler := Routes(Controllers{}, pendingAuthenticator{}, discardLogger(), testOptions)
+
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		request := httptest.NewRequest(method, "/api/countries/FR/notes", strings.NewReader(`{"note":"Navigo"}`))
+		request.Header.Set("Cookie", "session=token")
+		recorder := httptest.NewRecorder()
+
+		handler.ServeHTTP(recorder, request)
+
+		if recorder.Code != http.StatusForbidden {
+			t.Fatalf("%s: status = %d, want %d", method, recorder.Code, http.StatusForbidden)
+		}
+		assertErrorCode(t, recorder, api.ErrorCodeAccountPending)
 	}
 }
 

@@ -183,6 +183,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/countries/{code}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the user's private note on a country; an empty note when there is none.
+         * @description Unknown code: 404.
+         */
+        get: operations["getCountryNote"];
+        /**
+         * Save the user's private note on a country; a blank note deletes it.
+         * @description Unknown code: 404. Longer than 5000 characters: note_too_long (400).
+         */
+        put: operations["putCountryNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -192,7 +216,7 @@ export interface components {
              * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -259,6 +283,20 @@ export interface components {
             text?: string;
             /** @description The article, for the source link; set when available. */
             url?: string;
+        };
+        /** @description A user's private note on a country, in free text. */
+        CountryNote: {
+            /** @description Plain text, line breaks kept; empty when the user has no note on the country. */
+            note: string;
+            /**
+             * Format: date-time
+             * @description Last change; absent when there is no note.
+             */
+            updatedAt?: string;
+        };
+        CountryNoteInput: {
+            /** @description The whole note, in characters (not bytes); blank deletes it. */
+            note: string;
         };
         CurrentUser: {
             /** Format: uuid */
@@ -544,6 +582,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountryInfo"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCountryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The note of the session user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryNote"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putCountryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note as saved, empty once deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryNote"];
                 };
             };
             default: components["responses"]["Error"];

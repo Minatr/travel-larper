@@ -108,11 +108,14 @@ describe('header account action', () => {
   })
 
   // On a page that calls nothing else: the status page would also ask the API's health.
-  it('offers to log in to a visitor', async () => {
+  it('offers to log in to a visitor, coming back to the page left', async () => {
     stubFetch(new Response(null, { status: 204 }))
     renderAt('/does-not-exist')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute(
+      'href',
+      '/login?redirect=%2Fdoes-not-exist',
+    )
   })
 
   it('logs a user out', async () => {

@@ -54,3 +54,6 @@ var (
 	ErrAdminAccountProtected   = errors.New("admin account protected")
 	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
 )
+
+// ErrNoteTooLong is returned for a note on a country longer than allowed.
+var ErrNoteTooLong = errors.New("note too long")

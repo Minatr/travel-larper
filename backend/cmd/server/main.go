@@ -114,10 +114,13 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
 
-	countryController, err := buildCountryController(logger)
+	catalog, err := models.LoadCountryCatalog()
 	if err != nil {
 		return nil, err
 	}
+	countryController := buildCountryController(catalog, logger)
+	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
+	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -134,6 +137,7 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 		RegistrationController: registrationController,
 		SessionController:      sessionController,
 		CountryController:      countryController,
+		CountryNoteController:  countryNoteController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 	}
@@ -150,11 +154,7 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 }
 
 // buildCountryController wires the country fact sheet: its list of countries and Wikivoyage.
-func buildCountryController(logger *slog.Logger) (*controllers.CountryController, error) {
-	catalog, err := models.LoadCountryCatalog()
-	if err != nil {
-		return nil, err
-	}
+func buildCountryController(catalog *models.CountryCatalog, logger *slog.Logger) *controllers.CountryController {
 	options := external.Options{
 		Timeout:          config.ExternalRequestTimeout,
 		MinInterval:      config.ExternalMinInterval,
@@ -170,5 +170,5 @@ func buildCountryController(logger *slog.Logger) (*controllers.CountryController
 		config.CountryInfoStaleTTL,
 		logger,
 	)
-	return controllers.NewCountryController(countryInfoService, logger), nil
+	return controllers.NewCountryController(countryInfoService, logger)
 }

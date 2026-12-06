@@ -16,6 +16,8 @@ const (
 	ExternalMaxWait = 3 * time.Second
 	// ExternalMaxResponseBytes caps what is read from a service: our answers weigh a few kilobytes.
 	ExternalMaxResponseBytes = 1 << 20
+	// CountryNoteMaxLength caps a user's note on a country, in characters: room for a long page of tips.
+	CountryNoteMaxLength = 5000
 	// CountryInfoRateLimitPerMinute is per IP: far above a visitor going from country to country, it stops a script
 	// filling the Wikivoyage queue.
 	CountryInfoRateLimitPerMinute = 30

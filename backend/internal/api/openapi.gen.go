@@ -157,6 +157,7 @@ const (
 	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
 	ErrorCodeMethodNotAllowed        ErrorCode = "method_not_allowed"
 	ErrorCodeNotFound                ErrorCode = "not_found"
+	ErrorCodeNoteTooLong             ErrorCode = "note_too_long"
 	ErrorCodePasswordTooLong         ErrorCode = "password_too_long"
 	ErrorCodePasswordTooShort        ErrorCode = "password_too_short"
 	ErrorCodeRateLimited             ErrorCode = "rate_limited"
@@ -198,6 +199,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeMethodNotAllowed:
 		return true
 	case ErrorCodeNotFound:
+		return true
+	case ErrorCodeNoteTooLong:
 		return true
 	case ErrorCodePasswordTooLong:
 		return true
@@ -337,6 +340,21 @@ type CountryLanguage struct {
 	Name string `json:"name"`
 }
 
+// CountryNote A user's private note on a country, in free text.
+type CountryNote struct {
+	// Note Plain text, line breaks kept; empty when the user has no note on the country.
+	Note string `json:"note"`
+
+	// UpdatedAt Last change; absent when there is no note.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
+// CountryNoteInput defines model for CountryNoteInput.
+type CountryNoteInput struct {
+	// Note The whole note, in characters (not bytes); blank deletes it.
+	Note string `json:"note"`
+}
+
 // CountrySummary The first paragraph of the country's Wikivoyage article, in the language asked for.
 type CountrySummary struct {
 	// Status missing when Wikivoyage has no article in this language; unavailable when it failed.
@@ -455,6 +473,9 @@ type RegisterJSONRequestBody = RegisterRequest
 // VerifyTwoFactorCodeJSONRequestBody defines body for VerifyTwoFactorCode for application/json ContentType.
 type VerifyTwoFactorCodeJSONRequestBody = TwoFactorCode
 
+// PutCountryNoteJSONRequestBody defines body for PutCountryNote for application/json ContentType.
+type PutCountryNoteJSONRequestBody = CountryNoteInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
@@ -484,6 +505,12 @@ type ServerInterface interface {
 	// GetCountryInfo Return a country's currencies, languages and Wikivoyage summary (cached).
 	// (GET /countries/{code})
 	GetCountryInfo(w http.ResponseWriter, r *http.Request, code string, params GetCountryInfoParams)
+	// GetCountryNote Return the user's private note on a country; an empty note when there is none.
+	// (GET /countries/{code}/notes)
+	GetCountryNote(w http.ResponseWriter, r *http.Request, code string)
+	// PutCountryNote Save the user's private note on a country; a blank note deletes it.
+	// (PUT /countries/{code}/notes)
+	PutCountryNote(w http.ResponseWriter, r *http.Request, code string)
 	// GetHealth Report whether the API and its database are reachable.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -544,6 +571,18 @@ func (_ Unimplemented) VerifyTwoFactorCode(w http.ResponseWriter, r *http.Reques
 // GetCountryInfo Return a country's currencies, languages and Wikivoyage summary (cached).
 // (GET /countries/{code})
 func (_ Unimplemented) GetCountryInfo(w http.ResponseWriter, r *http.Request, code string, params GetCountryInfoParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCountryNote Return the user's private note on a country; an empty note when there is none.
+// (GET /countries/{code}/notes)
+func (_ Unimplemented) GetCountryNote(w http.ResponseWriter, r *http.Request, code string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutCountryNote Save the user's private note on a country; a blank note deletes it.
+// (PUT /countries/{code}/notes)
+func (_ Unimplemented) PutCountryNote(w http.ResponseWriter, r *http.Request, code string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -772,6 +811,58 @@ func (siw *ServerInterfaceWrapper) GetCountryInfo(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetCountryNote operation middleware
+func (siw *ServerInterfaceWrapper) GetCountryNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCountryNote(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCountryNote operation middleware
+func (siw *ServerInterfaceWrapper) PutCountryNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCountryNote(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -928,6 +1019,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/countries/{code}", wrapper.GetCountryInfo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/countries/{code}/notes", wrapper.GetCountryNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/countries/{code}/notes", wrapper.PutCountryNote)
 	})
 
 	return r

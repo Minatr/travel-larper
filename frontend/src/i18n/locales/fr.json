@@ -68,6 +68,28 @@
     "summaryUnavailable": "Le résumé est indisponible pour le moment. Réessaie plus tard.",
     "unavailable": "Les infos de ce pays sont indisponibles pour le moment. Réessaie plus tard."
   },
+  "countryNote": {
+    "title": "Mes notes",
+    "placeholder": "Transports, prix constatés, bons plans, choses à éviter…",
+    "private": "Privé : toi seul vois cette note.",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré · privé",
+    "failed": "Pas encore enregistré, nouvel essai…",
+    "rejected": "Pas enregistré. Modifie la note pour réessayer, ou recharge la page.",
+    "loading": "Chargement de tes notes…",
+    "unavailable": "Tes notes sont indisponibles pour le moment. Réessaie plus tard.",
+    "invite": "Connecte-toi pour garder tes notes sur ce pays : transports, prix, bons plans…",
+    "inactive": {
+      "pending": "Un admin doit valider ton compte avant que tu puisses garder des notes.",
+      "refused": "Ton compte a été refusé : tu ne peux pas garder de notes.",
+      "suspended": "Ton compte est suspendu : tu ne peux pas garder de notes pour le moment."
+    }
+  },
+  "signInInvite": {
+    "login": "Se connecter",
+    "noAccount": "Pas encore de compte ?",
+    "register": "En créer un"
+  },
   "nav": {
     "login": "Se connecter",
     "logout": "Se déconnecter",

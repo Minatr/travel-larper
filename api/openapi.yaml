@@ -242,6 +242,62 @@ paths:
                 $ref: "#/components/schemas/CountryInfo"
         default:
           $ref: "#/components/responses/Error"
+  /countries/{code}/notes:
+    # Parameters on each operation, not on the path: the router test reads the operations of each path.
+    get:
+      operationId: getCountryNote
+      summary: Return the user's private note on a country; an empty note when there is none.
+      description: "Unknown code: 404."
+      tags: [countries]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+      responses:
+        "200":
+          description: The note of the session user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryNote"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putCountryNote
+      summary: Save the user's private note on a country; a blank note deletes it.
+      description: "Unknown code: 404. Longer than 5000 characters: note_too_long (400)."
+      tags: [countries]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CountryNoteInput"
+      responses:
+        "200":
+          description: The note as saved, empty once deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryNote"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     cookieAuth:
@@ -292,6 +348,7 @@ components:
             - invalid_two_factor_code
             - invalid_status_transition
             - admin_account_protected
+            - note_too_long
             - not_found
             - method_not_allowed
             - request_too_large
@@ -419,6 +476,26 @@ components:
         url:
           description: The article, for the source link; set when available.
           type: string
+    CountryNote:
+      description: A user's private note on a country, in free text.
+      type: object
+      required: [note]
+      properties:
+        note:
+          description: Plain text, line breaks kept; empty when the user has no note on the country.
+          type: string
+        updatedAt:
+          description: Last change; absent when there is no note.
+          type: string
+          format: date-time
+    CountryNoteInput:
+      type: object
+      required: [note]
+      properties:
+        note:
+          description: The whole note, in characters (not bytes); blank deletes it.
+          type: string
+          maxLength: 5000
     CurrentUser:
       type: object
       required: [id, email, status, role]

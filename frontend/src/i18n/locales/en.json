@@ -68,6 +68,28 @@
     "summaryUnavailable": "The summary is unavailable for now. Try again later.",
     "unavailable": "This country’s information is unavailable for now. Try again later."
   },
+  "countryNote": {
+    "title": "My notes",
+    "placeholder": "Getting around, prices you paid, good deals, things to avoid…",
+    "private": "Private: only you see this note.",
+    "saving": "Saving…",
+    "saved": "Saved · private",
+    "failed": "Not saved yet, trying again…",
+    "rejected": "Not saved. Change the note to try again, or reload the page.",
+    "loading": "Loading your notes…",
+    "unavailable": "Your notes are unavailable for now. Try again later.",
+    "invite": "Log in to keep your own notes on this country: getting around, prices, good deals…",
+    "inactive": {
+      "pending": "An admin has to approve your account before you can keep notes.",
+      "refused": "Your account was refused: you cannot keep notes.",
+      "suspended": "Your account is suspended: you cannot keep notes for now."
+    }
+  },
+  "signInInvite": {
+    "login": "Log in",
+    "noAccount": "No account yet?",
+    "register": "Create one"
+  },
   "nav": {
     "login": "Log in",
     "logout": "Log out",
