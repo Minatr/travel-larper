@@ -272,7 +272,13 @@ function LedgerRow({
   const initial = Array.from(account.displayName || account.email)[0]?.toUpperCase()
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 border-b border-card-foreground/8 py-3 [grid-template-areas:'who_stamp'_'date_date'_'acts_acts'] sm:min-h-16 sm:grid-cols-[minmax(0,2.2fr)_9rem_8rem_minmax(12rem,auto)] sm:gap-4 sm:py-2 sm:[grid-template-areas:'who_date_stamp_acts']">
+    // One's own account stays in its group, faded: nothing can be done on it, and it is not a traveller to watch.
+    <li
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 border-b border-card-foreground/8 py-3 [grid-template-areas:'who_stamp'_'date_date'_'acts_acts'] sm:min-h-16 sm:grid-cols-[minmax(0,2.2fr)_9rem_8rem_minmax(12rem,auto)] sm:gap-4 sm:py-2 sm:[grid-template-areas:'who_date_stamp_acts']",
+        own && 'opacity-55',
+      )}
+    >
       <div className="flex min-w-0 items-center gap-3 [grid-area:who]">
         <span
           aria-hidden
@@ -289,7 +295,6 @@ function LedgerRow({
                 {t('admin.accounts.adminBadge')}
               </span>
             )}
-            {own && <span className="text-xs font-normal text-card-muted-foreground">{t('admin.accounts.you')}</span>}
           </p>
           <p className="truncate text-sm text-card-muted-foreground">{account.email}</p>
         </div>
@@ -307,6 +312,11 @@ function LedgerRow({
           {t(`admin.accounts.statuses.${account.status}`)}
         </span>
       </span>
+      {own && (
+        <p className="pl-12 text-sm text-card-muted-foreground italic [grid-area:acts] sm:pr-3 sm:pl-0 sm:text-right">
+          {t('admin.accounts.you')}
+        </p>
+      )}
       {actions.length > 0 && (
         <div className="flex gap-1.5 pl-12 [grid-area:acts] sm:justify-end sm:pl-0">
           {actions.map((action) => (

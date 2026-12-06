@@ -87,7 +87,9 @@ describe('admin accounts', () => {
     expect((await card('other-admin@example.com')).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Unblock',
     ])
+    // One's own account: no action, said as such.
     expect((await card('admin@example.com')).queryAllByRole('button')).toEqual([])
+    expect((await card('admin@example.com')).getByText('Your account')).toBeInTheDocument()
   })
 
   it('approves a pending account at once', async () => {

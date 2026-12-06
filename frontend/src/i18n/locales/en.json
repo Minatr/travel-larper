@@ -206,7 +206,7 @@
         "refused": "Refused"
       },
       "adminBadge": "Admin",
-      "you": "(you)",
+      "you": "Your account",
       "dates": {
         "pending": "Signed up on {{date}}",
         "active": "Signed up on {{date}}",
