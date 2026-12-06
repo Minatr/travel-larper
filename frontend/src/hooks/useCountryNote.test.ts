@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCountryNote } from './useCountryNote.ts'
@@ -31,6 +31,8 @@ describe('useCountryNote', () => {
     vi.useFakeTimers()
   })
   afterEach(() => {
+    // Unmounted while fetch is still stubbed: leaving sends the note left, which must reach the stub, not the network.
+    cleanup()
     vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

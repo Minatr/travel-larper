@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,12 +72,13 @@ func NewAPICall(service APIService, userID *uuid.UUID, err error, duration time.
 	case err == nil, errors.Is(err, external.ErrNotFound):
 	case errors.As(err, &rateLimited):
 		call.Outcome, call.ErrorKind = APICallRateLimited, APICallTooManyRequests
+	// Before the unreadable answer and the status: a body cut by the timeout carries both, and it is a timeout.
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netError) && netError.Timeout():
+		call.Outcome, call.ErrorKind = APICallError, APICallTimeout
 	case errors.Is(err, external.ErrInvalidResponse):
 		call.Outcome, call.ErrorKind = APICallError, APICallInvalidResponse
 	case call.HTTPStatus != 0:
 		call.Outcome, call.ErrorKind = APICallError, APICallHTTP
-	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netError) && netError.Timeout():
-		call.Outcome, call.ErrorKind = APICallError, APICallTimeout
 	default:
 		call.Outcome, call.ErrorKind = APICallError, APICallNetwork
 	}
@@ -95,16 +97,19 @@ type APICallStore interface {
 
 // APICallRecorder keeps a trace of every call to an external service, and of every answer its cache gave instead.
 type APICallRecorder struct {
-	store  APICallStore
-	logger *slog.Logger
+	store   APICallStore
+	timeout time.Duration
+	logger  *slog.Logger
+	writes  sync.WaitGroup
 }
 
-// NewAPICallRecorder creates an APICallRecorder.
-func NewAPICallRecorder(store APICallStore, logger *slog.Logger) *APICallRecorder {
-	return &APICallRecorder{store: store, logger: logger}
+// NewAPICallRecorder creates an APICallRecorder whose writes give up after timeout.
+func NewAPICallRecorder(store APICallStore, timeout time.Duration, logger *slog.Logger) *APICallRecorder {
+	return &APICallRecorder{store: store, timeout: timeout, logger: logger}
 }
 
-// Record saves call. A failure is logged, never returned: counting must not break the user's request.
+// Record saves call in the background and returns at once: a slow database must not hold the user's answer. A failure
+// or a write past the timeout is logged, never returned; the row is then lost, the request is not.
 func (r *APICallRecorder) Record(ctx context.Context, call APICall) {
 	params := models.CreateAPICallParams{
 		Service: string(call.Service),
@@ -124,9 +129,19 @@ func (r *APICallRecorder) Record(ctx context.Context, call APICall) {
 		params.DurationMs = &milliseconds
 	}
 	// Saved even if the visitor left meanwhile: the call happened.
-	if err := r.store.CreateAPICall(context.WithoutCancel(ctx), params); err != nil {
-		r.logger.Error("record api call", "service", call.Service, "outcome", call.Outcome, "error", err)
-	}
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.timeout)
+	r.writes.Go(func() {
+		defer cancel()
+		if err := r.store.CreateAPICall(writeCtx, params); err != nil {
+			r.logger.Error("record api call", "service", call.Service, "outcome", call.Outcome, "error", err)
+		}
+	})
+}
+
+// Wait blocks until the writes started by Record have ended, each within its timeout: at shutdown, so that no row is
+// lost, and in tests.
+func (r *APICallRecorder) Wait() {
+	r.writes.Wait()
 }
 
 // clampToInt32 fits value into the table's integer columns. An HTTP status and a call bounded by its timeout always

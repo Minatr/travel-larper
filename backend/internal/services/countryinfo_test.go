@@ -465,7 +465,8 @@ func (failingAPICallStore) CreateAPICall(context.Context, models.CreateAPICallPa
 }
 
 func TestCountryInfoServiceShowsTheSheetWhenCountingFails(t *testing.T) {
-	recorder := NewAPICallRecorder(failingAPICallStore{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	recorder := NewAPICallRecorder(failingAPICallStore{}, time.Second, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(recorder.Wait)
 	service, _ := newCountedCountryInfoService(&fakeSummaries{summary: franceSummary}, recorder)
 
 	if info := findFrance(t, service); info.Summary.Status != SummaryAvailable {

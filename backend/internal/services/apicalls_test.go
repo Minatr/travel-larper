@@ -64,6 +64,15 @@ func TestNewAPICall(t *testing.T) {
 			wantStatus:  http.StatusOK,
 		},
 		{
+			name: "timeout while reading the answer",
+			err: statusError(
+				http.StatusOK, fmt.Errorf("decode: %w: %w", external.ErrInvalidResponse, timeoutError{}),
+			),
+			wantOutcome: APICallError,
+			wantKind:    APICallTimeout,
+			wantStatus:  http.StatusOK,
+		},
+		{
 			name:        "client timeout",
 			err:         fmt.Errorf("call fr.wikivoyage.org: %w", timeoutError{}),
 			wantOutcome: APICallError,
@@ -109,12 +118,17 @@ func (s *fakeAPICallStore) CreateAPICall(_ context.Context, arg models.CreateAPI
 	return s.err
 }
 
+func discardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
 func TestAPICallRecorderRecord(t *testing.T) {
 	store := &fakeAPICallStore{}
-	recorder := NewAPICallRecorder(store, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	recorder := NewAPICallRecorder(store, time.Second, discardLogger())
 
 	call := NewAPICall(APIServiceWikivoyage, nil, errors.New("reset"), 1500*time.Millisecond)
 	recorder.Record(context.Background(), call)
+	recorder.Wait()
 
 	got := store.got
 	if got.Service != "wikivoyage" || got.UserID != nil || got.Outcome != "error" ||
@@ -124,19 +138,51 @@ func TestAPICallRecorderRecord(t *testing.T) {
 	}
 
 	recorder.Record(context.Background(), NewAPICacheHit(APIServiceWikivoyage, nil))
+	recorder.Wait()
 	if store.got.Outcome != "cache_hit" || store.got.ErrorKind != nil || store.got.DurationMs != nil {
 		t.Fatalf("row = %+v, want a cache hit without error nor duration", store.got)
 	}
 }
 
 func TestAPICallRecorderSurvivesAFailingStore(_ *testing.T) {
-	recorder := NewAPICallRecorder(
-		&fakeAPICallStore{err: errors.New("connection refused")},
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
-	)
+	store := &fakeAPICallStore{err: errors.New("connection refused")}
+	recorder := NewAPICallRecorder(store, time.Second, discardLogger())
 
 	// Logged only: nothing returned, nothing panics.
 	recorder.Record(context.Background(), NewAPICacheHit(APIServiceWikivoyage, nil))
+	recorder.Wait()
+}
+
+// stuckAPICallStore is a database that never answers: it waits for the write to be given up, then says why.
+type stuckAPICallStore struct {
+	started chan struct{}
+	ended   chan error
+}
+
+func (s *stuckAPICallStore) CreateAPICall(ctx context.Context, _ models.CreateAPICallParams) error {
+	close(s.started)
+	<-ctx.Done()
+	s.ended <- ctx.Err()
+	return ctx.Err()
+}
+
+func TestAPICallRecorderNeitherHoldsTheRequestNorWaitsForever(t *testing.T) {
+	store := &stuckAPICallStore{started: make(chan struct{}), ended: make(chan error, 1)}
+	recorder := NewAPICallRecorder(store, 20*time.Millisecond, discardLogger())
+
+	// Returns while the database is still stuck on the row.
+	recorder.Record(context.Background(), NewAPICacheHit(APIServiceWikivoyage, nil))
+	<-store.started
+	select {
+	case <-store.ended:
+		t.Fatal("the write ended before Record returned: Record waited for the database")
+	default:
+	}
+
+	recorder.Wait()
+	if err := <-store.ended; !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("write ended with %v, want it given up at the timeout", err)
+	}
 }
 
 func TestClampToInt32(t *testing.T) {

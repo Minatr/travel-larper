@@ -58,7 +58,10 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("migrate database: %w", err)
 	}
 
-	handler, err := buildHandler(pool, logger, cfg)
+	apiCallRecorder := services.NewAPICallRecorder(models.New(pool), config.APICallRecordTimeout, logger)
+	// The last counted calls may still be writing at shutdown: waited for before the pool closes (deferred earlier).
+	defer apiCallRecorder.Wait()
+	handler, err := buildHandler(pool, apiCallRecorder, logger, cfg)
 	if err != nil {
 		return err
 	}
@@ -97,7 +100,9 @@ func run(logger *slog.Logger) error {
 
 // buildHandler wires the application layers together: each service receives its dependencies, each controller its
 // service, and the router the controllers. Go has no dependency-injection container
-func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (http.Handler, error) {
+func buildHandler(
+	pool *pgxpool.Pool, apiCallRecorder *services.APICallRecorder, logger *slog.Logger, cfg config.Config,
+) (http.Handler, error) {
 	healthService := services.NewHealthService(pool)
 	healthController := controllers.NewHealthController(healthService, logger)
 
@@ -118,7 +123,6 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	if err != nil {
 		return nil, err
 	}
-	apiCallRecorder := services.NewAPICallRecorder(queries, logger)
 	countryController := buildCountryController(catalog, apiCallRecorder, logger)
 	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
 	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
