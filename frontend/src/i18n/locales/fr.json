@@ -193,6 +193,12 @@
         "signedUp": "Inscription",
         "status": "Statut"
       },
+      "groups": {
+        "pending": "En attente de validation",
+        "active": "Actifs",
+        "suspended": "Suspendus",
+        "refused": "Refusés"
+      },
       "statuses": {
         "pending": "En attente",
         "active": "Actif",
@@ -225,11 +231,32 @@
       "cancel": "Annuler",
       "loadMore": "Charger plus",
       "loading": "Chargement…",
-      "empty": "Aucun compte ici.",
-      "nothingToApprove": "Rien à valider",
-      "noMatch": "Aucun compte ne correspond",
-      "noMatchHint": "Essaie un autre nom ou une autre adresse.",
-      "order": "En attente d'abord, puis les plus récents",
+      "emptyStates": {
+        "all": {
+          "title": "Aucun compte",
+          "hint": "Les inscriptions apparaîtront ici."
+        },
+        "pending": {
+          "title": "Rien à valider",
+          "hint": "Les nouvelles inscriptions attendront ici ta validation."
+        },
+        "active": {
+          "title": "Aucun compte actif",
+          "hint": "Les comptes validés apparaîtront ici."
+        },
+        "suspended": {
+          "title": "Aucun compte suspendu",
+          "hint": "Aucun compte n'est suspendu pour l'instant."
+        },
+        "refused": {
+          "title": "Aucun compte refusé",
+          "hint": "Aucune inscription n'a été refusée."
+        },
+        "search": {
+          "title": "Aucun résultat",
+          "hint": "Essaie un autre nom ou une autre adresse."
+        }
+      },
       "errors": {
         "loadFailed": "Impossible de charger les comptes. Réessaie.",
         "changed": "Ce compte a changé entre-temps : la liste a été rechargée."

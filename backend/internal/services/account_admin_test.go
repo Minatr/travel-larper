@@ -238,9 +238,12 @@ func TestAccountServiceList(t *testing.T) {
 	const pageSize = 2
 	signedUp := time.Date(2026, 11, 1, 12, 0, 0, 123456000, time.UTC)
 	listed := []models.ListAccountsRow{
-		{ID: uuid.New(), Email: "a@example.com", DisplayName: "Ana", Status: AccountPending, CreatedAt: signedUp},
-		{ID: uuid.New(), Email: "b@example.com", DisplayName: "Ben", Status: AccountPending, CreatedAt: signedUp},
-		{ID: uuid.New(), Email: "c@example.com", DisplayName: "Cy", Status: AccountActive, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "a@example.com", DisplayName: "Ana", Status: AccountPending, StatusOrder: 3,
+			CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "b@example.com", DisplayName: "Ben", Status: AccountPending, StatusOrder: 3,
+			CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "c@example.com", DisplayName: "Cy", Status: AccountActive, StatusOrder: 2,
+			CreatedAt: signedUp},
 	}
 
 	t.Run("first page with more after", func(t *testing.T) {
@@ -265,7 +268,7 @@ func TestAccountServiceList(t *testing.T) {
 			t.Fatalf("List() with the cursor: %v", err)
 		}
 		last := listed[pageSize-1]
-		if !store.listArg.HasCursor || !store.listArg.AfterPending || store.listArg.AfterID != last.ID ||
+		if !store.listArg.HasCursor || store.listArg.AfterStatusOrder != 3 || store.listArg.AfterID != last.ID ||
 			!store.listArg.AfterCreatedAt.Equal(last.CreatedAt) {
 			t.Fatalf("query = %+v, want after %+v", store.listArg, last)
 		}
@@ -353,7 +356,9 @@ func ptr(value string) *string {
 func TestAccountServiceListRejectsAnInvalidCursor(t *testing.T) {
 	id := uuid.New().String()
 
-	cursors := []string{"abc", "2.1." + id, "1.x." + id, "1.-5." + id, "1.5.not-a-uuid", "1.5." + id + ".7"}
+	cursors := []string{
+		"abc", "4.1." + id, "-1.1." + id, "x.1." + id, "1.x." + id, "1.-5." + id, "1.5.not-a-uuid", "1.5." + id + ".7",
+	}
 
 	for _, cursor := range cursors {
 		t.Run(cursor, func(t *testing.T) {

@@ -193,6 +193,12 @@
         "signedUp": "Signed up",
         "status": "Status"
       },
+      "groups": {
+        "pending": "Waiting for approval",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
       "statuses": {
         "pending": "Pending",
         "active": "Active",
@@ -225,11 +231,32 @@
       "cancel": "Cancel",
       "loadMore": "Load more",
       "loading": "Loading…",
-      "empty": "No account here.",
-      "nothingToApprove": "Nothing to approve",
-      "noMatch": "No account matches",
-      "noMatchHint": "Try another name or address.",
-      "order": "Pending first, then the newest",
+      "emptyStates": {
+        "all": {
+          "title": "No account",
+          "hint": "Sign-ups will show up here."
+        },
+        "pending": {
+          "title": "Nothing to approve",
+          "hint": "New sign-ups will wait here for your approval."
+        },
+        "active": {
+          "title": "No active account",
+          "hint": "Approved accounts will show up here."
+        },
+        "suspended": {
+          "title": "No suspended account",
+          "hint": "No account is suspended for now."
+        },
+        "refused": {
+          "title": "No refused account",
+          "hint": "No sign-up has been refused."
+        },
+        "search": {
+          "title": "No match",
+          "hint": "Try another name or address."
+        }
+      },
       "errors": {
         "loadFailed": "The accounts could not be loaded. Please try again.",
         "changed": "This account changed in the meantime: the list was reloaded."

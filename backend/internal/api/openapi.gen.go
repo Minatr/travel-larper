@@ -460,7 +460,7 @@ type UpdateAccountStatusRequestStatus string
 
 // ListAdminAccountsParams defines parameters for ListAdminAccounts.
 type ListAdminAccountsParams struct {
-	// Q Only the accounts whose name or email contains this text, whatever the case. Spaces around it are ignored; empty, it searches nothing.
+	// Q Only the accounts whose name or email contains this text, whatever the case and the accents. Spaces around it are ignored; empty, it searches nothing.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Status Only the accounts with this status.
@@ -499,7 +499,7 @@ type PutCountryNoteJSONRequestBody = CountryNoteInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+	// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
 	// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
@@ -541,7 +541,7 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
-// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 // (GET /admin/users)
 func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams) {
 	w.WriteHeader(http.StatusNotImplemented)

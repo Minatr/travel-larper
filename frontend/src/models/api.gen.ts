@@ -114,7 +114,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+         * Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
          * @description With the number of accounts of each status, for the whole list: the counts ignore the status and the search asked.
          */
         get: operations["listAdminAccounts"];
@@ -502,7 +502,7 @@ export interface operations {
     listAdminAccounts: {
         parameters: {
             query?: {
-                /** @description Only the accounts whose name or email contains this text, whatever the case. Spaces around it are ignored; empty, it searches nothing. */
+                /** @description Only the accounts whose name or email contains this text, whatever the case and the accents. Spaces around it are ignored; empty, it searches nothing. */
                 q?: string;
                 /** @description Only the accounts with this status. */
                 status?: components["schemas"]["AccountStatus"];

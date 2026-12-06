@@ -6,11 +6,21 @@ import type { ApiErrorCode } from '../models/error.ts'
 import { type AccountChangeResult, changeAccountStatus, listAccounts, unblockAccount } from '../services/admin.ts'
 import { useAuth } from './useAuth.ts'
 
-/** State of the account list; the counts by status cover the whole list, whatever the filter and the search. */
+/**
+ * State of the account list; the counts by status cover the whole list, whatever the filter and the search. `query`
+ * tells which filter and search the accounts answer.
+ */
 export type AccountsState =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; accounts: AdminAccount[]; counts: AccountCounts; nextCursor?: string; loadingMore: boolean }
+  | {
+      kind: 'ready'
+      query: string
+      accounts: AdminAccount[]
+      counts: AccountCounts
+      nextCursor?: string
+      loadingMore: boolean
+    }
 
 /** The errors that mean the admin routes closed: the two-factor verification expired or was reset. */
 const VERIFICATION_ERRORS: ApiErrorCode[] = ['two_factor_required', 'two_factor_not_enrolled']
@@ -43,6 +53,8 @@ export function useAccounts() {
     return () => window.clearTimeout(timer)
   }, [search])
 
+  const query = queryKey(filter, sentSearch)
+
   useEffect(() => {
     let cancelled = false
     listAccounts(filter, sentSearch)
@@ -59,6 +71,7 @@ export function useAccounts() {
         }
         setState({
           kind: 'ready',
+          query: queryKey(filter, sentSearch),
           accounts: result.page.accounts,
           counts: result.page.counts,
           nextCursor: result.page.nextCursor,
@@ -75,11 +88,6 @@ export function useAccounts() {
       cancelled = true
     }
   }, [filter, sentSearch, reloads, expireAdminVerification])
-
-  function changeFilter(status: AccountStatus | null) {
-    setState({ kind: 'loading' })
-    setFilter(status)
-  }
 
   function reload() {
     setState({ kind: 'loading' })
@@ -143,12 +151,32 @@ export function useAccounts() {
       const accounts = list.accounts
         .map((item) => (item.id === changed.id ? changed : item))
         .filter((item) => filter === null || item.status === filter)
+        .sort(compareAccounts)
       return { ...list, accounts, counts: movedCount(list.counts, account.status, changed.status) }
     })
     return result
   }
 
-  return { filter, setFilter: changeFilter, search, setSearch, state, loadMore, apply }
+  // The previous list stays while the next one loads, faded: no blank, no jump of the tabs and buttons.
+  const updating = state.kind === 'ready' && state.query !== query
+
+  return { filter, setFilter, search, setSearch, state, updating, loadMore, apply }
+}
+
+function queryKey(filter: AccountStatus | null, search: string): string {
+  return JSON.stringify([filter, search])
+}
+
+// The server's order: grouped by status, the newest first in each group. An account whose status changed moves to its
+// new group, as it would after a reload.
+const STATUS_RANK: Record<AccountStatus, number> = { pending: 0, active: 1, suspended: 2, refused: 3 }
+
+function compareAccounts(first: AdminAccount, second: AdminAccount): number {
+  return (
+    STATUS_RANK[first.status] - STATUS_RANK[second.status] ||
+    second.createdAt.localeCompare(first.createdAt) ||
+    second.id.localeCompare(first.id)
+  )
 }
 
 // One account less in its former status, one more in the new one.

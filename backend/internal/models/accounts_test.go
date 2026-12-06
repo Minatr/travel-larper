@@ -14,8 +14,13 @@ func TestListAccounts(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()
 	// Created in this order, so the newest is the last one.
-	names := map[string]string{"old@example.com": "Léa", "pending@example.com": "Tom", "new@example.com": "50%_off"}
-	for _, email := range []string{"old@example.com", "pending@example.com", "new@example.com"} {
+	names := map[string]string{
+		"old@example.com":     "Léa",
+		"pending@example.com": "Tom",
+		"new@example.com":     "50%_off",
+		"refused@example.com": "Rob",
+	}
+	for _, email := range []string{"old@example.com", "pending@example.com", "new@example.com", "refused@example.com"} {
 		params := models.CreateUserParams{Email: email, PasswordHash: "hash", DisplayName: names[email]}
 		if _, err := queries.CreateUser(ctx, params); err != nil {
 			t.Fatalf("create user: %v", err)
@@ -39,6 +44,16 @@ func TestListAccounts(t *testing.T) {
 		}
 		newest = user
 	}
+	// The newest account of all, but refused: it comes after the active ones.
+	refused, err := queries.GetUserByEmail(ctx, "refused@example.com")
+	if err != nil {
+		t.Fatalf("get refused@example.com: %v", err)
+	}
+	if _, _, err := queries.ApplyAccountStatus(ctx, models.ChangeAccountStatusParams{
+		AccountID: refused.ID, FromStatus: "pending", ToStatus: "refused",
+	}); err != nil {
+		t.Fatalf("refuse refused@example.com: %v", err)
+	}
 	active := "active"
 	search := func(pattern string) *string { return &pattern }
 
@@ -48,9 +63,9 @@ func TestListAccounts(t *testing.T) {
 		wantEmails []string
 	}{
 		{
-			name:       "pending first, then the newest",
+			name:       "grouped by status, the newest first in each group",
 			params:     models.ListAccountsParams{RowLimit: 10},
-			wantEmails: []string{"pending@example.com", "new@example.com", "old@example.com"},
+			wantEmails: []string{"pending@example.com", "new@example.com", "old@example.com", "refused@example.com"},
 		},
 		{
 			name:       "filtered by status",
@@ -61,6 +76,11 @@ func TestListAccounts(t *testing.T) {
 			name:       "searched in the name, whatever the case",
 			params:     models.ListAccountsParams{Search: search("TOM"), RowLimit: 10},
 			wantEmails: []string{"pending@example.com"},
+		},
+		{
+			name:       "searched in the name, accents aside",
+			params:     models.ListAccountsParams{Search: search("lea"), RowLimit: 10},
+			wantEmails: []string{"old@example.com"},
 		},
 		{
 			name:       "searched in the email",
@@ -80,23 +100,24 @@ func TestListAccounts(t *testing.T) {
 		{
 			name: "after the pending accounts",
 			params: models.ListAccountsParams{
-				RowLimit:       10,
-				HasCursor:      true,
-				AfterPending:   true,
-				AfterCreatedAt: pending.CreatedAt,
-				AfterID:        pending.ID,
+				RowLimit:         10,
+				HasCursor:        true,
+				AfterStatusOrder: 3,
+				AfterCreatedAt:   pending.CreatedAt,
+				AfterID:          pending.ID,
 			},
-			wantEmails: []string{"new@example.com", "old@example.com"},
+			wantEmails: []string{"new@example.com", "old@example.com", "refused@example.com"},
 		},
 		{
 			name: "after an active account",
 			params: models.ListAccountsParams{
-				RowLimit:       10,
-				HasCursor:      true,
-				AfterCreatedAt: newest.CreatedAt,
-				AfterID:        newest.ID,
+				RowLimit:         10,
+				HasCursor:        true,
+				AfterStatusOrder: 2,
+				AfterCreatedAt:   newest.CreatedAt,
+				AfterID:          newest.ID,
 			},
-			wantEmails: []string{"old@example.com"},
+			wantEmails: []string{"old@example.com", "refused@example.com"},
 		},
 	}
 

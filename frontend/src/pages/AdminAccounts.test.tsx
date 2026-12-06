@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -148,8 +148,9 @@ describe('admin accounts', () => {
     expect(screen.getByText('active@example.com')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: /^To approve/ }))
-    await screen.findByRole('button', { name: 'Approve' })
-    expect(screen.queryByText('active@example.com')).not.toBeInTheDocument()
+    // The previous list stays, faded, until the filtered one comes.
+    await waitFor(() => expect(screen.queryByText('active@example.com')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/users?status=pending')
   })
 
@@ -178,7 +179,7 @@ describe('admin accounts', () => {
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search an account' }), { target: { value: ' nobody ' } })
 
-    expect(await screen.findByText('No account matches')).toBeInTheDocument()
+    expect(await screen.findByText('No match')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/users?q=nobody')
     // Typed once, asked once: no request per letter.
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('q='))).toHaveLength(1)

@@ -224,30 +224,34 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, email, display_name, status, role, created_at FROM users
+SELECT id, email, display_name, status, role, created_at,
+  (CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END)::int AS status_order
+FROM users
 WHERE ($1::text IS NULL OR status = $1)
   AND (
     $2::text IS NULL
-    OR email ILIKE '%' || $2 || '%'
-    OR display_name ILIKE '%' || $2 || '%'
+    OR public.unaccent('public.unaccent', email)
+      ILIKE '%' || public.unaccent('public.unaccent', $2) || '%'
+    OR public.unaccent('public.unaccent', display_name)
+      ILIKE '%' || public.unaccent('public.unaccent', $2) || '%'
   )
   AND (
     NOT $3::boolean
-    OR ((status = 'pending'), created_at, id)
-      < ($4::boolean, $5::timestamptz, $6::uuid)
+    OR ((CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END), created_at, id)
+      < ($4::int, $5::timestamptz, $6::uuid)
   )
-ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+ORDER BY status_order DESC, created_at DESC, id DESC
 LIMIT $7::bigint
 `
 
 type ListAccountsParams struct {
-	Status         *string
-	Search         *string
-	HasCursor      bool
-	AfterPending   bool
-	AfterCreatedAt time.Time
-	AfterID        uuid.UUID
-	RowLimit       int64
+	Status           *string
+	Search           *string
+	HasCursor        bool
+	AfterStatusOrder int32
+	AfterCreatedAt   time.Time
+	AfterID          uuid.UUID
+	RowLimit         int64
 }
 
 type ListAccountsRow struct {
@@ -257,17 +261,21 @@ type ListAccountsRow struct {
 	Status      string
 	Role        string
 	CreatedAt   time.Time
+	StatusOrder int32
 }
 
-// Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
-// that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
-// whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller.
+// Grouped by status (pending, active, suspended, refused: status_order 3 to 0), the newest first in each group. Keyset
+// paging: with a cursor, only the accounts after it in this order, so that accounts changing status meanwhile do not
+// shift the next page. row_limit is one more than a page, to tell
+// whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller; case and accents
+// aside. unaccent and its dictionary are named with their schema: the tests' search_path holds only their own schema,
+// and the one-argument unaccent looks its dictionary up there.
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Status,
 		arg.Search,
 		arg.HasCursor,
-		arg.AfterPending,
+		arg.AfterStatusOrder,
 		arg.AfterCreatedAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -286,6 +294,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.Status,
 			&i.Role,
 			&i.CreatedAt,
+			&i.StatusOrder,
 		); err != nil {
 			return nil, err
 		}
