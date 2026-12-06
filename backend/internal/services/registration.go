@@ -73,14 +73,30 @@ func (s *RegistrationService) Register(ctx context.Context, account NewAccount) 
 	return nil
 }
 
-// normalizeDisplayName refuses control characters (line breaks, tabs…): the name is shown to other users.
+// normalizeDisplayName refuses the characters that hide or disguise a name shown to other users: control characters
+// (line breaks, tabs…) and invisible format characters, such as a zero-width space (a "Bob" that is not Bob) or a
+// right-to-left override (a name shown backwards).
 func normalizeDisplayName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	length := utf8.RuneCountInString(name)
-	if length < displayNameMinLength || length > displayNameMaxLength || strings.ContainsFunc(name, unicode.IsControl) {
+	if length < displayNameMinLength || length > displayNameMaxLength || strings.ContainsFunc(name, hiddenCharacter) {
 		return "", ErrInvalidDisplayName
 	}
 	return name, nil
+}
+
+// Format characters a name may hold: the zero-width joiner builds composed emojis (👨‍👩‍👧), and the non-joiner is
+// needed by some scripts, such as Persian.
+const (
+	zeroWidthJoiner    = '\u200D'
+	zeroWidthNonJoiner = '\u200C'
+)
+
+func hiddenCharacter(r rune) bool {
+	if r == zeroWidthJoiner || r == zeroWidthNonJoiner {
+		return false
+	}
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 }
 
 // prepareAccount validates the credentials of a new account and returns its normalized email and password hash.

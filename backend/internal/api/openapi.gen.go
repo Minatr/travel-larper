@@ -426,7 +426,7 @@ type LoginRequest struct {
 
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
-	// DisplayName First name or nickname, shown to trip members; spaces around it are trimmed.
+	// DisplayName First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name.
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
 	Password    string `json:"password"`

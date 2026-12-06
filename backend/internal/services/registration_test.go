@@ -135,6 +135,29 @@ func TestRegistrationServiceRegister(t *testing.T) {
 			password:    "12345678",
 			wantErr:     ErrInvalidDisplayName,
 		},
+		{
+			// Looks like Bob, but is another name.
+			name:        "name with a zero-width space",
+			displayName: "Bo\u200Bb",
+			email:       "bob@example.com",
+			password:    "12345678",
+			wantErr:     ErrInvalidDisplayName,
+		},
+		{
+			// Shown backwards.
+			name:        "name with a right-to-left override",
+			displayName: "\u202EboB",
+			email:       "bob@example.com",
+			password:    "12345678",
+			wantErr:     ErrInvalidDisplayName,
+		},
+		{
+			name:        "composed emoji, its joiners kept",
+			displayName: "Léa 👨\u200D👩\u200D👧",
+			email:       "bob@example.com",
+			password:    "12345678",
+			wantEmail:   "bob@example.com",
+		},
 	}
 
 	for _, tt := range tests {

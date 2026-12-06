@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CurrentUser } from '../models/auth.ts'
@@ -145,6 +145,16 @@ describe('LoginPage', () => {
     expect(router.state.location.pathname).toBe('/does-not-exist')
   })
 
+  it('puts the globe behind out of reach, keyboard included', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    renderAt('/login')
+
+    await screen.findByRole('heading', { name: 'Log in' })
+
+    // Inert: out of reach of Tab and of screen readers.
+    expect(screen.getByRole('combobox', { name: 'Search for a country' }).closest('[inert]')).not.toBeNull()
+  })
+
   it('closes to the globe when opened from its URL', async () => {
     stubFetch(new Response(null, { status: 204 }))
     const router = renderAt('/login')
@@ -152,6 +162,27 @@ describe('LoginPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
 
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  // The sign-up page replaces the login page in the history: going back would leave the app.
+  it('closes to the globe after turning to the sign-up page, when opened from its URL', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    window.history.replaceState(null, '', '/login')
+    // A browser router, which keeps each page's position in the history as the app does.
+    const router = createBrowserRouter(routes)
+    try {
+      render(<RouterProvider router={router} />)
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Create an account' }))
+      await screen.findByRole('heading', { name: 'Create an account' })
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(router.state.location.pathname).toBe('/')
+    } finally {
+      router.dispose()
+      // The next tests use memory routers: no history state left behind.
+      window.history.replaceState(null, '', '/')
+    }
   })
 })
 

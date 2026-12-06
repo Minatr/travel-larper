@@ -226,7 +226,7 @@ export interface components {
             database: "up" | "down";
         };
         RegisterRequest: {
-            /** @description First name or nickname, shown to trip members; spaces around it are trimmed. */
+            /** @description First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name. */
             displayName: string;
             email: string;
             password: string;

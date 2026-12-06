@@ -23,13 +23,14 @@ export function Layout() {
   const onCountryPage = useMatch('/countries/:code') !== null
   const onLogin = useMatch('/login') !== null
   const onRegister = useMatch('/register') !== null
+  const onAccount = useMatch('/account') !== null
   const onGlobe = onGlobeHome || onCountryPage
   const [hiddenByPage, setHiddenByPage] = useState(false)
   const logoGone = onGlobe || hiddenByPage
   const accountGone = onCountryPage || hiddenByPage
-  // On a computer the login and sign-up tags sit in the middle of the screen, over the globe: the logo would only clash
-  // with the background. On a phone it stays, above the tag.
-  const logoGoneOnComputer = onLogin || onRegister
+  // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would
+  // only clash with the background. On a phone it stays, above the tag.
+  const logoGoneOnComputer = onLogin || onRegister || onAccount
 
   return (
     <AuthProvider>

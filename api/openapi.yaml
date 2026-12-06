@@ -372,7 +372,9 @@ components:
       required: [displayName, email, password]
       properties:
         displayName:
-          description: First name or nickname, shown to trip members; spaces around it are trimmed.
+          description: >-
+            First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible
+            characters (zero-width space, text direction override): invalid_display_name.
           type: string
           minLength: 2
           maxLength: 30

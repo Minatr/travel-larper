@@ -30,8 +30,7 @@ export function TagOverlay({ printed: printedLabel, title, children }: TagOverla
   const turned = linkState?.turn === true
 
   function close() {
-    // `default`: the first page of this visit, with nothing to go back to.
-    void (location.key === 'default' ? navigate('/') : navigate(-1))
+    void (canGoBack(location.key) ? navigate(-1) : navigate('/'))
   }
   useKeyPress('Escape', close)
 
@@ -80,4 +79,15 @@ export function TagOverlay({ printed: printedLabel, title, children }: TagOverla
       </div>
     </div>
   )
+}
+
+/**
+ * Whether a page of the app comes before this one in the tab. React Router keeps the page's position in the browser's
+ * history state: 0 for the first page of the visit, unchanged when a page replaces another (login → sign-up, or a
+ * redirect to the login page), unlike the location's key. A memory router (the tests) has no such state: its key,
+ * `default` on the first page, is all there is.
+ */
+function canGoBack(locationKey: string): boolean {
+  const index = (window.history.state as { idx?: unknown } | null)?.idx
+  return typeof index === 'number' ? index > 0 : locationKey !== 'default'
 }

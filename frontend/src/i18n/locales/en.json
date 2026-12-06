@@ -123,7 +123,7 @@
       "startOver": "Start over"
     },
     "errors": {
-      "invalidDisplayName": "Your username must be {{min}} to {{max}} characters long.",
+      "invalidDisplayName": "Your username must be {{min}} to {{max}} characters long, without invisible characters.",
       "invalidEmail": "This email address is invalid.",
       "passwordTooShort": "The password must be at least {{min}} characters long.",
       "passwordTooLong": "The password must be at most {{max}} characters long.",

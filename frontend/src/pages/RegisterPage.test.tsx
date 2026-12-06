@@ -91,7 +91,7 @@ describe('RegisterPage', () => {
   })
 
   it.each([
-    ['invalid_display_name', 400, 'Your username must be 2 to 30 characters long.'],
+    ['invalid_display_name', 400, 'Your username must be 2 to 30 characters long, without invisible characters.'],
     ['invalid_email', 400, 'This email address is invalid.'],
     ['rate_limited', 429, 'Too many attempts. Please try again later.'],
     ['internal_error', 500, 'Something went wrong. Please try again.'],
@@ -140,7 +140,9 @@ describe('RegisterPage', () => {
 
     fillAndSubmit('bob@example.com', '12345678', '12345678', displayName)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your username must be 2 to 30 characters long.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your username must be 2 to 30 characters long, without invisible characters.',
+    )
     expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true')
     expect(fetchMock).not.toHaveBeenCalledWith(REGISTER_URL, expect.anything())
   })

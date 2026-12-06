@@ -21,7 +21,7 @@ func describeError(code api.ErrorCode) (int, string) {
 	case api.ErrorCodeInvalidBody:
 		return http.StatusBadRequest, "The request body is not valid JSON for this route."
 	case api.ErrorCodeInvalidDisplayName:
-		return http.StatusBadRequest, "The name must have 2 to 30 characters."
+		return http.StatusBadRequest, "The name must have 2 to 30 characters, without invisible or control characters."
 	case api.ErrorCodeInvalidEmail:
 		return http.StatusBadRequest, "The email address is invalid."
 	case api.ErrorCodePasswordTooShort:
