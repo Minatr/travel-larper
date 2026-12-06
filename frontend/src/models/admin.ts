@@ -14,3 +14,12 @@ export type AccountStatusChange = components['schemas']['UpdateAccountStatusRequ
 
 /** What an admin can do to an account; unblocking needs a two-factor code. */
 export type AccountAction = 'approve' | 'refuse' | 'suspend' | 'unblock'
+
+/** The sections of the admin panel, in the order of its bar: each one is also the end of its URL (/admin/accounts). */
+export const ADMIN_SECTIONS = ['accounts'] as const
+
+/** A section of the admin panel. */
+export type AdminSection = (typeof ADMIN_SECTIONS)[number]
+
+/** What the admin panel hands its sections (React Router's outlet context). */
+export type AdminOutletContext = { ownId: string }

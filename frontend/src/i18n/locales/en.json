@@ -155,13 +155,21 @@
   },
   "admin": {
     "title": "Administration",
+    "backToGlobe": "Back to the globe",
+    "sealed": "Sealed",
+    "sections": {
+      "label": "Sections",
+      "accounts": "Accounts"
+    },
     "twoFactor": {
+      "restricted": "Restricted access · Administration",
       "notEnrolledTitle": "Two-factor authentication not set up",
       "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
       "verifyTitle": "Two-factor authentication",
       "verifyIntro": "Enter the 6-digit code that your authenticator app shows for Travel Larper.",
       "verify": "Open the admin panel",
       "code": "Code from the app",
+      "why": "The code is asked again regularly: the panel gives access to every account.",
       "errors": {
         "invalidCode": "This code is incorrect or already used. Wait for the next one.",
         "rateLimited": "Too many attempts. Please try again later.",

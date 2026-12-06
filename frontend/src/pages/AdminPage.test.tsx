@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -75,12 +75,31 @@ describe('AdminPage', () => {
     expect(screen.queryByRole('menuitem', { name: 'Administration' })).not.toBeInTheDocument()
   })
 
-  it('sends a visitor to the login page, then back here', async () => {
+  it('sends a visitor to the login page, then back to the same section', async () => {
     stubFetch(new Response(null, { status: 204 }))
-    const router = renderAt('/admin')
+    const router = renderAt('/admin/accounts')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-    expect(router.state.location.search).toBe('?redirect=/admin')
+    expect(router.state.location.search).toBe('?redirect=%2Fadmin%2Faccounts')
+  })
+
+  it('opens on a section, with its sections bar and the way back to the globe', async () => {
+    stubApi([adminWith('verified')], { '/api/admin/users': () => Response.json({ accounts: [] }) })
+    const router = renderAt('/admin')
+
+    const sections = await screen.findByRole('navigation', { name: 'Sections' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/accounts'))
+    expect(within(sections).getByRole('link', { name: 'Accounts' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
+  })
+
+  it('keeps the way back to the globe on the code screen, without the sections', async () => {
+    stubApi([adminWith('required')])
+    renderAt('/admin')
+
+    await screen.findByRole('heading', { name: 'Two-factor authentication' })
+    expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument()
   })
 
   it('tells an admin without two-factor authentication to have it set up on the server', async () => {
@@ -102,7 +121,7 @@ describe('AdminPage', () => {
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === ME_URL)).toHaveLength(2))
     enterCode('123456', 'Open the admin panel')
 
-    expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Sections' })).toBeInTheDocument()
   })
 
   it('tells the admin when the code is wrong', async () => {

@@ -155,13 +155,21 @@
   },
   "admin": {
     "title": "Administration",
+    "backToGlobe": "Retour au globe",
+    "sealed": "Scellé",
+    "sections": {
+      "label": "Sections",
+      "accounts": "Comptes"
+    },
     "twoFactor": {
+      "restricted": "Accès restreint · Administration",
       "notEnrolledTitle": "Double authentification non configurée",
       "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
       "verifyTitle": "Double authentification",
       "verifyIntro": "Saisis le code à 6 chiffres que ton application d'authentification affiche pour Travel Larper.",
       "verify": "Ouvrir le panneau",
       "code": "Code de l'application",
+      "why": "Le code est redemandé régulièrement : le panneau donne accès à tous les comptes.",
       "errors": {
         "invalidCode": "Ce code est incorrect ou déjà utilisé. Attends le suivant.",
         "rateLimited": "Trop de tentatives. Réessaie plus tard.",

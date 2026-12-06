@@ -3,10 +3,12 @@
  * Layout, in its <Outlet />. A new page is one more entry in `children`, e.g.
  * `{ path: 'trips', Component: TripsPage }`.
  */
-import type { RouteObject } from 'react-router'
+import { redirect, type RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
+import { ADMIN_PATH } from './models/auth.ts'
 import { AccountPage } from './pages/AccountPage.tsx'
+import { AdminAccountsPage } from './pages/AdminAccountsPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
@@ -35,7 +37,16 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'status', Component: HealthPage },
-      { path: 'admin', Component: AdminPage },
+      // The admin panel's frame, and its sections inside.
+      {
+        path: 'admin',
+        Component: AdminPage,
+        children: [
+          // TODO(TL-66): the overview becomes the landing page.
+          { index: true, loader: () => redirect(`${ADMIN_PATH}/accounts`) },
+          { path: 'accounts', Component: AdminAccountsPage },
+        ],
+      },
       // `*`: any URL no other route matches.
       { path: '*', Component: NotFoundPage },
     ],

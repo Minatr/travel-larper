@@ -41,7 +41,7 @@ export function TwoFactorCodeForm({
           required
           value={code}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-          className="text-center text-lg tracking-[0.5em]"
+          className="h-11 border-card-foreground/25 bg-field text-center text-lg tracking-[0.5em] dark:bg-field"
         />
       </div>
       {state.kind === 'failed' && (
