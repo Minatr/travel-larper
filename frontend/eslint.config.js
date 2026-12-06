@@ -49,8 +49,9 @@ export default defineConfig([
   },
   // Turns off the rules that conflict with Prettier, max-len included: set again below, for the comments only.
   prettier,
+  // The data scripts (scripts/*.mjs) and this file too: their comments follow the same rule.
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx,js,mjs}'],
     plugins: { '@stylistic': stylistic },
     rules: {
       '@stylistic/max-len': [
