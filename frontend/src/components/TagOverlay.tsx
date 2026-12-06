@@ -45,7 +45,9 @@ export function TagOverlay({ printed: printedLabel, title, children }: TagOverla
           className={cn('pointer-events-auto relative w-full max-w-[340px]', printed && 'tag-printing')}
         >
           <span aria-hidden className="tag-slot" />
-          {/* Two layers: the outer one hides the tag above the slot, the inner one moves (a clip would move with it). */}
+          {/*
+            Two layers: the outer one hides the tag above the slot, the inner one moves (a clip would move with it).
+          */}
           <div className="tag-feed">
             <div className="tag-print drop-shadow-2xl">
               <div

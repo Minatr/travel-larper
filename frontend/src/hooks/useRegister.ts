@@ -22,8 +22,8 @@ export type RegisterState =
   | { kind: 'failed'; reason: RegisterFailure }
 
 /**
- * Submits a registration, checking the name and the password (length, confirmation) before calling the API. Starts on the pending
- * account signed up with on this browser, if any; `startOver` forgets it, for another account.
+ * Submits a registration, checking the name and the password (length, confirmation) before calling the API. Starts on
+ * the pending account signed up with on this browser, if any; `startOver` forgets it, for another account.
  */
 export function useRegister() {
   const [state, setState] = useState<RegisterState>(() => {
