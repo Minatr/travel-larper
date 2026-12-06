@@ -14,7 +14,7 @@ POSTGRES_PORT ?= 5432
 TEST_DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=disable
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa backend frontend test test-docker lint format audit check generate geo migrate-new
+.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa backend frontend test test-docker lint format audit check generate geo country-data migrate-new
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -104,6 +104,11 @@ geo: ## Régénère les formes des pays du globe et des cartes (télécharge ~25
 	cd frontend && node scripts/build-countries.mjs ../data/geo/ne_110m_admin_0_countries.geojson ../data/geo/ne_50m_admin_0_countries.geojson ../data/geo/countries-land-10m.geo.json
 	cd frontend && node scripts/build-country-shapes.mjs ../data/geo/ne_10m_admin_0_countries.geojson ../data/geo/ne_10m_admin_0_countries_gbr.geojson
 	cd frontend && node scripts/build-country-borders.mjs ../data/geo/countries-maritime-10m.geo.json ../data/geo/ne_10m_admin_0_countries.geojson
+
+# Une ou deux fois par an : demande la clé REST Countries de .env (forfait gratuit de 1 000 requêtes par mois). Le
+# résultat, backend/internal/models/countries.json, est versionné.
+country-data: ## Régénère les données des fiches pays : monnaies, langues, articles Wikivoyage
+	cd frontend && node scripts/build-country-data.mjs
 
 # Les migrations s'appliquent au démarrage du backend : cette cible crée seulement le fichier, numéroté à la suite du
 # dernier.
