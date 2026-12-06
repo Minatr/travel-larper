@@ -333,6 +333,7 @@ components:
           enum:
             - invalid_parameter
             - invalid_body
+            - invalid_display_name
             - invalid_email
             - password_too_short
             - password_too_long
@@ -368,8 +369,15 @@ components:
           enum: [up, down]
     RegisterRequest:
       type: object
-      required: [email, password]
+      required: [displayName, email, password]
       properties:
+        displayName:
+          description: >-
+            First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible
+            characters (zero-width space, text direction override): invalid_display_name.
+          type: string
+          minLength: 2
+          maxLength: 30
         email:
           type: string
         password:
@@ -498,7 +506,7 @@ components:
           maxLength: 5000
     CurrentUser:
       type: object
-      required: [id, email, status, role]
+      required: [id, displayName, email, status, role]
       properties:
         id:
           type: string
@@ -507,6 +515,8 @@ components:
           x-go-type: uuid.UUID
           x-go-type-import:
             path: github.com/google/uuid
+        displayName:
+          type: string
         email:
           type: string
         status:

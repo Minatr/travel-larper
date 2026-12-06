@@ -42,7 +42,7 @@ db-reset: ## Supprime et recrée la base (perte des données locales)
 	$(COMPOSE) up -d --build --wait db
 
 # Les tables viennent des migrations, appliquées au démarrage du backend.
-db-seed: ## Ajoute les comptes de dev (dev@gmail.com et admin@gmail.com / 12345678) ; lancer après make dev
+db-seed: ## Ajoute les comptes de dev (dev@ actif, pending@ en attente, admin@ ; @gmail.com / 12345678) ; après make dev
 	$(if $(filter production,$(APP_ENV)),$(error make db-seed refuse de tourner en production (APP_ENV=production)))
 	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_accounts.sql
 

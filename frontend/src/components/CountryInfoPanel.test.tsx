@@ -12,14 +12,26 @@ const VISITOR: AuthState = { status: 'anonymous' }
 function userWith(status: AccountStatus): AuthState {
   return {
     status: 'authenticated',
-    user: { id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60', email: 'bob@example.com', status, role: 'user' },
+    user: {
+      id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
+      displayName: 'Bob',
+      email: 'bob@example.com',
+      status,
+      role: 'user',
+    },
   }
 }
 
 function renderPanel(territories: { count: number; list: ReactNode } | null = null, auth: AuthState = VISITOR) {
   return render(
     <AuthContext
-      value={{ state: auth, signedIn: () => {}, expireAdminVerification: () => {}, signOut: () => Promise.resolve() }}
+      value={{
+        state: auth,
+        notice: null,
+        signedIn: () => {},
+        expireAdminVerification: () => {},
+        signOut: () => Promise.resolve(),
+      }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>
         <CountryInfoPanel code="FR" title="France" territories={territories} />

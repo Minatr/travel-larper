@@ -58,7 +58,7 @@ func (c *SessionController) Login(w http.ResponseWriter, r *http.Request) {
 		w,
 		c.logger,
 		http.StatusOK,
-		newCurrentUser(session.User),
+		views.NewCurrentUser(session.User),
 	)
 }
 
@@ -83,9 +83,5 @@ func (c *SessionController) GetMe(w http.ResponseWriter, r *http.Request) {
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
 		return
 	}
-	views.WriteJSON(w, c.logger, http.StatusOK, newCurrentUser(user))
-}
-
-func newCurrentUser(user services.SessionUser) api.CurrentUser {
-	return views.NewCurrentUser(user.ID, user.Email, user.Status, user.Role, user.TwoFactor)
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewCurrentUser(user))
 }

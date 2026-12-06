@@ -39,4 +39,5 @@ type User struct {
 	TotpSecret    *string
 	TotpEnabledAt *time.Time
 	TotpLastStep  *int64
+	DisplayName   string
 }

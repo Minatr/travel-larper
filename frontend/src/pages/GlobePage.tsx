@@ -8,12 +8,18 @@ import type { InsetId } from '../lib/territories.ts'
 
 /**
  * Home page: the globe, under the floating header. A country page opens above it in its outlet; the globe stays mounted
- * to fly back on return.
+ * to fly back on return. The tags (login, sign-up, account not active) open in the same outlet, over the globe.
  */
 export function GlobePage() {
   const navigate = useNavigate()
   const countryMatch = useMatch('/countries/:code')
   const countryOpen = countryMatch !== null
+  // A tag over the dimmed globe (login, sign-up, account): the globe behind is out of reach, by keyboard and screen
+  // readers too, as the dimmed layer only stops the pointer. The three hooks always run: no `||` between them.
+  const onLogin = useMatch('/login') !== null
+  const onRegister = useMatch('/register') !== null
+  const onAccount = useMatch('/account') !== null
+  const tagOpen = onLogin || onRegister || onAccount
   const [searchParams] = useSearchParams()
   const openPlace =
     countryMatch === null
@@ -45,15 +51,18 @@ export function GlobePage() {
 
   return (
     <div className="globe-space relative flex-1">
-      <Globe
-        onOpenCountry={openCountry}
-        onLanded={onLanded}
-        countryOpen={countryOpen}
-        countryShown={countryOpen && countryShown}
-        openPlace={openPlace}
-        mapCameraRef={mapCameraRef}
-        followMapRef={followMapRef}
-      />
+      {/* No box of its own (`contents`): the globe keeps its layout. */}
+      <div inert={tagOpen} className="contents">
+        <Globe
+          onOpenCountry={openCountry}
+          onLanded={onLanded}
+          countryOpen={countryOpen}
+          countryShown={countryOpen && countryShown}
+          openPlace={openPlace}
+          mapCameraRef={mapCameraRef}
+          followMapRef={followMapRef}
+        />
+      </div>
       <Outlet context={context} />
     </div>
   )

@@ -23,16 +23,18 @@ export const routes: RouteObject[] = [
   {
     Component: Layout,
     children: [
-      // The globe at `/`, a country page above it at `/countries/:code`.
+      // The globe at `/`; above it, a country page, or a tag over the dimmed globe (login, sign-up, account).
       {
         path: '',
         Component: GlobePage,
-        children: [{ path: 'countries/:code', Component: CountryPage }],
+        children: [
+          { path: 'countries/:code', Component: CountryPage },
+          { path: 'login', Component: LoginPage },
+          { path: 'register', Component: RegisterPage },
+          { path: 'account', Component: AccountPage },
+        ],
       },
       { path: 'status', Component: HealthPage },
-      { path: 'register', Component: RegisterPage },
-      { path: 'login', Component: LoginPage },
-      { path: 'account', Component: AccountPage },
       { path: 'admin', Component: AdminPage },
       // `*`: any URL no other route matches.
       { path: '*', Component: NotFoundPage },

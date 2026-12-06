@@ -216,7 +216,7 @@ export interface components {
              * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -226,6 +226,8 @@ export interface components {
             database: "up" | "down";
         };
         RegisterRequest: {
+            /** @description First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name. */
+            displayName: string;
             email: string;
             password: string;
         };
@@ -301,6 +303,7 @@ export interface components {
         CurrentUser: {
             /** Format: uuid */
             id: string;
+            displayName: string;
             email: string;
             /** @enum {string} */
             status: "pending" | "active" | "refused" | "suspended";

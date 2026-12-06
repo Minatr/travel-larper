@@ -11,6 +11,7 @@ const FIRST_PAGE = '/api/admin/users'
 
 const admin: CurrentUser = {
   id: ADMIN_ID,
+  displayName: 'Admin',
   email: 'admin@example.com',
   status: 'active',
   role: 'admin',

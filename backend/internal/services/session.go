@@ -37,12 +37,13 @@ type PasswordVerifier interface {
 // SessionUser is the user a session belongs to, with the session it came from. TwoFactor is one of the TwoFactor*
 // states for an admin, empty for a user.
 type SessionUser struct {
-	ID        uuid.UUID
-	Email     string
-	Status    string
-	Role      string
-	SessionID uuid.UUID
-	TwoFactor string
+	ID          uuid.UUID
+	DisplayName string
+	Email       string
+	Status      string
+	Role        string
+	SessionID   uuid.UUID
+	TwoFactor   string
 }
 
 // Session is an open session. Renewed tells that its expiry moved, so the
@@ -135,12 +136,13 @@ func (s *SessionService) Login(ctx context.Context, email, password, previousTok
 		Token:     token,
 		ExpiresAt: expiresAt,
 		User: SessionUser{
-			ID:        user.ID,
-			Email:     user.Email,
-			Status:    user.Status,
-			Role:      user.Role,
-			SessionID: sessionID,
-			TwoFactor: twoFactorState(user.Role, user.TotpEnabledAt, nil, now, s.adminVerification),
+			ID:          user.ID,
+			DisplayName: user.DisplayName,
+			Email:       user.Email,
+			Status:      user.Status,
+			Role:        user.Role,
+			SessionID:   sessionID,
+			TwoFactor:   twoFactorState(user.Role, user.TotpEnabledAt, nil, now, s.adminVerification),
 		},
 	}, nil
 }
@@ -164,12 +166,13 @@ func (s *SessionService) Authenticate(ctx context.Context, token string) (Sessio
 		Token:     token,
 		ExpiresAt: row.ExpiresAt,
 		User: SessionUser{
-			ID:        row.UserID,
-			Email:     row.Email,
-			Status:    row.Status,
-			Role:      row.Role,
-			SessionID: row.SessionID,
-			TwoFactor: twoFactorState(row.Role, row.TotpEnabledAt, row.AdminVerifiedAt, now, s.adminVerification),
+			ID:          row.UserID,
+			DisplayName: row.DisplayName,
+			Email:       row.Email,
+			Status:      row.Status,
+			Role:        row.Role,
+			SessionID:   row.SessionID,
+			TwoFactor:   twoFactorState(row.Role, row.TotpEnabledAt, row.AdminVerifiedAt, now, s.adminVerification),
 		},
 	}
 	if row.ExpiresAt.Sub(now) >= s.idleTimeout/2 {

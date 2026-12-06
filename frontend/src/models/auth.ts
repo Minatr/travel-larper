@@ -9,6 +9,9 @@ export type LoginRequest = components['schemas']['LoginRequest']
 /** The logged-in user, as returned by login and GET /api/auth/me. */
 export type CurrentUser = components['schemas']['CurrentUser']
 
+/** Same bounds as `RegisterRequest.displayName` in openapi.yaml. */
+export const DISPLAY_NAME_MIN_LENGTH = 2
+export const DISPLAY_NAME_MAX_LENGTH = 30
 /** Status of an account: only an active one can use the app beyond the public pages. */
 export type AccountStatus = CurrentUser['status']
 

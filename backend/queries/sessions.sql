@@ -5,7 +5,7 @@ RETURNING id;
 
 -- name: GetSessionUser :one
 SELECT sessions.id AS session_id, sessions.expires_at, sessions.admin_verified_at,
-  users.id AS user_id, users.email, users.status, users.role, users.totp_enabled_at
+  users.id AS user_id, users.email, users.display_name, users.status, users.role, users.totp_enabled_at
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now();

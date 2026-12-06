@@ -151,6 +151,7 @@ const (
 	ErrorCodeInternalError           ErrorCode = "internal_error"
 	ErrorCodeInvalidBody             ErrorCode = "invalid_body"
 	ErrorCodeInvalidCredentials      ErrorCode = "invalid_credentials"
+	ErrorCodeInvalidDisplayName      ErrorCode = "invalid_display_name"
 	ErrorCodeInvalidEmail            ErrorCode = "invalid_email"
 	ErrorCodeInvalidParameter        ErrorCode = "invalid_parameter"
 	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
@@ -187,6 +188,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidBody:
 		return true
 	case ErrorCodeInvalidCredentials:
+		return true
+	case ErrorCodeInvalidDisplayName:
 		return true
 	case ErrorCodeInvalidEmail:
 		return true
@@ -372,8 +375,9 @@ type CountrySummaryStatus string
 
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
-	Email string    `json:"email"`
-	Id    uuid.UUID `json:"id"`
+	DisplayName string    `json:"displayName"`
+	Email       string    `json:"email"`
+	Id          uuid.UUID `json:"id"`
 
 	// Role An admin uses the app like any user and can also open the admin panel.
 	Role   CurrentUserRole   `json:"role"`
@@ -422,8 +426,10 @@ type LoginRequest struct {
 
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	// DisplayName First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name.
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
+	Password    string `json:"password"`
 }
 
 // TwoFactorCode defines model for TwoFactorCode.

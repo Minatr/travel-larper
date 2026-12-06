@@ -1,12 +1,14 @@
 -- name: CreateUser :one
-INSERT INTO users (email, password_hash)
-VALUES ($1, $2)
+INSERT INTO users (email, password_hash, display_name)
+VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
 RETURNING *;
 
 -- name: CreateAdmin :one
-INSERT INTO users (email, password_hash, role, status)
-VALUES ($1, $2, 'admin', 'active')
+-- An admin only opens the admin panel, where nobody sees its name: the start of its email, as for the accounts that
+-- existed before names.
+INSERT INTO users (email, password_hash, display_name, role, status)
+VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
 ON CONFLICT ((lower(email))) DO NOTHING
 RETURNING *;
 

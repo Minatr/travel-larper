@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CurrentUser } from '../models/auth.ts'
@@ -8,6 +8,7 @@ import { stubFetch } from '../test/fetch.ts'
 
 const user: CurrentUser = {
   id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
+  displayName: 'Léa',
   email: 'bob@example.com',
   status: 'active',
   role: 'user',
@@ -37,12 +38,13 @@ describe('LoginPage', () => {
 
   it('logs in, then opens the page it was asked for', async () => {
     const fetchMock = stubFetch(Response.json(user))
-    const router = renderAt('/login?redirect=/status')
+    const router = renderAt('/login?redirect=/does-not-exist')
 
     await fillAndSubmit('bob@example.com', '12345678')
 
-    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/status')
+    expect(await screen.findByRole('button', { name: 'Account: Léa' })).toBeInTheDocument()
+    expect(screen.getByText('You are logged in.')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/does-not-exist')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/login',
       expect.objectContaining({
@@ -61,7 +63,7 @@ describe('LoginPage', () => {
 
     await fillAndSubmit('bob@example.com', '12345678')
 
-    expect(await screen.findByRole('heading', { name: 'Account pending approval' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Your account' })).toHaveTextContent('Pending')
     expect(router.state.location.pathname).toBe('/account')
   })
 
@@ -71,7 +73,7 @@ describe('LoginPage', () => {
 
     await fillAndSubmit('bob@example.com', '12345678')
 
-    await screen.findByRole('button', { name: 'Log out' })
+    await screen.findByRole('button', { name: 'Account: Léa' })
     expect(router.state.location.pathname).toBe('/')
   })
 
@@ -99,6 +101,89 @@ describe('LoginPage', () => {
       'The server cannot be reached. Check your connection and try again.',
     )
   })
+
+  it('sends the email without the spaces around it', async () => {
+    const fetchMock = stubFetch(Response.json(user))
+    renderAt('/login')
+
+    await fillAndSubmit(' bob@example.com ', '12345678')
+
+    await screen.findByRole('button', { name: 'Account: Léa' })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/login',
+      expect.objectContaining({ body: JSON.stringify({ email: 'bob@example.com', password: '12345678' }) }),
+    )
+  })
+
+  it('tells to write to the admin when the password is forgotten, until it can be reset by email', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    renderAt('/login')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Forgot your password?' }))
+
+    expect(screen.getByText('Write to the admin to reset it.')).toBeVisible()
+  })
+
+  it('sends a logged-in user on to the page asked for', async () => {
+    stubFetch(new Response(null, { status: 204 }), user)
+    const router = renderAt('/login?redirect=/does-not-exist')
+
+    await screen.findByRole('button', { name: 'Account: Léa' })
+
+    expect(router.state.location.pathname).toBe('/does-not-exist')
+  })
+
+  it('closes with Escape, back to the page before', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    const router = renderAt('/does-not-exist')
+    fireEvent.click(await screen.findByRole('link', { name: 'Log in' }))
+    await screen.findByRole('heading', { name: 'Log in' })
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await screen.findByRole('heading', { name: 'Page not found' })
+    expect(router.state.location.pathname).toBe('/does-not-exist')
+  })
+
+  it('puts the globe behind out of reach, keyboard included', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    renderAt('/login')
+
+    await screen.findByRole('heading', { name: 'Log in' })
+
+    // Inert: out of reach of Tab and of screen readers.
+    expect(screen.getByRole('combobox', { name: 'Search for a country' }).closest('[inert]')).not.toBeNull()
+  })
+
+  it('closes to the globe when opened from its URL', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    const router = renderAt('/login')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
+
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  // The sign-up page replaces the login page in the history: going back would leave the app.
+  it('closes to the globe after turning to the sign-up page, when opened from its URL', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    window.history.replaceState(null, '', '/login')
+    // A browser router, which keeps each page's position in the history as the app does.
+    const router = createBrowserRouter(routes)
+    try {
+      render(<RouterProvider router={router} />)
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Create an account' }))
+      await screen.findByRole('heading', { name: 'Create an account' })
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(router.state.location.pathname).toBe('/')
+    } finally {
+      router.dispose()
+      // The next tests use memory routers: no history state left behind.
+      window.history.replaceState(null, '', '/')
+    }
+  })
 })
 
 describe('header account action', () => {
@@ -118,13 +203,27 @@ describe('header account action', () => {
     )
   })
 
+  // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.
+  async function logOut() {
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Account: Léa' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+  }
+
+  it('shows the initial of a logged-in user', async () => {
+    stubFetch(new Response(null, { status: 204 }), user)
+    renderAt('/does-not-exist')
+
+    expect(await screen.findByRole('button', { name: 'Account: Léa' })).toHaveTextContent('L')
+  })
+
   it('logs a user out', async () => {
     const fetchMock = stubFetch(new Response(null, { status: 204 }), user)
     renderAt('/does-not-exist')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await logOut()
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(screen.getByText('You are logged out.')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
       method: 'POST',
     })
@@ -135,7 +234,7 @@ describe('header account action', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     renderAt('/does-not-exist')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await logOut()
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
   })
