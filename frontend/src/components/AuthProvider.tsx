@@ -35,6 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'authenticated', user })
   }, [])
 
+  const expireAdminVerification = useCallback(() => {
+    setState((current) =>
+      current.status === 'authenticated' ? { ...current, user: { ...current.user, twoFactor: 'required' } } : current,
+    )
+  }, [])
+
   // Anonymous even when the logout fails: the server clears the cookie
   async function signOut() {
     try {
@@ -45,5 +51,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'anonymous' })
   }
 
-  return <AuthContext value={{ state, signedIn, signOut }}>{children}</AuthContext>
+  return <AuthContext value={{ state, signedIn, expireAdminVerification, signOut }}>{children}</AuthContext>
 }

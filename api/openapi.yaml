@@ -112,6 +112,106 @@ paths:
           description: The session is verified.
         default:
           $ref: "#/components/responses/Error"
+  /admin/users:
+    get:
+      operationId: listAdminAccounts
+      summary: Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only the accounts with this status.
+          schema:
+            $ref: "#/components/schemas/AccountStatus"
+        - name: cursor
+          in: query
+          required: false
+          description: The nextCursor of the previous page; the first page without it.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccountPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}:
+    patch:
+      operationId: updateAdminAccount
+      summary: Admins only. Approve, refuse or suspend an account.
+      description: >-
+        Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own
+        route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the
+        sessions of the account.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountStatusRequest"
+      responses:
+        "200":
+          description: The account with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}/unblock:
+    post:
+      operationId: unblockAdminAccount
+      summary: Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+      description: >-
+        A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts
+        too, but not on one's own account.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCode"
+      responses:
+        "200":
+          description: The account, active again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
   /countries/{code}:
     get:
       operationId: getCountryInfo
@@ -171,7 +271,9 @@ components:
             The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not
             active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on
             the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an
-            admin on the /admin/... routes until the session is verified with a code.
+            admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
+            /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
+            account other than unblocked, or one's own account).
           enum:
             - invalid_parameter
             - invalid_body
@@ -188,6 +290,8 @@ components:
             - two_factor_not_enrolled
             - two_factor_required
             - invalid_two_factor_code
+            - invalid_status_transition
+            - admin_account_protected
             - not_found
             - method_not_allowed
             - request_too_large
@@ -215,6 +319,47 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+    AccountStatus:
+      type: string
+      enum: [pending, active, refused, suspended]
+    AdminAccount:
+      type: object
+      required: [id, email, status, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-go-type: uuid.UUID
+          x-go-type-import:
+            path: github.com/google/uuid
+        email:
+          type: string
+        status:
+          $ref: "#/components/schemas/AccountStatus"
+        role:
+          type: string
+          enum: [user, admin]
+        createdAt:
+          type: string
+          format: date-time
+    AdminAccountPage:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAccount"
+        nextCursor:
+          type: string
+          description: Opaque; asks for the next page. Absent on the last page.
+    UpdateAccountStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, refused, suspended]
     TwoFactorCode:
       type: object
       required: [code]

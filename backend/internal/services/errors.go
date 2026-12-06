@@ -46,3 +46,11 @@ var (
 	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
 	ErrAdminNotFound            = errors.New("admin not found")
 )
+
+// Errors of the account management in the admin panel.
+var (
+	ErrAccountNotFound         = errors.New("account not found")
+	ErrInvalidStatusTransition = errors.New("invalid status transition")
+	ErrAdminAccountProtected   = errors.New("admin account protected")
+	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
+)
