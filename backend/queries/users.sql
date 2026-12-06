@@ -4,6 +4,71 @@ VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
 RETURNING *;
 
+-- name: CreateAdmin :one
+-- An admin only opens the admin panel, where nobody sees its name: the start of its email, as for the accounts that
+-- existed before names.
+INSERT INTO users (email, password_hash, display_name, role, status)
+VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
+ON CONFLICT ((lower(email))) DO NOTHING
+RETURNING *;
+
 -- name: GetUserByEmail :one
 SELECT * FROM users
 WHERE lower(email) = lower(sqlc.arg(email));
+
+-- name: GetUserByID :one
+SELECT * FROM users
+WHERE id = $1;
+
+-- name: StartTotpEnrollment :execrows
+-- Starting the enrollment again before its confirmation replaces the secret; once enabled, nothing changes.
+UPDATE users SET totp_secret = $2, updated_at = now()
+WHERE id = $1 AND totp_enabled_at IS NULL;
+
+-- name: EnableTotp :execrows
+UPDATE users SET totp_enabled_at = now(), totp_last_step = $2, updated_at = now()
+WHERE id = $1 AND totp_secret IS NOT NULL AND totp_enabled_at IS NULL;
+
+-- name: UseTotpStep :execrows
+-- A single statement, so two requests with the same code cannot both pass.
+UPDATE users SET totp_last_step = $2, updated_at = now()
+WHERE id = $1 AND totp_enabled_at IS NOT NULL AND (totp_last_step IS NULL OR totp_last_step < $2);
+
+-- name: ResetTotp :one
+-- Also clears the verification of the admin sessions, in the same statement: both happen or neither does.
+WITH reset AS (
+  UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
+  WHERE lower(email) = lower(sqlc.arg(email)) AND role = 'admin'
+  RETURNING id
+), cleared AS (
+  UPDATE sessions SET admin_verified_at = NULL
+  WHERE user_id IN (SELECT id FROM reset)
+)
+SELECT id FROM reset;
+
+-- name: ListAccounts :many
+-- Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
+-- that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
+-- whether a next page exists.
+SELECT id, email, status, role, created_at FROM users
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
+  AND (
+    NOT sqlc.arg(has_cursor)::boolean
+    OR ((status = 'pending'), created_at, id)
+      < (sqlc.arg(after_pending)::boolean, sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
+  )
+ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit)::bigint;
+
+-- name: ChangeAccountStatus :one
+-- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
+-- closed in the same statement when asked: both happen or neither does.
+WITH changed AS (
+  UPDATE users SET status = sqlc.arg(to_status), updated_at = now()
+  WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
+  RETURNING users.id, users.email, users.status, users.role, users.created_at
+), closed AS (
+  DELETE FROM sessions
+  WHERE sqlc.arg(close_sessions)::boolean AND user_id IN (SELECT id FROM changed)
+)
+SELECT id, email, status, role, created_at FROM changed;

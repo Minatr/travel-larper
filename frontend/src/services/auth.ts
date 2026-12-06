@@ -6,6 +6,7 @@ const REGISTER_URL = '/api/auth/register'
 const LOGIN_URL = '/api/auth/login'
 const LOGOUT_URL = '/api/auth/logout'
 const ME_URL = '/api/auth/me'
+const TWO_FACTOR_VERIFY_URL = '/api/auth/totp/verify'
 const UNAUTHORIZED = 401
 
 /** Outcome of a registration. */
@@ -13,6 +14,9 @@ export type RegisterResult = { ok: true } | { ok: false; code: ApiErrorCode }
 
 /** Outcome of a login. */
 export type LoginResult = { ok: true; user: CurrentUser } | { ok: false; code: ApiErrorCode }
+
+/** Outcome of a two-factor code. */
+export type TwoFactorCodeResult = { ok: true } | { ok: false; code: ApiErrorCode }
 
 /** Calls POST /api/auth/register; throws only if the API is unreachable. */
 export async function register(request: RegisterRequest): Promise<RegisterResult> {
@@ -50,6 +54,15 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
     throw new Error(`get current user failed: ${await readErrorCode(response)}`)
   }
   return (await response.json()) as CurrentUser
+}
+
+/** Calls POST /api/auth/totp/verify; throws only if the API is unreachable. */
+export async function verifyTwoFactorCode(code: string): Promise<TwoFactorCodeResult> {
+  const response = await postJSON(TWO_FACTOR_VERIFY_URL, { code })
+  if (response.ok) {
+    return { ok: true }
+  }
+  return { ok: false, code: await readErrorCode(response) }
 }
 
 function postJSON(url: string, body: unknown): Promise<Response> {

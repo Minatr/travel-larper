@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { type FormEvent, useState } from 'react'
+import { type SubmitEvent, useState } from 'react'
 import { Mail } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
@@ -88,7 +88,7 @@ function RegisterForm({
   const submitting = state.kind === 'submitting'
   const reason = state.kind === 'failed' ? state.reason : null
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     void onSubmit({ displayName, email, password }, confirmation)
   }

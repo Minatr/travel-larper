@@ -25,6 +25,8 @@ var testSessionUser = services.SessionUser{
 	DisplayName: "Bob",
 	Email:       "bob@example.com",
 	Status:      "pending",
+	Role:        "admin",
+	TwoFactor:   "required",
 }
 
 type fakeSessionManager struct {
@@ -227,6 +229,8 @@ func assertCurrentUser(t *testing.T, recorder *httptest.ResponseRecorder) {
 		"displayName": testSessionUser.DisplayName,
 		"email":       testSessionUser.Email,
 		"status":      testSessionUser.Status,
+		"role":        testSessionUser.Role,
+		"twoFactor":   testSessionUser.TwoFactor,
 	}
 	if len(fields) != len(want) {
 		t.Fatalf("body = %v, want exactly %v", fields, want)

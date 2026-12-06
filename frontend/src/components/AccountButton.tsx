@@ -1,18 +1,22 @@
-import { ChevronRight, LogOut, UserRound } from 'lucide-react'
+import { ChevronRight, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
+import { redirectQuery } from '../lib/redirect.ts'
 import { cn } from '../lib/utils.ts'
-import { ACCOUNT_PATH, type CurrentUser, type InactiveAccountStatus } from '../models/auth.ts'
+import { ACCOUNT_PATH, ADMIN_PATH, type CurrentUser, type InactiveAccountStatus } from '../models/auth.ts'
 
 /**
  * What the login and sign-up pages read from the link's state (AuthOverlay): opened from this button, the tag is
  * printed; reached from the other page, it turns round.
  */
 export type AuthLinkState = { fromAccountButton?: true; turn?: true }
+
+/** The pages that log in: never a redirect to themselves. */
+const AUTH_PATHS = ['/login', '/register']
 
 // 48 px: above the 44 px minimum touch target, and big enough to spot in the corner.
 const squareClass =
@@ -24,12 +28,16 @@ const itemClass =
 
 /**
  * The account, top right of the header, with no text. A visitor gets a paper icon leading to the login page; a user
- * gets their initial on black, opening a small paper menu: log out, until the profile page exists (TL-25). An account
- * that is not active wears a paper mark with its status in the corner, and its menu leads to the page telling why.
+ * gets their initial on black, opening a small paper menu: the admin panel for an admin, then log out, until the
+ * profile page exists (TL-25). An account that is not active wears a paper mark with its status in the corner, and its
+ * menu leads to the page telling why. Logging in brings back to the page it started from.
  */
 export function AccountButton() {
   const { t } = useTranslation()
   const { state, signOut } = useAuth()
+  // From the login or sign-up page, the redirect it already carries is kept.
+  const { pathname, search } = useLocation()
+  const loginTarget = AUTH_PATHS.includes(pathname) ? `/login${search}` : `/login${redirectQuery(pathname + search)}`
 
   switch (state.status) {
     case 'loading':
@@ -38,7 +46,7 @@ export function AccountButton() {
     case 'anonymous':
       return (
         <Link
-          to="/login"
+          to={loginTarget}
           state={{ fromAccountButton: true } satisfies AuthLinkState}
           aria-label={t('nav.login')}
           className={cn(squareClass, 'bg-card text-card-foreground')}
@@ -81,6 +89,14 @@ function UserMenu({ user, onSignOut }: { user: CurrentUser; onSignOut: () => voi
             <span className="block truncate text-xs text-card-muted-foreground">{user.email}</span>
           </DropdownMenu.Label>
           {inactiveStatus !== null && <StatusItem status={inactiveStatus} />}
+          {user.role === 'admin' && (
+            <DropdownMenu.Item asChild className={itemClass}>
+              <Link to={ADMIN_PATH}>
+                <ShieldCheck aria-hidden className="size-4.5" />
+                {t('nav.admin')}
+              </Link>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="mx-1 my-1.5 h-px bg-card-foreground/10" />
           <DropdownMenu.Item onSelect={onSignOut} className={itemClass}>
             <LogOut aria-hidden className="size-4.5" />

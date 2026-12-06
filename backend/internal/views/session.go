@@ -40,11 +40,18 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
+// TwoFactor is empty for a user who is not an admin, and then left out.
 func NewCurrentUser(user services.SessionUser) api.CurrentUser {
-	return api.CurrentUser{
+	view := api.CurrentUser{
 		Id:          user.ID,
 		DisplayName: user.DisplayName,
 		Email:       user.Email,
 		Status:      api.CurrentUserStatus(user.Status),
+		Role:        api.CurrentUserRole(user.Role),
 	}
+	if user.TwoFactor != "" {
+		state := api.CurrentUserTwoFactor(user.TwoFactor)
+		view.TwoFactor = &state
+	}
+	return view
 }

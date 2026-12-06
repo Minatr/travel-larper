@@ -41,7 +41,11 @@ type Config struct {
 	LoginFailuresPerAccountPerHour int
 	MaxTrackedLoginAccounts        int
 	SessionIdleTimeout             time.Duration
-	Argon2                         Argon2Params
+	// AdminVerificationDuration is how long the admin routes stay open after a two-factor code, whatever the activity.
+	AdminVerificationDuration          time.Duration
+	TwoFactorRateLimitPerMinute        int
+	TwoFactorFailuresPerAccountPerHour int
+	Argon2                             Argon2Params
 	// MaxConcurrentPasswordHashes caps the argon2id hashes running at once.
 	MaxConcurrentPasswordHashes int
 	ReadHeaderTimeout           time.Duration
@@ -89,28 +93,35 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	adminVerificationMinutes, err := positiveInt("ADMIN_VERIFICATION_MINUTES", defaultAdminVerificationMinutes)
+	if err != nil {
+		return Config{}, err
+	}
 	production, err := isProduction()
 	if err != nil {
 		return Config{}, err
 	}
 
 	return Config{
-		DatabaseURL:                    databaseURL,
-		APIPort:                        apiPort,
-		Production:                     production,
-		RateLimitPerMinute:             rateLimit,
-		MaxBodyBytes:                   int64(maxBodyBytes),
-		RegisterRateLimitPerHour:       registerRateLimit,
-		LoginRateLimitPerMinute:        loginRateLimit,
-		LoginFailuresPerAccountPerHour: loginFailuresPerAccount,
-		MaxTrackedLoginAccounts:        maxTrackedLoginAccounts,
-		SessionIdleTimeout:             time.Duration(sessionIdleTimeoutHours) * time.Hour,
-		Argon2:                         defaultArgon2Params(),
-		MaxConcurrentPasswordHashes:    maxConcurrentPasswordHashes,
-		ReadHeaderTimeout:              readHeaderTimeout,
-		WriteTimeout:                   writeTimeout,
-		IdleTimeout:                    idleTimeout,
-		ShutdownTimeout:                shutdownTimeout,
+		DatabaseURL:                        databaseURL,
+		APIPort:                            apiPort,
+		Production:                         production,
+		RateLimitPerMinute:                 rateLimit,
+		MaxBodyBytes:                       int64(maxBodyBytes),
+		RegisterRateLimitPerHour:           registerRateLimit,
+		LoginRateLimitPerMinute:            loginRateLimit,
+		LoginFailuresPerAccountPerHour:     loginFailuresPerAccount,
+		MaxTrackedLoginAccounts:            maxTrackedLoginAccounts,
+		SessionIdleTimeout:                 time.Duration(sessionIdleTimeoutHours) * time.Hour,
+		AdminVerificationDuration:          time.Duration(adminVerificationMinutes) * time.Minute,
+		TwoFactorRateLimitPerMinute:        twoFactorRateLimitPerMinute,
+		TwoFactorFailuresPerAccountPerHour: twoFactorFailuresPerAccountPerHour,
+		Argon2:                             defaultArgon2Params(),
+		MaxConcurrentPasswordHashes:        maxConcurrentPasswordHashes,
+		ReadHeaderTimeout:                  readHeaderTimeout,
+		WriteTimeout:                       writeTimeout,
+		IdleTimeout:                        idleTimeout,
+		ShutdownTimeout:                    shutdownTimeout,
 	}, nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -21,6 +22,32 @@ func (q *Queries) InsertUser(ctx context.Context, user CreateUserParams) (bool, 
 	return true, nil
 }
 
+// InsertAdmin creates an active admin, returns its id, and returns false when the email is already taken, whatever its
+// case.
+func (q *Queries) InsertAdmin(ctx context.Context, email, passwordHash string) (uuid.UUID, bool, error) {
+	admin, err := q.CreateAdmin(ctx, CreateAdminParams{Email: email, PasswordHash: passwordHash})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	if err != nil {
+		return uuid.UUID{}, false, fmt.Errorf("insert admin: %w", err)
+	}
+	return admin.ID, true, nil
+}
+
+// ResetAdminTotp clears the two-factor data of the admin with this email, whatever its case, and returns false when
+// there is no such admin.
+func (q *Queries) ResetAdminTotp(ctx context.Context, email string) (uuid.UUID, bool, error) {
+	id, err := q.ResetTotp(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	if err != nil {
+		return uuid.UUID{}, false, fmt.Errorf("reset admin totp: %w", err)
+	}
+	return id, true, nil
+}
+
 // FindUserByEmail returns the user with this email, whatever its case, and
 // false when there is none.
 func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, bool, error) {
@@ -32,4 +59,32 @@ func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, bool
 		return User{}, false, fmt.Errorf("find user by email: %w", err)
 	}
 	return user, true, nil
+}
+
+// FindUserByID returns the user with this id, and false when there is none.
+func (q *Queries) FindUserByID(ctx context.Context, id uuid.UUID) (User, bool, error) {
+	user, err := q.GetUserByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, false, nil
+	}
+	if err != nil {
+		return User{}, false, fmt.Errorf("find user by id: %w", err)
+	}
+	return user, true, nil
+}
+
+// ApplyAccountStatus changes the status of an account and returns false when its status is no longer arg.FromStatus,
+// or when it does not exist.
+func (q *Queries) ApplyAccountStatus(
+	ctx context.Context,
+	arg ChangeAccountStatusParams,
+) (ChangeAccountStatusRow, bool, error) {
+	account, err := q.ChangeAccountStatus(ctx, arg)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ChangeAccountStatusRow{}, false, nil
+	}
+	if err != nil {
+		return ChangeAccountStatusRow{}, false, fmt.Errorf("apply account status: %w", err)
+	}
+	return account, true, nil
 }

@@ -18,7 +18,7 @@ func createSession(t *testing.T, queries *models.Queries, tokenHash string, expi
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	if err := queries.CreateSession(
+	if _, err := queries.CreateSession(
 		ctx,
 		models.CreateSessionParams{UserID: user.ID, TokenHash: []byte(tokenHash), ExpiresAt: expiresAt},
 	); err != nil {
@@ -51,7 +51,7 @@ func TestFindSessionUser(t *testing.T) {
 				t.Fatalf("FindSessionUser() = %v, %v, want %v, nil", found, err, tt.wantFound)
 			}
 			if tt.wantFound && (row.UserID != user.ID || row.Email != user.Email || row.DisplayName != "Bob" ||
-				row.Status != "pending") {
+				row.Status != "pending" || row.Role != "user") {
 				t.Fatalf("row = %+v, want the session user", row)
 			}
 		})

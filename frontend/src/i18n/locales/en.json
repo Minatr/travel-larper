@@ -38,8 +38,7 @@
   },
   "country": {
     "mapLabel": "Map of {{name}}",
-    "backToGlobe": "← Globe",
-    "backToGlobeLabel": "Back to the globe",
+    "backToGlobe": "Back to the globe",
     "unavailable": "The map could not be loaded.",
     "loading": "Loading the map…",
     "territories_one": "Distant territory",
@@ -49,13 +48,53 @@
     "previousTerritories": "Previous territories",
     "nextTerritories": "Next territories"
   },
+  "countryInfo": {
+    "fold": "Fold the country sheet",
+    "unfold": "Show the whole country sheet",
+    "overview": "Overview",
+    "loading": "Loading the country sheet…",
+    "currency_one": "Currency",
+    "currency_other": "Currencies",
+    "language_one": "Language",
+    "language_other": "Languages",
+    "summary": "In brief",
+    "readMore": "Read more",
+    "readLess": "Show less",
+    "source": "Wikivoyage",
+    "missing": "No summary in English for this country yet.",
+    "summaryUnavailable": "The summary is unavailable for now. Try again later.",
+    "unavailable": "This country’s information is unavailable for now. Try again later."
+  },
+  "countryNote": {
+    "title": "My notes",
+    "placeholder": "Getting around, prices you paid, good deals, things to avoid…",
+    "private": "Private: only you see this note.",
+    "saving": "Saving…",
+    "saved": "Saved · private",
+    "failed": "Not saved yet, trying again…",
+    "rejected": "Not saved. Change the note to try again, or reload the page.",
+    "loading": "Loading your notes…",
+    "unavailable": "Your notes are unavailable for now. Try again later.",
+    "invite": "Log in to keep your own notes on this country: getting around, prices, good deals…",
+    "inactive": {
+      "pending": "An admin has to approve your account before you can keep notes.",
+      "refused": "Your account was refused: you cannot keep notes.",
+      "suspended": "Your account is suspended: you cannot keep notes for now."
+    }
+  },
+  "signInInvite": {
+    "login": "Log in",
+    "noAccount": "No account yet?",
+    "register": "Create one"
+  },
   "nav": {
     "login": "Log in",
     "logout": "Log out",
     "loggedIn": "You are logged in.",
     "loggedOut": "You are logged out.",
     "account": "Account: {{name}}",
-    "accountInactive": "Account: {{name}}, {{status}}"
+    "accountInactive": "Account: {{name}}, {{status}}",
+    "admin": "Administration"
   },
   "auth": {
     "close": "Close"
@@ -112,6 +151,70 @@
       "rateLimited": "Too many attempts. Please try again later.",
       "unreachable": "The server cannot be reached. Check your connection and try again.",
       "generic": "Something went wrong. Please try again."
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "twoFactor": {
+      "notEnrolledTitle": "Two-factor authentication not set up",
+      "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
+      "verifyTitle": "Two-factor authentication",
+      "verifyIntro": "Enter the 6-digit code that your authenticator app shows for Travel Larper.",
+      "verify": "Open the admin panel",
+      "code": "Code from the app",
+      "errors": {
+        "invalidCode": "This code is incorrect or already used. Wait for the next one.",
+        "rateLimited": "Too many attempts. Please try again later.",
+        "unreachable": "The server cannot be reached. Check your connection and try again.",
+        "generic": "Something went wrong. Please try again."
+      }
+    },
+    "accounts": {
+      "filterLabel": "Filter by status",
+      "filters": {
+        "all": "All",
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "adminBadge": "Admin",
+      "you": "(you)",
+      "signedUp": "Signed up on {{date}}",
+      "actions": {
+        "approve": "Approve",
+        "refuse": "Refuse",
+        "suspend": "Suspend",
+        "unblock": "Unblock"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuse {{email}}?",
+          "message": "The account cannot use the app, and its sessions are closed. You can unblock it later."
+        },
+        "suspend": {
+          "title": "Suspend {{email}}?",
+          "message": "The account is logged out at once and cannot use the app until it is unblocked."
+        },
+        "unblock": {
+          "title": "Unblock {{email}}?",
+          "message": "The account can use the app again. Enter the code from your authenticator app to confirm."
+        }
+      },
+      "cancel": "Cancel",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "empty": "No account here.",
+      "errors": {
+        "loadFailed": "The accounts could not be loaded. Please try again.",
+        "changed": "This account changed in the meantime: the list was reloaded."
+      }
     }
   },
   "account": {

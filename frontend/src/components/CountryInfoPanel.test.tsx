@@ -1,0 +1,240 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { AuthContext, type AuthState } from '../hooks/authContext.ts'
+import type { AccountStatus } from '../models/auth.ts'
+import { CountryInfoPanel } from './CountryInfoPanel.tsx'
+
+const VISITOR: AuthState = { status: 'anonymous' }
+
+function userWith(status: AccountStatus): AuthState {
+  return {
+    status: 'authenticated',
+    user: {
+      id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
+      displayName: 'Bob',
+      email: 'bob@example.com',
+      status,
+      role: 'user',
+    },
+  }
+}
+
+function renderPanel(territories: { count: number; list: ReactNode } | null = null, auth: AuthState = VISITOR) {
+  return render(
+    <AuthContext
+      value={{
+        state: auth,
+        notice: null,
+        signedIn: () => {},
+        expireAdminVerification: () => {},
+        signOut: () => Promise.resolve(),
+      }}
+    >
+      <MemoryRouter initialEntries={['/countries/FR']}>
+        <CountryInfoPanel code="FR" title="France" territories={territories} />
+      </MemoryRouter>
+    </AuthContext>,
+  )
+}
+
+const COUNTRY_INFO = {
+  code: 'FR',
+  currencies: ['EUR'],
+  languages: [{ code: 'fr', name: 'French' }],
+  summary: { status: 'available', text: 'A country.', url: 'https://w/France' },
+}
+
+// The fact sheet, and the note routes answered by `saveNote` (PUT) with "Navigo" stored at first.
+function stubNotes(saveNote: (body: string) => Response = (body) => Response.json(JSON.parse(body))) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/countries/FR/notes') {
+      return Promise.resolve(
+        init?.method === 'PUT'
+          ? saveNote(init.body as string)
+          : Response.json({ note: 'Navigo', updatedAt: '2026-11-30T12:00:00Z' }),
+      )
+    }
+    return Promise.resolve(Response.json(COUNTRY_INFO))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function stubInfo(summary: object) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({ code: 'FR', currencies: ['EUR'], languages: [{ code: 'fr', name: 'French' }], summary }),
+      ),
+    ),
+  )
+}
+
+describe('CountryInfoPanel', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks the backend in the app language, and shows the way back, the flag and the name', async () => {
+    stubInfo({ status: 'available', text: 'A country.', url: 'https://w/France' })
+
+    renderPanel()
+
+    expect(fetch).toHaveBeenCalledWith('/api/countries/FR?lang=en', expect.anything())
+    expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { name: 'France' })).toBeInTheDocument()
+    expect(await screen.findByText('A country.')).toBeInTheDocument()
+  })
+
+  it('says when the summary is missing in this language, without another language', async () => {
+    stubInfo({ status: 'missing' })
+
+    renderPanel()
+
+    expect(await screen.findByText('No summary in English for this country yet.')).toBeInTheDocument()
+    expect(screen.getAllByText('Euro · €').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the facts when only the summary is unavailable', async () => {
+    stubInfo({ status: 'unavailable' })
+
+    renderPanel()
+
+    expect(await screen.findByText('The summary is unavailable for now. Try again later.')).toBeInTheDocument()
+    expect(screen.getAllByText('French').length).toBeGreaterThan(0)
+  })
+
+  it('says when the backend cannot answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    renderPanel()
+
+    expect(
+      await screen.findByText('This country’s information is unavailable for now. Try again later.'),
+    ).toBeInTheDocument()
+  })
+
+  it('unfolds and folds on a phone with its handle', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel()
+    await screen.findByText('No summary in English for this country yet.')
+
+    const handle = screen.getByRole('button', { name: 'Show the whole country sheet' })
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(handle)
+
+    expect(screen.getByRole('button', { name: 'Fold the country sheet' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('has no tabs without distant territories', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel()
+    await screen.findByText('No summary in English for this country yet.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show the whole country sheet' }))
+
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
+  it('shows the distant territories in their own tab once unfolded', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel({ count: 5, list: <p>Passes</p> })
+    await screen.findByText('No summary in English for this country yet.')
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show the whole country sheet' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Distant territories 5' }))
+
+    expect(screen.getByRole('tab', { name: 'Distant territories 5' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Passes')).toBeInTheDocument()
+  })
+
+  it('unfolds and folds when a finger drags its top', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel()
+    await screen.findByText('No summary in English for this country yet.')
+    const handle = screen.getByRole('button', { name: 'Show the whole country sheet' })
+
+    fireEvent.pointerDown(handle, { pointerType: 'touch', clientY: 500 })
+    fireEvent.pointerUp(handle, { pointerType: 'touch', clientY: 400 })
+    fireEvent.click(handle)
+
+    expect(handle).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.pointerDown(handle, { pointerType: 'touch', clientY: 400 })
+    fireEvent.pointerUp(handle, { pointerType: 'touch', clientY: 500 })
+    fireEvent.click(handle)
+
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('invites a visitor to log in for notes, after the summary, coming back here', async () => {
+    stubInfo({ status: 'available', text: 'A country.', url: 'https://w/France' })
+    renderPanel()
+
+    const notes = await screen.findByRole('region', { name: 'My notes' })
+
+    expect(within(notes).getByRole('link', { name: 'Log in' })).toHaveAttribute(
+      'href',
+      '/login?redirect=%2Fcountries%2FFR',
+    )
+    expect(within(notes).getByRole('link', { name: 'Create one' })).toHaveAttribute(
+      'href',
+      '/register?redirect=%2Fcountries%2FFR',
+    )
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalledWith('/api/countries/FR/notes', expect.anything())
+  })
+
+  it('tells a pending account why it cannot keep notes', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel(null, userWith('pending'))
+
+    const notes = await screen.findByRole('region', { name: 'My notes' })
+
+    expect(notes).toHaveTextContent('An admin has to approve your account before you can keep notes.')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('shows the note of an active account before the summary, and saves what is typed', async () => {
+    const fetchMock = stubNotes()
+    renderPanel(null, userWith('active'))
+
+    const field = await screen.findByRole('textbox', { name: 'My notes' })
+    expect(field).toHaveValue('Navigo')
+    const summary = await screen.findByText('A country.')
+    expect(field.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.change(field, { target: { value: 'Navigo : 30 €' } })
+
+    expect(await screen.findByText('Saved · private', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/countries/FR/notes',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ note: 'Navigo : 30 €' }) }),
+    )
+  })
+
+  it('keeps the text and says so when a save fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    stubNotes(() => Response.json({ code: 'internal_error', message: '' }, { status: 500 }))
+    const { unmount } = renderPanel(null, userWith('active'))
+
+    const field = await screen.findByRole('textbox', { name: 'My notes' })
+    fireEvent.change(field, { target: { value: 'TGV' } })
+
+    expect(await screen.findByText('Not saved yet, trying again…', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(field).toHaveValue('TGV')
+
+    // Leaving with the text still not saved tries once more; waited for here, while fetch is still stubbed.
+    unmount()
+    await waitFor(() =>
+      expect(console.error).toHaveBeenCalledWith('country note failed to save on leaving', expect.anything()),
+    )
+  })
+})

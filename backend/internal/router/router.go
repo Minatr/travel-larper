@@ -21,8 +21,11 @@ const basePath = "/api"
 
 // Chi patterns of the routes that get their own rate limit.
 const (
-	registerRoute = basePath + "/auth/register"
-	loginRoute    = basePath + "/auth/login"
+	registerRoute        = basePath + "/auth/register"
+	loginRoute           = basePath + "/auth/login"
+	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
+	unblockAccountRoute  = basePath + "/admin/users/{id}/unblock"
+	countryInfoRoute     = basePath + "/countries/{code}"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -32,17 +35,28 @@ var publicRoutes = []string{
 	registerRoute,
 	loginRoute,
 	basePath + "/auth/logout",
+	// Like the globe: the country fact sheet is the app's shop window. Wikivoyage has no quota and the cache bounds its
+	// calls, so no session is needed (CLAUDE.md, Comptes et accès).
+	countryInfoRoute,
 }
 
 // anyStatusRoutes need a session but accept any account status, so the app can show an inactive account why it is
 // blocked. Every other route with a session requires an active account.
 var anyStatusRoutes = []string{basePath + "/auth/me"}
 
+// adminRoutePrefix is the route of the admin panel and the start of all its other routes: they are all reserved to
+// admins.
+const adminRoutePrefix = basePath + "/admin"
+
 // Controllers bundles the controllers into a single api.ServerInterface.
 type Controllers struct {
 	*controllers.HealthController
 	*controllers.RegistrationController
 	*controllers.SessionController
+	*controllers.CountryController
+	*controllers.CountryNoteController
+	*controllers.TwoFactorController
+	*controllers.AccountAdminController
 }
 
 // Compile-time check: a route of openapi.yaml without a controller method breaks the build instead of failing at
@@ -59,6 +73,10 @@ type Options struct {
 
 	RegisterRateLimitPerHour int
 	LoginRateLimitPerMinute  int
+	// TwoFactorRateLimitPerMinute applies to each route that checks a two-factor code.
+	TwoFactorRateLimitPerMinute int
+	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
+	CountryInfoRateLimitPerMinute int
 }
 
 // Routes builds the HTTP handler that maps every route of openapi.yaml to its controller method.
@@ -89,12 +107,17 @@ func Routes(
 	return api.HandlerWithOptions(handlers, api.ChiServerOptions{
 		BaseURL:    basePath,
 		BaseRouter: router,
-		// Applied in reverse order: the rate limits run first, then the session check, then the account status check.
+		// Applied in reverse order: the rate limits run first, then the session check, the account status check and the
+		// admin check.
 		Middlewares: []api.MiddlewareFunc{
+			middleware.RequireAdmin(adminRoutePrefix, logger),
 			middleware.RequireActiveAccount(publicRoutes, anyStatusRoutes, logger),
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(unblockAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(countryInfoRoute, options.CountryInfoRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),
 	})

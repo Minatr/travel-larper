@@ -1,11 +1,11 @@
-import { ChevronLeft } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 
+import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
-import { TerritoryInsets } from '../components/TerritoryInsets.tsx'
+import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
 import { useCountry } from '../hooks/useCountry.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
@@ -43,6 +43,8 @@ export function CountryPage() {
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country.
   const navigate = useNavigate()
   useKeyPress('Escape', () => void navigate('/'))
+  // Height of the territories' drawer, on a computer: the panel stops above it.
+  const [insetsHeight, setInsetsHeight] = useState(0)
 
   if (country.kind === 'notFound') {
     return (
@@ -63,10 +65,20 @@ export function CountryPage() {
 
   const name = countryName(code, i18n.language)
   const title = placeName(code, inset?.id ?? null)
+  const territoryProps =
+    map === null
+      ? null
+      : {
+          insets: map.insets,
+          current: inset?.id ?? null,
+          countryName: name,
+          mainShape: map.mainShape,
+          mainBounds: map.bounds,
+        }
 
   return (
     <Overlay visible={visible}>
-      {map !== null && view !== null && (
+      {map !== null && view !== null && territoryProps !== null && (
         <>
           <CountryMap
             name={title}
@@ -76,13 +88,18 @@ export function CountryPage() {
             onFailed={onMapFailed}
             onMove={onMapMove}
           />
-          <TerritoryInsets
-            insets={map.insets}
-            current={inset?.id ?? null}
-            countryName={name}
-            mainShape={map.mainShape}
-            mainBounds={map.bounds}
+          {/* Before the territories' drawer, and stopping above it on a computer. */}
+          <CountryInfoPanel
+            code={code}
+            title={title}
+            reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
+            territories={
+              map.insets.length === 0
+                ? null
+                : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
+            }
           />
+          <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
         </>
       )}
       {loading && (
@@ -93,26 +110,6 @@ export function CountryPage() {
           {t('country.loading')}
         </p>
       )}
-      {/*
-        On the header's row, which leaves it alone on this page (Layout): the back link, then the name on all the rest.
-        On a phone the back link is a 44 px arrow, so that a long name fits, on two lines at most.
-      */}
-      <div className="absolute inset-x-4 top-3 flex items-center gap-3">
-        <Link
-          to="/"
-          aria-label={t('country.backToGlobeLabel')}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] bg-card text-sm font-medium text-card-foreground shadow-lg sm:rounded-md sm:px-3"
-        >
-          <ChevronLeft aria-hidden className="size-5 sm:hidden" />
-          <span aria-hidden className="hidden sm:inline">
-            {t('country.backToGlobe')}
-          </span>
-        </Link>
-        {/*
-          A title, not a control: plain text, not paper, so it does not look clickable.
-        */}
-        <h1 className="tag-title line-clamp-2 text-xl leading-none text-balance drop-shadow-md sm:text-2xl">{title}</h1>
-      </div>
     </Overlay>
   )
 }

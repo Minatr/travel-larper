@@ -14,10 +14,10 @@ POSTGRES_PORT ?= 5432
 TEST_DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=disable
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed backend frontend test test-docker lint format audit check generate geo migrate-new
+.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa backend frontend test test-docker lint format audit check generate geo country-data migrate-new
 
 help: ## Affiche cette aide
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 dev: ## Lance base + backend + frontend avec rechargement automatique (Ctrl+C pour arrêter)
 	$(COMPOSE) up --build --watch
@@ -42,8 +42,16 @@ db-reset: ## Supprime et recrée la base (perte des données locales)
 	$(COMPOSE) up -d --build --wait db
 
 # Les tables viennent des migrations, appliquées au démarrage du backend.
-db-seed: ## Ajoute les comptes de dev (dev@ actif, pending@ en attente, @gmail.com / 12345678) ; après make dev
-	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_user.sql
+db-seed: ## Ajoute les comptes de dev (dev@ actif, pending@ en attente, admin@ ; @gmail.com / 12345678) ; après make dev
+	$(if $(filter production,$(APP_ENV)),$(error make db-seed refuse de tourner en production (APP_ENV=production)))
+	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_accounts.sql
+
+# Aucune route de l'API ne crée d'admin : seul qui a accès au serveur et à sa base le peut.
+create-admin: ## Crée un compte admin actif, puis associe son téléphone (QR code dans le terminal)
+	$(COMPOSE) run --rm --build backend go run ./cmd/create-admin
+
+reset-admin-2fa: ## Associe un nouveau téléphone à un admin qui a perdu le sien (QR code dans le terminal)
+	$(COMPOSE) run --rm --build backend go run ./cmd/reset-admin-2fa
 
 backend: ## Lance la base et le backend Go seuls
 	$(COMPOSE) up --build --watch backend
@@ -96,6 +104,11 @@ geo: ## Régénère les formes des pays du globe et des cartes (télécharge ~25
 	cd frontend && node scripts/build-countries.mjs ../data/geo/ne_110m_admin_0_countries.geojson ../data/geo/ne_50m_admin_0_countries.geojson ../data/geo/countries-land-10m.geo.json
 	cd frontend && node scripts/build-country-shapes.mjs ../data/geo/ne_10m_admin_0_countries.geojson ../data/geo/ne_10m_admin_0_countries_gbr.geojson
 	cd frontend && node scripts/build-country-borders.mjs ../data/geo/countries-maritime-10m.geo.json ../data/geo/ne_10m_admin_0_countries.geojson
+
+# Une ou deux fois par an : demande la clé REST Countries de .env (forfait gratuit de 1 000 requêtes par mois). Le
+# résultat, backend/internal/models/countries.json, est versionné.
+country-data: ## Régénère les données des fiches pays : monnaies, langues, articles Wikivoyage
+	cd frontend && node scripts/build-country-data.mjs
 
 # Les migrations s'appliquent au démarrage du backend : cette cible crée seulement le fichier, numéroté à la suite du
 # dernier.

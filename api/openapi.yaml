@@ -94,6 +94,210 @@ paths:
                 $ref: "#/components/schemas/CurrentUser"
         default:
           $ref: "#/components/responses/Error"
+  /auth/totp/verify:
+    post:
+      operationId: verifyTwoFactorCode
+      summary: Admins only. Verify the session with a code, which opens the admin routes for a limited time.
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCode"
+      responses:
+        "204":
+          description: The session is verified.
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users:
+    get:
+      operationId: listAdminAccounts
+      summary: Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only the accounts with this status.
+          schema:
+            $ref: "#/components/schemas/AccountStatus"
+        - name: cursor
+          in: query
+          required: false
+          description: The nextCursor of the previous page; the first page without it.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccountPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}:
+    patch:
+      operationId: updateAdminAccount
+      summary: Admins only. Approve, refuse or suspend an account.
+      description: >-
+        Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own
+        route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the
+        sessions of the account.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountStatusRequest"
+      responses:
+        "200":
+          description: The account with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}/unblock:
+    post:
+      operationId: unblockAdminAccount
+      summary: Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+      description: >-
+        A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts
+        too, but not on one's own account.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCode"
+      responses:
+        "200":
+          description: The account, active again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /countries/{code}:
+    get:
+      operationId: getCountryInfo
+      summary: Return a country's currencies, languages and Wikivoyage summary (cached).
+      description: "Public, like the globe. Unknown code: 404. The summary can be missing alone."
+      tags: [countries]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+        - name: lang
+          in: query
+          required: true
+          description: Language of the summary.
+          schema:
+            type: string
+            enum: [en, fr]
+      responses:
+        "200":
+          description: What is known of the country.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryInfo"
+        default:
+          $ref: "#/components/responses/Error"
+  /countries/{code}/notes:
+    # Parameters on each operation, not on the path: the router test reads the operations of each path.
+    get:
+      operationId: getCountryNote
+      summary: Return the user's private note on a country; an empty note when there is none.
+      description: "Unknown code: 404."
+      tags: [countries]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+      responses:
+        "200":
+          description: The note of the session user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryNote"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putCountryNote
+      summary: Save the user's private note on a country; a blank note deletes it.
+      description: "Unknown code: 404. Longer than 5000 characters: note_too_long (400)."
+      tags: [countries]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CountryNoteInput"
+      responses:
+        "200":
+          description: The note as saved, empty once deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryNote"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     cookieAuth:
@@ -121,7 +325,11 @@ components:
           type: string
           description: >-
             The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not
-            active, so the app can tell why it is blocked.
+            active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on
+            the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an
+            admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
+            /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
+            account other than unblocked, or one's own account).
           enum:
             - invalid_parameter
             - invalid_body
@@ -135,6 +343,13 @@ components:
             - account_pending
             - account_refused
             - account_suspended
+            - admin_required
+            - two_factor_not_enrolled
+            - two_factor_required
+            - invalid_two_factor_code
+            - invalid_status_transition
+            - admin_account_protected
+            - note_too_long
             - not_found
             - method_not_allowed
             - request_too_large
@@ -167,6 +382,55 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+    AccountStatus:
+      type: string
+      enum: [pending, active, refused, suspended]
+    AdminAccount:
+      type: object
+      required: [id, email, status, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-go-type: uuid.UUID
+          x-go-type-import:
+            path: github.com/google/uuid
+        email:
+          type: string
+        status:
+          $ref: "#/components/schemas/AccountStatus"
+        role:
+          type: string
+          enum: [user, admin]
+        createdAt:
+          type: string
+          format: date-time
+    AdminAccountPage:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAccount"
+        nextCursor:
+          type: string
+          description: Opaque; asks for the next page. Absent on the last page.
+    UpdateAccountStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, refused, suspended]
+    TwoFactorCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: The 6-digit code shown by the authenticator app.
+          pattern: "^[0-9]{6}$"
     LoginRequest:
       type: object
       required: [email, password]
@@ -175,9 +439,72 @@ components:
           type: string
         password:
           type: string
+    CountryInfo:
+      type: object
+      required: [code, currencies, languages, summary]
+      properties:
+        code:
+          type: string
+        currencies:
+          description: ISO 4217 codes; the frontend shows them in the user's language.
+          type: array
+          items:
+            type: string
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CountryLanguage"
+        summary:
+          $ref: "#/components/schemas/CountrySummary"
+    CountryLanguage:
+      description: The browser names it in the user's language, or the frontend uses `name` when it does not know it.
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          description: BCP 47 tag (fr, pt-BR).
+          type: string
+        name:
+          description: Name in the language asked for (Wikidata, or REST Countries' English name).
+          type: string
+    CountrySummary:
+      description: The first paragraph of the country's Wikivoyage article, in the language asked for.
+      type: object
+      required: [status]
+      properties:
+        status:
+          description: missing when Wikivoyage has no article in this language; unavailable when it failed.
+          type: string
+          enum: [available, missing, unavailable]
+        text:
+          description: Plain text, set when available.
+          type: string
+        url:
+          description: The article, for the source link; set when available.
+          type: string
+    CountryNote:
+      description: A user's private note on a country, in free text.
+      type: object
+      required: [note]
+      properties:
+        note:
+          description: Plain text, line breaks kept; empty when the user has no note on the country.
+          type: string
+        updatedAt:
+          description: Last change; absent when there is no note.
+          type: string
+          format: date-time
+    CountryNoteInput:
+      type: object
+      required: [note]
+      properties:
+        note:
+          description: The whole note, in characters (not bytes); blank deletes it.
+          type: string
+          maxLength: 5000
     CurrentUser:
       type: object
-      required: [id, displayName, email, status]
+      required: [id, displayName, email, status, role]
       properties:
         id:
           type: string
@@ -193,3 +520,13 @@ components:
         status:
           type: string
           enum: [pending, active, refused, suspended]
+        role:
+          type: string
+          description: An admin uses the app like any user and can also open the admin panel.
+          enum: [user, admin]
+        twoFactor:
+          type: string
+          description: >-
+            Admins only: whether the admin routes are open to this session. not_enrolled: two-factor authentication is
+            not set up yet; it is set up on the server only (make create-admin, make reset-admin-2fa). required: a code is needed (never verified, or the verification expired). verified: open.
+          enum: [not_enrolled, required, verified]

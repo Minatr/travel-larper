@@ -4,12 +4,96 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for AccountStatus.
+const (
+	AccountStatusActive    AccountStatus = "active"
+	AccountStatusPending   AccountStatus = "pending"
+	AccountStatusRefused   AccountStatus = "refused"
+	AccountStatusSuspended AccountStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AccountStatus enum.
+func (e AccountStatus) Valid() bool {
+	switch e {
+	case AccountStatusActive:
+		return true
+	case AccountStatusPending:
+		return true
+	case AccountStatusRefused:
+		return true
+	case AccountStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAccountRole.
+const (
+	AdminAccountRoleAdmin AdminAccountRole = "admin"
+	AdminAccountRoleUser  AdminAccountRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountRole enum.
+func (e AdminAccountRole) Valid() bool {
+	switch e {
+	case AdminAccountRoleAdmin:
+		return true
+	case AdminAccountRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CountrySummaryStatus.
+const (
+	CountrySummaryStatusAvailable   CountrySummaryStatus = "available"
+	CountrySummaryStatusMissing     CountrySummaryStatus = "missing"
+	CountrySummaryStatusUnavailable CountrySummaryStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the CountrySummaryStatus enum.
+func (e CountrySummaryStatus) Valid() bool {
+	switch e {
+	case CountrySummaryStatusAvailable:
+		return true
+	case CountrySummaryStatusMissing:
+		return true
+	case CountrySummaryStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CurrentUserRole.
+const (
+	CurrentUserRoleAdmin CurrentUserRole = "admin"
+	CurrentUserRoleUser  CurrentUserRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the CurrentUserRole enum.
+func (e CurrentUserRole) Valid() bool {
+	switch e {
+	case CurrentUserRoleAdmin:
+		return true
+	case CurrentUserRoleUser:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for CurrentUserStatus.
 const (
@@ -35,25 +119,53 @@ func (e CurrentUserStatus) Valid() bool {
 	}
 }
 
+// Defines values for CurrentUserTwoFactor.
+const (
+	CurrentUserTwoFactorNotEnrolled CurrentUserTwoFactor = "not_enrolled"
+	CurrentUserTwoFactorRequired    CurrentUserTwoFactor = "required"
+	CurrentUserTwoFactorVerified    CurrentUserTwoFactor = "verified"
+)
+
+// Valid indicates whether the value is a known member of the CurrentUserTwoFactor enum.
+func (e CurrentUserTwoFactor) Valid() bool {
+	switch e {
+	case CurrentUserTwoFactorNotEnrolled:
+		return true
+	case CurrentUserTwoFactorRequired:
+		return true
+	case CurrentUserTwoFactorVerified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
-	ErrorCodeAccountPending     ErrorCode = "account_pending"
-	ErrorCodeAccountRefused     ErrorCode = "account_refused"
-	ErrorCodeAccountSuspended   ErrorCode = "account_suspended"
-	ErrorCodeEmailTaken         ErrorCode = "email_taken"
-	ErrorCodeInternalError      ErrorCode = "internal_error"
-	ErrorCodeInvalidBody        ErrorCode = "invalid_body"
-	ErrorCodeInvalidCredentials ErrorCode = "invalid_credentials"
-	ErrorCodeInvalidDisplayName ErrorCode = "invalid_display_name"
-	ErrorCodeInvalidEmail       ErrorCode = "invalid_email"
-	ErrorCodeInvalidParameter   ErrorCode = "invalid_parameter"
-	ErrorCodeMethodNotAllowed   ErrorCode = "method_not_allowed"
-	ErrorCodeNotFound           ErrorCode = "not_found"
-	ErrorCodePasswordTooLong    ErrorCode = "password_too_long"
-	ErrorCodePasswordTooShort   ErrorCode = "password_too_short"
-	ErrorCodeRateLimited        ErrorCode = "rate_limited"
-	ErrorCodeRequestTooLarge    ErrorCode = "request_too_large"
-	ErrorCodeUnauthorized       ErrorCode = "unauthorized"
+	ErrorCodeAccountPending          ErrorCode = "account_pending"
+	ErrorCodeAccountRefused          ErrorCode = "account_refused"
+	ErrorCodeAccountSuspended        ErrorCode = "account_suspended"
+	ErrorCodeAdminAccountProtected   ErrorCode = "admin_account_protected"
+	ErrorCodeAdminRequired           ErrorCode = "admin_required"
+	ErrorCodeEmailTaken              ErrorCode = "email_taken"
+	ErrorCodeInternalError           ErrorCode = "internal_error"
+	ErrorCodeInvalidBody             ErrorCode = "invalid_body"
+	ErrorCodeInvalidCredentials      ErrorCode = "invalid_credentials"
+	ErrorCodeInvalidDisplayName      ErrorCode = "invalid_display_name"
+	ErrorCodeInvalidEmail            ErrorCode = "invalid_email"
+	ErrorCodeInvalidParameter        ErrorCode = "invalid_parameter"
+	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
+	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
+	ErrorCodeMethodNotAllowed        ErrorCode = "method_not_allowed"
+	ErrorCodeNotFound                ErrorCode = "not_found"
+	ErrorCodeNoteTooLong             ErrorCode = "note_too_long"
+	ErrorCodePasswordTooLong         ErrorCode = "password_too_long"
+	ErrorCodePasswordTooShort        ErrorCode = "password_too_short"
+	ErrorCodeRateLimited             ErrorCode = "rate_limited"
+	ErrorCodeRequestTooLarge         ErrorCode = "request_too_large"
+	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
+	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
+	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -64,6 +176,10 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountRefused:
 		return true
 	case ErrorCodeAccountSuspended:
+		return true
+	case ErrorCodeAdminAccountProtected:
+		return true
+	case ErrorCodeAdminRequired:
 		return true
 	case ErrorCodeEmailTaken:
 		return true
@@ -79,9 +195,15 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeInvalidParameter:
 		return true
+	case ErrorCodeInvalidStatusTransition:
+		return true
+	case ErrorCodeInvalidTwoFactorCode:
+		return true
 	case ErrorCodeMethodNotAllowed:
 		return true
 	case ErrorCodeNotFound:
+		return true
+	case ErrorCodeNoteTooLong:
 		return true
 	case ErrorCodePasswordTooLong:
 		return true
@@ -90,6 +212,10 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeRateLimited:
 		return true
 	case ErrorCodeRequestTooLarge:
+		return true
+	case ErrorCodeTwoFactorNotEnrolled:
+		return true
+	case ErrorCodeTwoFactorRequired:
 		return true
 	case ErrorCodeUnauthorized:
 		return true
@@ -134,25 +260,150 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for UpdateAccountStatusRequestStatus.
+const (
+	UpdateAccountStatusRequestStatusActive    UpdateAccountStatusRequestStatus = "active"
+	UpdateAccountStatusRequestStatusRefused   UpdateAccountStatusRequestStatus = "refused"
+	UpdateAccountStatusRequestStatusSuspended UpdateAccountStatusRequestStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAccountStatusRequestStatus enum.
+func (e UpdateAccountStatusRequestStatus) Valid() bool {
+	switch e {
+	case UpdateAccountStatusRequestStatusActive:
+		return true
+	case UpdateAccountStatusRequestStatusRefused:
+		return true
+	case UpdateAccountStatusRequestStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetCountryInfoParamsLang.
+const (
+	GetCountryInfoParamsLangEn GetCountryInfoParamsLang = "en"
+	GetCountryInfoParamsLangFr GetCountryInfoParamsLang = "fr"
+)
+
+// Valid indicates whether the value is a known member of the GetCountryInfoParamsLang enum.
+func (e GetCountryInfoParamsLang) Valid() bool {
+	switch e {
+	case GetCountryInfoParamsLangEn:
+		return true
+	case GetCountryInfoParamsLangFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// AccountStatus defines model for AccountStatus.
+type AccountStatus string
+
+// AdminAccount defines model for AdminAccount.
+type AdminAccount struct {
+	CreatedAt time.Time        `json:"createdAt"`
+	Email     string           `json:"email"`
+	Id        uuid.UUID        `json:"id"`
+	Role      AdminAccountRole `json:"role"`
+	Status    AccountStatus    `json:"status"`
+}
+
+// AdminAccountRole defines model for AdminAccount.Role.
+type AdminAccountRole string
+
+// AdminAccountPage defines model for AdminAccountPage.
+type AdminAccountPage struct {
+	Accounts []AdminAccount `json:"accounts"`
+
+	// NextCursor Opaque; asks for the next page. Absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// CountryInfo defines model for CountryInfo.
+type CountryInfo struct {
+	Code string `json:"code"`
+
+	// Currencies ISO 4217 codes; the frontend shows them in the user's language.
+	Currencies []string          `json:"currencies"`
+	Languages  []CountryLanguage `json:"languages"`
+
+	// Summary The first paragraph of the country's Wikivoyage article, in the language asked for.
+	Summary CountrySummary `json:"summary"`
+}
+
+// CountryLanguage The browser names it in the user's language, or the frontend uses `name` when it does not know it.
+type CountryLanguage struct {
+	// Code BCP 47 tag (fr, pt-BR).
+	Code string `json:"code"`
+
+	// Name Name in the language asked for (Wikidata, or REST Countries' English name).
+	Name string `json:"name"`
+}
+
+// CountryNote A user's private note on a country, in free text.
+type CountryNote struct {
+	// Note Plain text, line breaks kept; empty when the user has no note on the country.
+	Note string `json:"note"`
+
+	// UpdatedAt Last change; absent when there is no note.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
+// CountryNoteInput defines model for CountryNoteInput.
+type CountryNoteInput struct {
+	// Note The whole note, in characters (not bytes); blank deletes it.
+	Note string `json:"note"`
+}
+
+// CountrySummary The first paragraph of the country's Wikivoyage article, in the language asked for.
+type CountrySummary struct {
+	// Status missing when Wikivoyage has no article in this language; unavailable when it failed.
+	Status CountrySummaryStatus `json:"status"`
+
+	// Text Plain text, set when available.
+	Text *string `json:"text,omitempty"`
+
+	// Url The article, for the source link; set when available.
+	Url *string `json:"url,omitempty"`
+}
+
+// CountrySummaryStatus missing when Wikivoyage has no article in this language; unavailable when it failed.
+type CountrySummaryStatus string
+
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
-	DisplayName string            `json:"displayName"`
-	Email       string            `json:"email"`
-	Id          uuid.UUID         `json:"id"`
-	Status      CurrentUserStatus `json:"status"`
+	DisplayName string    `json:"displayName"`
+	Email       string    `json:"email"`
+	Id          uuid.UUID `json:"id"`
+
+	// Role An admin uses the app like any user and can also open the admin panel.
+	Role   CurrentUserRole   `json:"role"`
+	Status CurrentUserStatus `json:"status"`
+
+	// TwoFactor Admins only: whether the admin routes are open to this session. not_enrolled: two-factor authentication is not set up yet; it is set up on the server only (make create-admin, make reset-admin-2fa). required: a code is needed (never verified, or the verification expired). verified: open.
+	TwoFactor *CurrentUserTwoFactor `json:"twoFactor,omitempty"`
 }
+
+// CurrentUserRole An admin uses the app like any user and can also open the admin panel.
+type CurrentUserRole string
 
 // CurrentUserStatus defines model for CurrentUser.Status.
 type CurrentUserStatus string
 
+// CurrentUserTwoFactor Admins only: whether the admin routes are open to this session. not_enrolled: two-factor authentication is not set up yet; it is set up on the server only (make create-admin, make reset-admin-2fa). required: a code is needed (never verified, or the verification expired). verified: open.
+type CurrentUserTwoFactor string
+
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked.
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked.
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
 type ErrorCode string
 
 // Health defines model for Health.
@@ -181,14 +432,67 @@ type RegisterRequest struct {
 	Password    string `json:"password"`
 }
 
+// TwoFactorCode defines model for TwoFactorCode.
+type TwoFactorCode struct {
+	// Code The 6-digit code shown by the authenticator app.
+	Code string `json:"code"`
+}
+
+// UpdateAccountStatusRequest defines model for UpdateAccountStatusRequest.
+type UpdateAccountStatusRequest struct {
+	Status UpdateAccountStatusRequestStatus `json:"status"`
+}
+
+// UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
+type UpdateAccountStatusRequestStatus string
+
+// ListAdminAccountsParams defines parameters for ListAdminAccounts.
+type ListAdminAccountsParams struct {
+	// Status Only the accounts with this status.
+	Status *AccountStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor The nextCursor of the previous page; the first page without it.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetCountryInfoParams defines parameters for GetCountryInfo.
+type GetCountryInfoParams struct {
+	// Lang Language of the summary.
+	Lang GetCountryInfoParamsLang `form:"lang" json:"lang"`
+}
+
+// GetCountryInfoParamsLang defines parameters for GetCountryInfo.
+type GetCountryInfoParamsLang string
+
+// UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
+type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
+
+// UnblockAdminAccountJSONRequestBody defines body for UnblockAdminAccount for application/json ContentType.
+type UnblockAdminAccountJSONRequestBody = TwoFactorCode
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
 
+// VerifyTwoFactorCodeJSONRequestBody defines body for VerifyTwoFactorCode for application/json ContentType.
+type VerifyTwoFactorCodeJSONRequestBody = TwoFactorCode
+
+// PutCountryNoteJSONRequestBody defines body for PutCountryNote for application/json ContentType.
+type PutCountryNoteJSONRequestBody = CountryNoteInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+	// (GET /admin/users)
+	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
+	// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
+	// (PATCH /admin/users/{id})
+	UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
+	// UnblockAdminAccount Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+	// (POST /admin/users/{id}/unblock)
+	UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// Login Open a session; whatever its status, the account can log in.
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -201,6 +505,18 @@ type ServerInterface interface {
 	// Register Create a user account, pending until an admin approves it.
 	// (POST /auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
+	// VerifyTwoFactorCode Admins only. Verify the session with a code, which opens the admin routes for a limited time.
+	// (POST /auth/totp/verify)
+	VerifyTwoFactorCode(w http.ResponseWriter, r *http.Request)
+	// GetCountryInfo Return a country's currencies, languages and Wikivoyage summary (cached).
+	// (GET /countries/{code})
+	GetCountryInfo(w http.ResponseWriter, r *http.Request, code string, params GetCountryInfoParams)
+	// GetCountryNote Return the user's private note on a country; an empty note when there is none.
+	// (GET /countries/{code}/notes)
+	GetCountryNote(w http.ResponseWriter, r *http.Request, code string)
+	// PutCountryNote Save the user's private note on a country; a blank note deletes it.
+	// (PUT /countries/{code}/notes)
+	PutCountryNote(w http.ResponseWriter, r *http.Request, code string)
 	// GetHealth Report whether the API and its database are reachable.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -209,6 +525,24 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+// (GET /admin/users)
+func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
+// (PATCH /admin/users/{id})
+func (_ Unimplemented) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnblockAdminAccount Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+// (POST /admin/users/{id}/unblock)
+func (_ Unimplemented) UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // Login Open a session; whatever its status, the account can log in.
 // (POST /auth/login)
@@ -234,6 +568,30 @@ func (_ Unimplemented) Register(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// VerifyTwoFactorCode Admins only. Verify the session with a code, which opens the admin routes for a limited time.
+// (POST /auth/totp/verify)
+func (_ Unimplemented) VerifyTwoFactorCode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCountryInfo Return a country's currencies, languages and Wikivoyage summary (cached).
+// (GET /countries/{code})
+func (_ Unimplemented) GetCountryInfo(w http.ResponseWriter, r *http.Request, code string, params GetCountryInfoParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCountryNote Return the user's private note on a country; an empty note when there is none.
+// (GET /countries/{code}/notes)
+func (_ Unimplemented) GetCountryNote(w http.ResponseWriter, r *http.Request, code string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutCountryNote Save the user's private note on a country; a blank note deletes it.
+// (PUT /countries/{code}/notes)
+func (_ Unimplemented) PutCountryNote(w http.ResponseWriter, r *http.Request, code string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetHealth Report whether the API and its database are reachable.
 // (GET /health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -248,6 +606,104 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAdminAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAccountsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) UnblockAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +752,114 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyTwoFactorCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyTwoFactorCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyTwoFactorCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCountryInfo operation middleware
+func (siw *ServerInterfaceWrapper) GetCountryInfo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCountryInfoParams
+
+	// ------------- Required query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCountryInfo(w, r, code, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCountryNote operation middleware
+func (siw *ServerInterfaceWrapper) GetCountryNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCountryNote(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCountryNote operation middleware
+func (siw *ServerInterfaceWrapper) PutCountryNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCountryNote(w, r, code)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -446,6 +1010,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/me", wrapper.GetMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/totp/verify", wrapper.VerifyTwoFactorCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/users", wrapper.ListAdminAccounts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/admin/users/{id}", wrapper.UpdateAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/countries/{code}", wrapper.GetCountryInfo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/countries/{code}/notes", wrapper.GetCountryNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/countries/{code}/notes", wrapper.PutCountryNote)
 	})
 
 	return r

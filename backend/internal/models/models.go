@@ -10,20 +10,34 @@ import (
 	"github.com/google/uuid"
 )
 
+type CountryNote struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	CountryCode string
+	Note        string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Session struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	TokenHash       []byte
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	AdminVerifiedAt *time.Time
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	Status       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DisplayName  string
+	ID            uuid.UUID
+	Email         string
+	PasswordHash  string
+	Status        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Role          string
+	TotpSecret    *string
+	TotpEnabledAt *time.Time
+	TotpLastStep  *int64
+	DisplayName   string
 }

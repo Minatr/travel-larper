@@ -38,8 +38,7 @@
   },
   "country": {
     "mapLabel": "Carte : {{name}}",
-    "backToGlobe": "← Globe",
-    "backToGlobeLabel": "Retour au globe",
+    "backToGlobe": "Retour au globe",
     "unavailable": "Impossible de charger la carte.",
     "loading": "Chargement de la carte…",
     "territories_one": "Territoire lointain",
@@ -49,13 +48,53 @@
     "previousTerritories": "Territoires précédents",
     "nextTerritories": "Territoires suivants"
   },
+  "countryInfo": {
+    "fold": "Replier la fiche du pays",
+    "unfold": "Afficher toute la fiche du pays",
+    "overview": "Aperçu",
+    "loading": "Chargement de la fiche du pays…",
+    "currency_one": "Monnaie",
+    "currency_other": "Monnaies",
+    "language_one": "Langue",
+    "language_other": "Langues",
+    "summary": "En bref",
+    "readMore": "Lire plus",
+    "readLess": "Réduire",
+    "source": "Wikivoyage",
+    "missing": "Pas encore de résumé en français pour ce pays.",
+    "summaryUnavailable": "Le résumé est indisponible pour le moment. Réessaie plus tard.",
+    "unavailable": "Les infos de ce pays sont indisponibles pour le moment. Réessaie plus tard."
+  },
+  "countryNote": {
+    "title": "Mes notes",
+    "placeholder": "Transports, prix constatés, bons plans, choses à éviter…",
+    "private": "Privé : toi seul vois cette note.",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré · privé",
+    "failed": "Pas encore enregistré, nouvel essai…",
+    "rejected": "Pas enregistré. Modifie la note pour réessayer, ou recharge la page.",
+    "loading": "Chargement de tes notes…",
+    "unavailable": "Tes notes sont indisponibles pour le moment. Réessaie plus tard.",
+    "invite": "Connecte-toi pour garder tes notes sur ce pays : transports, prix, bons plans…",
+    "inactive": {
+      "pending": "Un admin doit valider ton compte avant que tu puisses garder des notes.",
+      "refused": "Ton compte a été refusé : tu ne peux pas garder de notes.",
+      "suspended": "Ton compte est suspendu : tu ne peux pas garder de notes pour le moment."
+    }
+  },
+  "signInInvite": {
+    "login": "Se connecter",
+    "noAccount": "Pas encore de compte ?",
+    "register": "En créer un"
+  },
   "nav": {
     "login": "Se connecter",
     "logout": "Se déconnecter",
     "loggedIn": "Tu es connecté.",
     "loggedOut": "Tu es déconnecté.",
     "account": "Compte : {{name}}",
-    "accountInactive": "Compte : {{name}}, {{status}}"
+    "accountInactive": "Compte : {{name}}, {{status}}",
+    "admin": "Administration"
   },
   "auth": {
     "close": "Fermer"
@@ -112,6 +151,70 @@
       "rateLimited": "Trop de tentatives. Réessaie plus tard.",
       "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
       "generic": "Une erreur est survenue. Réessaie."
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "twoFactor": {
+      "notEnrolledTitle": "Double authentification non configurée",
+      "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
+      "verifyTitle": "Double authentification",
+      "verifyIntro": "Saisis le code à 6 chiffres que ton application d'authentification affiche pour Travel Larper.",
+      "verify": "Ouvrir le panneau",
+      "code": "Code de l'application",
+      "errors": {
+        "invalidCode": "Ce code est incorrect ou déjà utilisé. Attends le suivant.",
+        "rateLimited": "Trop de tentatives. Réessaie plus tard.",
+        "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
+        "generic": "Une erreur s'est produite. Réessaie."
+      }
+    },
+    "accounts": {
+      "filterLabel": "Filtrer par statut",
+      "filters": {
+        "all": "Tous",
+        "pending": "En attente",
+        "active": "Actifs",
+        "suspended": "Suspendus",
+        "refused": "Refusés"
+      },
+      "statuses": {
+        "pending": "En attente",
+        "active": "Actif",
+        "suspended": "Suspendu",
+        "refused": "Refusé"
+      },
+      "adminBadge": "Admin",
+      "you": "(toi)",
+      "signedUp": "Inscrit le {{date}}",
+      "actions": {
+        "approve": "Valider",
+        "refuse": "Refuser",
+        "suspend": "Suspendre",
+        "unblock": "Débloquer"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuser {{email}} ?",
+          "message": "Le compte ne pourra pas utiliser l'appli, et ses sessions sont fermées. Tu pourras le débloquer plus tard."
+        },
+        "suspend": {
+          "title": "Suspendre {{email}} ?",
+          "message": "Le compte est déconnecté tout de suite et ne peut plus utiliser l'appli jusqu'à son déblocage."
+        },
+        "unblock": {
+          "title": "Débloquer {{email}} ?",
+          "message": "Le compte pourra de nouveau utiliser l'appli. Saisis le code de ton application d'authentification pour confirmer."
+        }
+      },
+      "cancel": "Annuler",
+      "loadMore": "Charger plus",
+      "loading": "Chargement…",
+      "empty": "Aucun compte ici.",
+      "errors": {
+        "loadFailed": "Impossible de charger les comptes. Réessaie.",
+        "changed": "Ce compte a changé entre-temps : la liste a été rechargée."
+      }
     }
   },
   "account": {

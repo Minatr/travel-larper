@@ -10,3 +10,11 @@ export function safeRedirect(target: string | null): string {
   }
   return target
 }
+
+/**
+ * The query string that brings the login page back to `path` (pathname and search) once logged in; empty from the
+ * home page, where the login page goes anyway.
+ */
+export function redirectQuery(path: string): string {
+  return path === HOME ? '' : `?redirect=${encodeURIComponent(path)}`
+}

@@ -11,6 +11,7 @@ const user: CurrentUser = {
   displayName: 'Léa',
   email: 'bob@example.com',
   status: 'active',
+  role: 'user',
 }
 
 function renderAt(path: string) {
@@ -161,11 +162,14 @@ describe('header account action', () => {
   })
 
   // On a page that calls nothing else: the status page would also ask the API's health.
-  it('offers to log in to a visitor', async () => {
+  it('offers to log in to a visitor, coming back to the page left', async () => {
     stubFetch(new Response(null, { status: 204 }))
     renderAt('/does-not-exist')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute(
+      'href',
+      '/login?redirect=%2Fdoes-not-exist',
+    )
   })
 
   // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.

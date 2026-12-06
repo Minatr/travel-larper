@@ -34,3 +34,27 @@ var (
 	ErrAccountRefused   = errors.New("account refused")
 	ErrAccountSuspended = errors.New("account suspended")
 )
+
+// ErrAdminRequired is returned when a user who is not an admin asks for an admin action.
+var ErrAdminRequired = errors.New("admin required")
+
+// Two-factor authentication errors of the admins.
+var (
+	ErrTwoFactorNotEnrolled     = errors.New("two-factor authentication not enrolled")
+	ErrTwoFactorRequired        = errors.New("two-factor code required")
+	ErrTwoFactorAlreadyEnrolled = errors.New("two-factor authentication already enrolled")
+	ErrInvalidTwoFactorCode     = errors.New("invalid two-factor code")
+	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
+	ErrAdminNotFound            = errors.New("admin not found")
+)
+
+// Errors of the account management in the admin panel.
+var (
+	ErrAccountNotFound         = errors.New("account not found")
+	ErrInvalidStatusTransition = errors.New("invalid status transition")
+	ErrAdminAccountProtected   = errors.New("admin account protected")
+	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
+)
+
+// ErrNoteTooLong is returned for a note on a country longer than allowed.
+var ErrNoteTooLong = errors.New("note too long")
