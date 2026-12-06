@@ -9,6 +9,8 @@ export type AuthState = { status: 'loading' } | { status: 'anonymous' } | { stat
 export type AuthContextValue = {
   state: AuthState
   signedIn: (user: CurrentUser) => void
+  /** Marks the admin routes closed again, after the server said the two-factor verification expired. */
+  expireAdminVerification: () => void
   signOut: () => Promise<void>
 }
 

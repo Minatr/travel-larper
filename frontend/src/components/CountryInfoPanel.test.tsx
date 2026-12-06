@@ -18,7 +18,9 @@ function userWith(status: AccountStatus): AuthState {
 
 function renderPanel(territories: { count: number; list: ReactNode } | null = null, auth: AuthState = VISITOR) {
   return render(
-    <AuthContext value={{ state: auth, signedIn: () => {}, signOut: () => Promise.resolve() }}>
+    <AuthContext
+      value={{ state: auth, signedIn: () => {}, expireAdminVerification: () => {}, signOut: () => Promise.resolve() }}
+    >
       <MemoryRouter initialEntries={['/countries/FR']}>
         <CountryInfoPanel code="FR" title="France" territories={territories} />
       </MemoryRouter>

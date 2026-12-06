@@ -135,7 +135,6 @@
   },
   "admin": {
     "title": "Administration",
-    "empty": "Account management will appear here.",
     "twoFactor": {
       "notEnrolledTitle": "Two-factor authentication not set up",
       "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
@@ -148,6 +147,53 @@
         "rateLimited": "Too many attempts. Please try again later.",
         "unreachable": "The server cannot be reached. Check your connection and try again.",
         "generic": "Something went wrong. Please try again."
+      }
+    },
+    "accounts": {
+      "filterLabel": "Filter by status",
+      "filters": {
+        "all": "All",
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "adminBadge": "Admin",
+      "you": "(you)",
+      "signedUp": "Signed up on {{date}}",
+      "actions": {
+        "approve": "Approve",
+        "refuse": "Refuse",
+        "suspend": "Suspend",
+        "unblock": "Unblock"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuse {{email}}?",
+          "message": "The account cannot use the app, and its sessions are closed. You can unblock it later."
+        },
+        "suspend": {
+          "title": "Suspend {{email}}?",
+          "message": "The account is logged out at once and cannot use the app until it is unblocked."
+        },
+        "unblock": {
+          "title": "Unblock {{email}}?",
+          "message": "The account can use the app again. Enter the code from your authenticator app to confirm."
+        }
+      },
+      "cancel": "Cancel",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "empty": "No account here.",
+      "errors": {
+        "loadFailed": "The accounts could not be loaded. Please try again.",
+        "changed": "This account changed in the meantime: the list was reloaded."
       }
     }
   },

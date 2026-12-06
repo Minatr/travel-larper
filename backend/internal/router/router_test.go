@@ -74,6 +74,7 @@ var testOptions = Options{
 	MaxBodyBytes:                  1 << 20,
 	RegisterRateLimitPerHour:      1000,
 	LoginRateLimitPerMinute:       1000,
+	TwoFactorRateLimitPerMinute:   1000,
 	CountryInfoRateLimitPerMinute: 1000,
 }
 
@@ -244,6 +245,37 @@ func TestRoutesLimitLogin(t *testing.T) {
 	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 }
 
+func TestRoutesLimitUnblockingOnly(t *testing.T) {
+	options := testOptions
+	options.TwoFactorRateLimitPerMinute = 2
+	handler := Routes(Controllers{}, rejectingAuthenticator{}, discardLogger(), options)
+	account := "/api/admin/users/" + uuid.NewString()
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return recorder
+	}
+
+	// The other actions on an account share its path but check no code: never limited.
+	for i := range options.TwoFactorRateLimitPerMinute + 1 {
+		recorder := send(http.MethodPatch, account, `{"status":"active"}`)
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("status change %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
+		}
+	}
+	for i := range options.TwoFactorRateLimitPerMinute {
+		recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("unblock %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
+		}
+	}
+	recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("unblock over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+}
+
 func TestRoutesLimitCountryInfo(t *testing.T) {
 	options := testOptions
 	options.CountryInfoRateLimitPerMinute = 2
@@ -400,5 +432,104 @@ func assertErrorCode(t *testing.T, recorder *httptest.ResponseRecorder, want api
 	}
 	if body.Code != want {
 		t.Fatalf("error code = %q, want %q", body.Code, want)
+	}
+}
+
+// userAuthenticator authenticates every request as an active account with this role and two-factor state.
+type userAuthenticator struct {
+	role      string
+	twoFactor string
+}
+
+func (a userAuthenticator) Authenticate(context.Context, string) (services.Session, error) {
+	return services.Session{
+		Token:     "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+		User: services.SessionUser{
+			ID:        uuid.New(),
+			Email:     "bob@example.com",
+			Status:    services.AccountActive,
+			Role:      a.role,
+			TwoFactor: a.twoFactor,
+		},
+	}, nil
+}
+
+type emptyAccountManager struct{}
+
+func (emptyAccountManager) List(context.Context, *string, string) ([]services.Account, string, error) {
+	return nil, "", nil
+}
+
+func (emptyAccountManager) ChangeStatus(
+	context.Context,
+	services.SessionUser,
+	uuid.UUID,
+	string,
+) (services.Account, error) {
+	return services.Account{}, nil
+}
+
+func (emptyAccountManager) Unblock(context.Context, services.SessionUser, uuid.UUID, string) (services.Account, error) {
+	return services.Account{}, nil
+}
+
+// TestAdminRoutesNeedAVerifiedAdmin checks the real admin routes end to end: RequireAdmin is wired in the router.
+func TestAdminRoutesNeedAVerifiedAdmin(t *testing.T) {
+	tests := []struct {
+		name          string
+		authenticator middleware.Authenticator
+		wantStatus    int
+		wantErrorCode api.ErrorCode
+	}{
+		{
+			name:          "user",
+			authenticator: userAuthenticator{role: services.RoleUser},
+			wantStatus:    http.StatusForbidden,
+			wantErrorCode: api.ErrorCodeAdminRequired,
+		},
+		{
+			name:          "admin without a code",
+			authenticator: userAuthenticator{role: services.RoleAdmin, twoFactor: services.TwoFactorRequired},
+			wantStatus:    http.StatusForbidden,
+			wantErrorCode: api.ErrorCodeTwoFactorRequired,
+		},
+		{
+			name:          "inactive account",
+			authenticator: pendingAuthenticator{},
+			wantStatus:    http.StatusForbidden,
+			wantErrorCode: api.ErrorCodeAccountPending,
+		},
+		{
+			name:          "visitor",
+			authenticator: rejectingAuthenticator{},
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
+			name:          "verified admin",
+			authenticator: userAuthenticator{role: services.RoleAdmin, twoFactor: services.TwoFactorVerified},
+			wantStatus:    http.StatusOK,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := Routes(Controllers{
+				AccountAdminController: controllers.NewAccountAdminController(emptyAccountManager{}, discardLogger()),
+			}, tt.authenticator, discardLogger(), testOptions)
+			request := httptest.NewRequest(http.MethodGet, "/api/admin/users", nil)
+			request.Header.Set("Cookie", "session=token")
+			recorder := httptest.NewRecorder()
+
+			handler.ServeHTTP(recorder, request)
+
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			}
+			if tt.wantErrorCode != "" {
+				assertErrorCode(t, recorder, tt.wantErrorCode)
+			}
+		})
 	}
 }
