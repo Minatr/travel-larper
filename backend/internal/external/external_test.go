@@ -110,13 +110,13 @@ func TestClientErrors(t *testing.T) {
 		{
 			name:   "server error",
 			status: http.StatusBadGateway,
-			check:  func(err error) bool { return err != nil && !errors.Is(err, ErrNotFound) },
+			check:  func(err error) bool { return errors.Is(err, ErrUnexpectedStatus) },
 		},
 		{
 			name:   "not JSON",
 			status: http.StatusOK,
 			body:   "<html>",
-			check:  func(err error) bool { return err != nil && !errors.Is(err, ErrNotFound) },
+			check:  func(err error) bool { return errors.Is(err, ErrInvalidResponse) },
 		},
 	}
 	for _, tt := range tests {
@@ -128,6 +128,10 @@ func TestClientErrors(t *testing.T) {
 
 			if !tt.check(err) {
 				t.Fatalf("Summary() error = %v", err)
+			}
+			// Counted with the status the service answered (services.NewAPICall).
+			if HTTPStatus(err) != tt.status {
+				t.Errorf("HTTPStatus() = %d, want %d", HTTPStatus(err), tt.status)
 			}
 			if last.Header.Get("User-Agent") != testOptions.UserAgent {
 				t.Errorf("User-Agent = %q, want the app's: Wikimedia blocks the others", last.Header.Get("User-Agent"))
@@ -147,6 +151,12 @@ func cancelledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	return ctx
+}
+
+func TestHTTPStatusWithoutAnAnswer(t *testing.T) {
+	if status := HTTPStatus(errors.New("connection refused")); status != 0 {
+		t.Fatalf("HTTPStatus() = %d, want 0: the service never answered", status)
+	}
 }
 
 func TestPacerSpacesCalls(t *testing.T) {
