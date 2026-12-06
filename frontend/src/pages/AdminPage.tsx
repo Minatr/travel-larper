@@ -87,7 +87,12 @@ function TwoFactorVerificationTag() {
   return (
     <GateTag title={t('admin.twoFactor.verifyTitle')}>
       <p className="mb-4 text-sm text-card-muted-foreground">{t('admin.twoFactor.verifyIntro')}</p>
-      <TwoFactorCodeForm state={code.state} submitLabel={t('admin.twoFactor.verify')} onSubmit={code.submit} />
+      <TwoFactorCodeForm
+        state={code.state}
+        submitLabel={t('admin.twoFactor.verify')}
+        onSubmit={code.submit}
+        autoFocus
+      />
       <p className="mt-4 flex gap-1.5 border-t border-card-foreground/12 pt-3 text-xs text-card-muted-foreground">
         <Lock aria-hidden className="mt-px size-3.5 shrink-0" />
         {t('admin.twoFactor.why')}

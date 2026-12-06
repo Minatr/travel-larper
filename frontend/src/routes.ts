@@ -9,6 +9,8 @@ import { Layout } from './components/Layout.tsx'
 import { ADMIN_PATH } from './models/auth.ts'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AdminAccountsPage } from './pages/AdminAccountsPage.tsx'
+import { AdminApiPage } from './pages/AdminApiPage.tsx'
+import { AdminApiServicePage } from './pages/AdminApiServicePage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
@@ -45,6 +47,8 @@ export const routes: RouteObject[] = [
           // TODO(TL-66): the overview becomes the landing page.
           { index: true, loader: () => redirect(`${ADMIN_PATH}/accounts`) },
           { path: 'accounts', Component: AdminAccountsPage },
+          { path: 'api', Component: AdminApiPage },
+          { path: 'api/:service', Component: AdminApiServicePage },
         ],
       },
       // `*`: any URL no other route matches.

@@ -159,7 +159,8 @@
     "sealed": "Scellé",
     "sections": {
       "label": "Sections",
-      "accounts": "Comptes"
+      "accounts": "Comptes",
+      "api": "API"
     },
     "twoFactor": {
       "restricted": "Accès restreint · Administration",
@@ -265,6 +266,91 @@
       "errors": {
         "loadFailed": "Impossible de charger les comptes. Réessaie.",
         "changed": "Ce compte a changé entre-temps : la liste a été rechargée."
+      }
+    },
+    "api": {
+      "periodsLabel": "Période",
+      "periods": {
+        "24h": "Dernières 24 h",
+        "30d": "30 jours"
+      },
+      "loading": "Chargement…",
+      "loadFailed": "Impossible de charger l'usage des services. Réessaie.",
+      "requests": "requêtes",
+      "openService": "{{name}} : voir le détail",
+      "okStamp": "OK",
+      "failedStamp": "Échecs : {{failures}}",
+      "noQuota": "Pas de quota · freinages : {{times}}",
+      "seeDetail": "Voir le détail",
+      "axis": {
+        "dayStart": "il y a 24 h",
+        "now": "maintenant",
+        "today": "aujourd'hui"
+      },
+      "outcomes": {
+        "ok": {
+          "label": "Appels réussis",
+          "hint": "Le service a été interrogé et a répondu."
+        },
+        "cacheHit": {
+          "label": "Servies par notre mémoire",
+          "hint": "Déjà demandé récemment : notre serveur a répondu lui-même, sans appeler le service. Ne compte pas dans son quota."
+        },
+        "rateLimited": {
+          "label": "Freinées par le service",
+          "hint": "Trop de requêtes d'un coup : le service a demandé d'attendre (erreur 429)."
+        },
+        "failed": {
+          "label": "Échecs",
+          "hint": "Le service n'a pas répondu correctement : le détail est dans « Échecs »."
+        }
+      },
+      "errorKinds": {
+        "timeout": {
+          "label": "Délai dépassé",
+          "hint": "Le service n'a pas répondu à temps."
+        },
+        "network": {
+          "label": "Service injoignable",
+          "hint": "Un problème de réseau entre notre serveur et le service."
+        },
+        "http": {
+          "label": "Erreur du service",
+          "hint": "Il a répondu par une erreur (code HTTP 5xx ou 4xx)."
+        },
+        "invalid_response": {
+          "label": "Réponse illisible",
+          "hint": "La réponse n'avait pas le format attendu."
+        }
+      },
+      "services": {
+        "wikivoyage": {
+          "name": "Wikivoyage",
+          "what": "Résumé des fiches pays",
+          "use": "Le court texte de présentation affiché dans la fiche d'un pays, en anglais ou en français.",
+          "policy": "Pas de quota : Wikivoyage demande seulement de ne pas envoyer trop de requêtes d'un coup."
+        }
+      },
+      "detail": {
+        "back": "Tous les services",
+        "unknown": "Ce service n'est pas suivi.",
+        "limit": "Limite",
+        "happened": "Ce qui s'est passé",
+        "total": "{{total}} requêtes",
+        "failures": "Échecs",
+        "lastFailure": "dernier {{when}} · {{kind}}",
+        "noFailure": "aucun",
+        "noFailureTitle": "Aucun échec",
+        "noFailureHint": "Le service a toujours répondu.",
+        "speed": "Rapidité et origine",
+        "realCallsOnly": "appels réels seulement",
+        "median": "Temps de réponse habituel",
+        "medianHint": "la moitié des appels font mieux",
+        "slow": "Appels les plus lents",
+        "slowHint": "1 appel sur 20 dépasse ce temps",
+        "noTime": "aucun appel réel sur la période",
+        "visitors": "Requêtes de visiteurs non connectés",
+        "visitorsHint": "le reste vient de comptes"
       }
     }
   },

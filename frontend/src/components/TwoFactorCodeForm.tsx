@@ -9,15 +9,20 @@ import { Label } from './ui/label.tsx'
 
 const CODE_LENGTH = 6
 
-/** The 6-digit code field of the two-factor screens, with the error of the last try. */
+/**
+ * The 6-digit code field of the two-factor screens, with the error of the last try. `autoFocus` puts the cursor in the
+ * field at once, where the code is the only thing to do.
+ */
 export function TwoFactorCodeForm({
   state,
   submitLabel,
   onSubmit,
+  autoFocus = false,
 }: {
   state: CodeState
   submitLabel: string
   onSubmit: (code: string) => Promise<void>
+  autoFocus?: boolean
 }) {
   const { t } = useTranslation()
   const [code, setCode] = useState('')
@@ -35,6 +40,7 @@ export function TwoFactorCodeForm({
         <Label htmlFor="two-factor-code">{t('admin.twoFactor.code')}</Label>
         <Input
           id="two-factor-code"
+          autoFocus={autoFocus}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={CODE_LENGTH}

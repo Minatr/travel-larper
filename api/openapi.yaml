@@ -226,6 +226,61 @@ paths:
                 $ref: "#/components/schemas/AdminAccount"
         default:
           $ref: "#/components/responses/Error"
+  /admin/api-usage:
+    get:
+      operationId: listAPIUsage
+      summary: Admins only. How much each external service was asked over the period, by outcome.
+      description: >-
+        Every service the app calls, even without any call yet. The period is cut in slices counted back from now (24
+        of an hour, or 30 of 24 hours), the oldest first: a sliding window, with no time zone involved.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: period
+          in: query
+          required: false
+          description: The last 24 hours by default.
+          schema:
+            $ref: "#/components/schemas/ApiUsagePeriod"
+      responses:
+        "200":
+          description: The use of each service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiUsageList"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/api-usage/{service}:
+    get:
+      operationId: getAPIServiceUsage
+      summary: Admins only. The use of one external service over the period, with its failures and response times.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: service
+          in: path
+          required: true
+          description: The service's name in the count of calls, e.g. wikivoyage.
+          schema:
+            type: string
+        - name: period
+          in: query
+          required: false
+          description: The last 24 hours by default.
+          schema:
+            $ref: "#/components/schemas/ApiUsagePeriod"
+      responses:
+        "200":
+          description: The use of the service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiServiceUsageDetail"
+        default:
+          $ref: "#/components/responses/Error"
   /countries/{code}:
     get:
       operationId: getCountryInfo
@@ -427,6 +482,111 @@ components:
           type: string
           format: date-time
           description: When the account got its current status; its sign-up time while it waits for approval.
+    ApiUsagePeriod:
+      type: string
+      description: The last 24 hours, or the last 30 days.
+      enum: ["24h", "30d"]
+    ApiCallCounts:
+      type: object
+      description: >-
+        Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without
+        calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+      required: [ok, cacheHit, failed, rateLimited]
+      properties:
+        ok:
+          type: integer
+          format: int64
+        cacheHit:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        rateLimited:
+          type: integer
+          format: int64
+    ApiServiceUsage:
+      type: object
+      required: [service, totals, slices]
+      properties:
+        service:
+          type: string
+        totals:
+          $ref: "#/components/schemas/ApiCallCounts"
+        slices:
+          type: array
+          description: The period cut in slices, the oldest first.
+          items:
+            $ref: "#/components/schemas/ApiCallCounts"
+    ApiUsageList:
+      type: object
+      required: [period, services]
+      properties:
+        period:
+          $ref: "#/components/schemas/ApiUsagePeriod"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiServiceUsage"
+    ApiErrorKind:
+      type: string
+      enum: [timeout, network, http, invalid_response]
+    ApiErrorKindCount:
+      type: object
+      required: [kind, calls]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ApiErrorKind"
+        calls:
+          type: integer
+          format: int64
+    ApiLastError:
+      type: object
+      required: [at, kind]
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/ApiErrorKind"
+        httpStatus:
+          type: integer
+          format: int32
+          description: The status the service answered; absent when it never answered.
+    ApiServiceUsageDetail:
+      type: object
+      required: [period, service, totals, slices, errorKinds, visitorRequests]
+      properties:
+        period:
+          $ref: "#/components/schemas/ApiUsagePeriod"
+        service:
+          type: string
+        totals:
+          $ref: "#/components/schemas/ApiCallCounts"
+        slices:
+          type: array
+          description: The period cut in slices, the oldest first.
+          items:
+            $ref: "#/components/schemas/ApiCallCounts"
+        errorKinds:
+          type: array
+          description: The failures by kind, the most frequent first.
+          items:
+            $ref: "#/components/schemas/ApiErrorKindCount"
+        lastError:
+          $ref: "#/components/schemas/ApiLastError"
+        medianMs:
+          type: integer
+          format: int32
+          description: Half of the real calls answered faster. Absent without any real call.
+        slowMs:
+          type: integer
+          format: int32
+          description: One real call in 20 answered slower. Absent without any real call.
+        visitorRequests:
+          type: integer
+          format: int64
+          description: The requests made by visitors who were not logged in.
     AccountCounts:
       type: object
       description: How many accounts have each status.

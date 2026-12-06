@@ -15,6 +15,7 @@ import {
 } from '../models/admin.ts'
 import type { ApiErrorCode } from '../models/error.ts'
 import { AccountActionDialog, type PendingAction } from './AccountActionDialog.tsx'
+import { LedgerStamp } from './LedgerStamp.tsx'
 import { Button } from './ui/button.tsx'
 
 const TABS: (AccountStatus | null)[] = [null, 'pending', 'active', 'suspended', 'refused']
@@ -303,14 +304,9 @@ function LedgerRow({
         {t(`admin.accounts.dates.${account.status}`, { date })}
       </p>
       <span className="[grid-area:stamp]">
-        <span
-          className={cn(
-            'tag-title inline-block -rotate-3 rounded-[5px] border-2 border-current px-1.5 text-[0.6875rem] leading-snug tracking-[0.06em] whitespace-nowrap',
-            STAMP_COLORS[account.status],
-          )}
-        >
+        <LedgerStamp className={STAMP_COLORS[account.status]}>
           {t(`admin.accounts.statuses.${account.status}`)}
-        </span>
+        </LedgerStamp>
       </span>
       {own && (
         <p className="pl-12 text-sm text-card-muted-foreground italic [grid-area:acts] sm:pr-3 sm:pl-0 sm:text-right">

@@ -56,6 +56,48 @@ func (e AdminAccountRole) Valid() bool {
 	}
 }
 
+// Defines values for ApiErrorKind.
+const (
+	ApiErrorKindHttp            ApiErrorKind = "http"
+	ApiErrorKindInvalidResponse ApiErrorKind = "invalid_response"
+	ApiErrorKindNetwork         ApiErrorKind = "network"
+	ApiErrorKindTimeout         ApiErrorKind = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the ApiErrorKind enum.
+func (e ApiErrorKind) Valid() bool {
+	switch e {
+	case ApiErrorKindHttp:
+		return true
+	case ApiErrorKindInvalidResponse:
+		return true
+	case ApiErrorKindNetwork:
+		return true
+	case ApiErrorKindTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiUsagePeriod.
+const (
+	ApiUsagePeriodN24h ApiUsagePeriod = "24h"
+	ApiUsagePeriodN30d ApiUsagePeriod = "30d"
+)
+
+// Valid indicates whether the value is a known member of the ApiUsagePeriod enum.
+func (e ApiUsagePeriod) Valid() bool {
+	switch e {
+	case ApiUsagePeriodN24h:
+		return true
+	case ApiUsagePeriodN30d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CountrySummaryStatus.
 const (
 	CountrySummaryStatusAvailable   CountrySummaryStatus = "available"
@@ -337,6 +379,79 @@ type AdminAccountPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// ApiCallCounts Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+type ApiCallCounts struct {
+	CacheHit    int64 `json:"cacheHit"`
+	Failed      int64 `json:"failed"`
+	Ok          int64 `json:"ok"`
+	RateLimited int64 `json:"rateLimited"`
+}
+
+// ApiErrorKind defines model for ApiErrorKind.
+type ApiErrorKind string
+
+// ApiErrorKindCount defines model for ApiErrorKindCount.
+type ApiErrorKindCount struct {
+	Calls int64        `json:"calls"`
+	Kind  ApiErrorKind `json:"kind"`
+}
+
+// ApiLastError defines model for ApiLastError.
+type ApiLastError struct {
+	At time.Time `json:"at"`
+
+	// HttpStatus The status the service answered; absent when it never answered.
+	HttpStatus *int32       `json:"httpStatus,omitempty"`
+	Kind       ApiErrorKind `json:"kind"`
+}
+
+// ApiServiceUsage defines model for ApiServiceUsage.
+type ApiServiceUsage struct {
+	Service string `json:"service"`
+
+	// Slices The period cut in slices, the oldest first.
+	Slices []ApiCallCounts `json:"slices"`
+
+	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Totals ApiCallCounts `json:"totals"`
+}
+
+// ApiServiceUsageDetail defines model for ApiServiceUsageDetail.
+type ApiServiceUsageDetail struct {
+	// ErrorKinds The failures by kind, the most frequent first.
+	ErrorKinds []ApiErrorKindCount `json:"errorKinds"`
+	LastError  *ApiLastError       `json:"lastError,omitempty"`
+
+	// MedianMs Half of the real calls answered faster. Absent without any real call.
+	MedianMs *int32 `json:"medianMs,omitempty"`
+
+	// Period The last 24 hours, or the last 30 days.
+	Period  ApiUsagePeriod `json:"period"`
+	Service string         `json:"service"`
+
+	// Slices The period cut in slices, the oldest first.
+	Slices []ApiCallCounts `json:"slices"`
+
+	// SlowMs One real call in 20 answered slower. Absent without any real call.
+	SlowMs *int32 `json:"slowMs,omitempty"`
+
+	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Totals ApiCallCounts `json:"totals"`
+
+	// VisitorRequests The requests made by visitors who were not logged in.
+	VisitorRequests int64 `json:"visitorRequests"`
+}
+
+// ApiUsageList defines model for ApiUsageList.
+type ApiUsageList struct {
+	// Period The last 24 hours, or the last 30 days.
+	Period   ApiUsagePeriod    `json:"period"`
+	Services []ApiServiceUsage `json:"services"`
+}
+
+// ApiUsagePeriod The last 24 hours, or the last 30 days.
+type ApiUsagePeriod string
+
 // CountryInfo defines model for CountryInfo.
 type CountryInfo struct {
 	Code string `json:"code"`
@@ -461,6 +576,18 @@ type UpdateAccountStatusRequest struct {
 // UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
 type UpdateAccountStatusRequestStatus string
 
+// ListAPIUsageParams defines parameters for ListAPIUsage.
+type ListAPIUsageParams struct {
+	// Period The last 24 hours by default.
+	Period *ApiUsagePeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAPIServiceUsageParams defines parameters for GetAPIServiceUsage.
+type GetAPIServiceUsageParams struct {
+	// Period The last 24 hours by default.
+	Period *ApiUsagePeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
 // ListAdminAccountsParams defines parameters for ListAdminAccounts.
 type ListAdminAccountsParams struct {
 	// Q Only the accounts whose name or email contains this text, whatever the case and the accents. Spaces around it are ignored; empty, it searches nothing.
@@ -502,6 +629,12 @@ type PutCountryNoteJSONRequestBody = CountryNoteInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
+	// (GET /admin/api-usage)
+	ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams)
+	// GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
+	// (GET /admin/api-usage/{service})
+	GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams)
 	// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
@@ -543,6 +676,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
+// (GET /admin/api-usage)
+func (_ Unimplemented) ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
+// (GET /admin/api-usage/{service})
+func (_ Unimplemented) GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 // (GET /admin/users)
@@ -624,6 +769,81 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAPIUsage operation middleware
+func (siw *ServerInterfaceWrapper) ListAPIUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAPIUsageParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAPIUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAPIServiceUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAPIServiceUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAPIServiceUsageParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPIServiceUsage(w, r, service, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAdminAccounts operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
@@ -1053,6 +1273,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/api-usage", wrapper.ListAPIUsage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/api-usage/{service}", wrapper.GetAPIServiceUsage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/countries/{code}", wrapper.GetCountryInfo)

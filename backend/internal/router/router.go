@@ -57,6 +57,7 @@ type Controllers struct {
 	*controllers.CountryNoteController
 	*controllers.TwoFactorController
 	*controllers.AccountAdminController
+	*controllers.APIUsageController
 }
 
 // Compile-time check: a route of openapi.yaml without a controller method breaks the build instead of failing at

@@ -120,6 +120,8 @@ describe('AdminPage', () => {
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Two-factor authentication' })).toBeInTheDocument()
+    // The code is the only thing to do here: the cursor is already in its field.
+    expect(screen.getByLabelText('Code from the app')).toHaveFocus()
     // The page reloads the user when it opens: answering after the code, it would bring back the old state.
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === ME_URL)).toHaveLength(2))
     enterCode('123456', 'Open the admin panel')

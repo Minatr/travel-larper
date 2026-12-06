@@ -166,6 +166,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admins only. How much each external service was asked over the period, by outcome.
+         * @description Every service the app calls, even without any call yet. The period is cut in slices counted back from now (24 of an hour, or 30 of 24 hours), the oldest first: a sliding window, with no time zone involved.
+         */
+        get: operations["listAPIUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api-usage/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admins only. The use of one external service over the period, with its failures and response times. */
+        get: operations["getAPIServiceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/countries/{code}": {
         parameters: {
             query?: never;
@@ -251,6 +288,74 @@ export interface components {
              * @description When the account got its current status; its sign-up time while it waits for approval.
              */
             statusChangedAt: string;
+        };
+        /**
+         * @description The last 24 hours, or the last 30 days.
+         * @enum {string}
+         */
+        ApiUsagePeriod: "24h" | "30d";
+        /** @description Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429). */
+        ApiCallCounts: {
+            /** Format: int64 */
+            ok: number;
+            /** Format: int64 */
+            cacheHit: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            rateLimited: number;
+        };
+        ApiServiceUsage: {
+            service: string;
+            totals: components["schemas"]["ApiCallCounts"];
+            /** @description The period cut in slices, the oldest first. */
+            slices: components["schemas"]["ApiCallCounts"][];
+        };
+        ApiUsageList: {
+            period: components["schemas"]["ApiUsagePeriod"];
+            services: components["schemas"]["ApiServiceUsage"][];
+        };
+        /** @enum {string} */
+        ApiErrorKind: "timeout" | "network" | "http" | "invalid_response";
+        ApiErrorKindCount: {
+            kind: components["schemas"]["ApiErrorKind"];
+            /** Format: int64 */
+            calls: number;
+        };
+        ApiLastError: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["ApiErrorKind"];
+            /**
+             * Format: int32
+             * @description The status the service answered; absent when it never answered.
+             */
+            httpStatus?: number;
+        };
+        ApiServiceUsageDetail: {
+            period: components["schemas"]["ApiUsagePeriod"];
+            service: string;
+            totals: components["schemas"]["ApiCallCounts"];
+            /** @description The period cut in slices, the oldest first. */
+            slices: components["schemas"]["ApiCallCounts"][];
+            /** @description The failures by kind, the most frequent first. */
+            errorKinds: components["schemas"]["ApiErrorKindCount"][];
+            lastError?: components["schemas"]["ApiLastError"];
+            /**
+             * Format: int32
+             * @description Half of the real calls answered faster. Absent without any real call.
+             */
+            medianMs?: number;
+            /**
+             * Format: int32
+             * @description One real call in 20 answered slower. Absent without any real call.
+             */
+            slowMs?: number;
+            /**
+             * Format: int64
+             * @description The requests made by visitors who were not logged in.
+             */
+            visitorRequests: number;
         };
         /** @description How many accounts have each status. */
         AccountCounts: {
@@ -581,6 +686,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAPIUsage: {
+        parameters: {
+            query?: {
+                /** @description The last 24 hours by default. */
+                period?: components["schemas"]["ApiUsagePeriod"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The use of each service. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiUsageList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAPIServiceUsage: {
+        parameters: {
+            query?: {
+                /** @description The last 24 hours by default. */
+                period?: components["schemas"]["ApiUsagePeriod"];
+            };
+            header?: never;
+            path: {
+                /** @description The service's name in the count of calls, e.g. wikivoyage. */
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The use of the service. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiServiceUsageDetail"];
                 };
             };
             default: components["responses"]["Error"];

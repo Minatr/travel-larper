@@ -159,7 +159,8 @@
     "sealed": "Sealed",
     "sections": {
       "label": "Sections",
-      "accounts": "Accounts"
+      "accounts": "Accounts",
+      "api": "API"
     },
     "twoFactor": {
       "restricted": "Restricted access · Administration",
@@ -265,6 +266,91 @@
       "errors": {
         "loadFailed": "The accounts could not be loaded. Please try again.",
         "changed": "This account changed in the meantime: the list was reloaded."
+      }
+    },
+    "api": {
+      "periodsLabel": "Period",
+      "periods": {
+        "24h": "Last 24 hours",
+        "30d": "30 days"
+      },
+      "loading": "Loading…",
+      "loadFailed": "The use of the services could not be loaded. Please try again.",
+      "requests": "requests",
+      "openService": "{{name}}: see the detail",
+      "okStamp": "OK",
+      "failedStamp": "Failures: {{failures}}",
+      "noQuota": "No quota · slowed down: {{times}}",
+      "seeDetail": "See the detail",
+      "axis": {
+        "dayStart": "24 h ago",
+        "now": "now",
+        "today": "today"
+      },
+      "outcomes": {
+        "ok": {
+          "label": "Successful calls",
+          "hint": "The service was asked and answered."
+        },
+        "cacheHit": {
+          "label": "Served from our memory",
+          "hint": "Asked recently: our server answered itself, without calling the service. Does not count in its quota."
+        },
+        "rateLimited": {
+          "label": "Slowed down by the service",
+          "hint": "Too many requests at once: the service asked us to wait (error 429)."
+        },
+        "failed": {
+          "label": "Failures",
+          "hint": "The service did not answer properly: the detail is under “Failures”."
+        }
+      },
+      "errorKinds": {
+        "timeout": {
+          "label": "Timed out",
+          "hint": "The service did not answer in time."
+        },
+        "network": {
+          "label": "Service unreachable",
+          "hint": "A network problem between our server and the service."
+        },
+        "http": {
+          "label": "Service error",
+          "hint": "It answered with an error (HTTP 5xx or 4xx code)."
+        },
+        "invalid_response": {
+          "label": "Unreadable answer",
+          "hint": "The answer did not have the expected format."
+        }
+      },
+      "services": {
+        "wikivoyage": {
+          "name": "Wikivoyage",
+          "what": "Country sheet summaries",
+          "use": "The short introduction shown on a country's sheet, in English or in French.",
+          "policy": "No quota: Wikivoyage only asks not to send too many requests at once."
+        }
+      },
+      "detail": {
+        "back": "All services",
+        "unknown": "This service is not counted.",
+        "limit": "Limit",
+        "happened": "What happened",
+        "total": "{{total}} requests",
+        "failures": "Failures",
+        "lastFailure": "last {{when}} · {{kind}}",
+        "noFailure": "none",
+        "noFailureTitle": "No failure",
+        "noFailureHint": "The service always answered.",
+        "speed": "Speed and origin",
+        "realCallsOnly": "real calls only",
+        "median": "Usual response time",
+        "medianHint": "half of the calls are faster",
+        "slow": "Slowest calls",
+        "slowHint": "1 call in 20 takes longer",
+        "noTime": "no real call over the period",
+        "visitors": "Requests from visitors not logged in",
+        "visitorsHint": "the rest comes from accounts"
       }
     }
   },

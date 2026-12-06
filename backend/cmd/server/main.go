@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -139,6 +140,13 @@ func buildHandler(
 	)
 	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
 
+	apiUsagePeriods := map[string]services.UsagePeriod{
+		services.UsageLastDay:   {Slices: config.APIUsageDaySlices, SliceLength: time.Hour},
+		services.UsageLastMonth: {Slices: config.APIUsageMonthSlices, SliceLength: 24 * time.Hour},
+	}
+	apiUsageService := services.NewAPIUsageService(queries, apiUsagePeriods, time.Now)
+	apiUsageController := controllers.NewAPIUsageController(apiUsageService, logger)
+
 	handlers := router.Controllers{
 		HealthController:       healthController,
 		RegistrationController: registrationController,
@@ -147,6 +155,7 @@ func buildHandler(
 		CountryNoteController:  countryNoteController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
+		APIUsageController:     apiUsageController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,
