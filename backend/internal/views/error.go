@@ -20,6 +20,8 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusBadRequest, "A request parameter is invalid."
 	case api.ErrorCodeInvalidBody:
 		return http.StatusBadRequest, "The request body is not valid JSON for this route."
+	case api.ErrorCodeInvalidDisplayName:
+		return http.StatusBadRequest, "The name must have 2 to 30 characters, without invisible or control characters."
 	case api.ErrorCodeInvalidEmail:
 		return http.StatusBadRequest, "The email address is invalid."
 	case api.ErrorCodePasswordTooShort:
@@ -44,8 +46,14 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusForbidden, "Set up two-factor authentication to open the admin panel."
 	case api.ErrorCodeTwoFactorRequired:
 		return http.StatusForbidden, "Enter a two-factor code to open the admin panel."
+	case api.ErrorCodeInvalidStatusTransition:
+		return http.StatusConflict, "This status change is not allowed for the account."
+	case api.ErrorCodeAdminAccountProtected:
+		return http.StatusForbidden, "This action is not allowed on this account."
 	case api.ErrorCodeInvalidTwoFactorCode:
 		return http.StatusBadRequest, "The code is incorrect or already used."
+	case api.ErrorCodeNoteTooLong:
+		return http.StatusBadRequest, "The note is too long."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

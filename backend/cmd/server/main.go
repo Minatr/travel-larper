@@ -114,11 +114,14 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
 
-	apiCallRecorder := services.NewAPICallRecorder(queries, logger)
-	countryController, err := buildCountryController(apiCallRecorder, logger)
+	catalog, err := models.LoadCountryCatalog()
 	if err != nil {
 		return nil, err
 	}
+	apiCallRecorder := services.NewAPICallRecorder(queries, logger)
+	countryController := buildCountryController(catalog, apiCallRecorder, logger)
+	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
+	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -127,12 +130,17 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
 	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
 
+	accountService := services.NewAccountService(queries, twoFactorService, config.AdminAccountsPageSize)
+	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
+
 	handlers := router.Controllers{
 		HealthController:       healthController,
 		RegistrationController: registrationController,
 		SessionController:      sessionController,
 		CountryController:      countryController,
+		CountryNoteController:  countryNoteController,
 		TwoFactorController:    twoFactorController,
+		AccountAdminController: accountAdminController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,
@@ -147,11 +155,9 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 }
 
 // buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.
-func buildCountryController(calls services.APICallSink, logger *slog.Logger) (*controllers.CountryController, error) {
-	catalog, err := models.LoadCountryCatalog()
-	if err != nil {
-		return nil, err
-	}
+func buildCountryController(
+	catalog *models.CountryCatalog, calls services.APICallSink, logger *slog.Logger,
+) *controllers.CountryController {
 	options := external.Options{
 		Timeout:          config.ExternalRequestTimeout,
 		MinInterval:      config.ExternalMinInterval,
@@ -168,5 +174,5 @@ func buildCountryController(calls services.APICallSink, logger *slog.Logger) (*c
 		config.CountryInfoStaleTTL,
 		logger,
 	)
-	return controllers.NewCountryController(countryInfoService, logger), nil
+	return controllers.NewCountryController(countryInfoService, logger)
 }

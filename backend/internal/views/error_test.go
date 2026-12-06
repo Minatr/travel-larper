@@ -17,6 +17,7 @@ func TestWriteError(t *testing.T) {
 		wantStatus int
 	}{
 		{code: api.ErrorCodeInvalidParameter, wantStatus: http.StatusBadRequest},
+		{code: api.ErrorCodeInvalidDisplayName, wantStatus: http.StatusBadRequest},
 		{code: api.ErrorCodeAccountPending, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeAccountRefused, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeAccountSuspended, wantStatus: http.StatusForbidden},
@@ -24,6 +25,8 @@ func TestWriteError(t *testing.T) {
 		{code: api.ErrorCodeTwoFactorNotEnrolled, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeTwoFactorRequired, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeInvalidTwoFactorCode, wantStatus: http.StatusBadRequest},
+		{code: api.ErrorCodeInvalidStatusTransition, wantStatus: http.StatusConflict},
+		{code: api.ErrorCodeAdminAccountProtected, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeNotFound, wantStatus: http.StatusNotFound},
 		{code: api.ErrorCodeMethodNotAllowed, wantStatus: http.StatusMethodNotAllowed},
 		{code: api.ErrorCodeRequestTooLarge, wantStatus: http.StatusRequestEntityTooLarge},

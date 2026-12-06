@@ -17,8 +17,8 @@ import { type Inset, mainFrameOf } from './territories.ts'
 const GROUP_DISTANCE_KM = 650
 const KM_PER_DEGREE = 111.32
 /**
- * Smallest area framed, in degrees (about 20 km): a tiny country (Nauru) is shown in its surroundings, as its globe shape
- * is rough.
+ * Smallest area framed, in degrees (about 20 km): a tiny country (Nauru) is shown in its surroundings, as its globe
+ * shape is rough.
  */
 const MIN_FRAME_DEGREES = 0.2
 /**

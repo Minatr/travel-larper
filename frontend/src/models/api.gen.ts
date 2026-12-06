@@ -106,6 +106,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admins only. List the accounts, pending ones first, then the newest; 50 per page. */
+        get: operations["listAdminAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Admins only. Approve, refuse or suspend an account.
+         * @description Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the sessions of the account.
+         */
+        patch: operations["updateAdminAccount"];
+        trace?: never;
+    };
+    "/admin/users/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
+         * @description A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts too, but not on one's own account.
+         */
+        post: operations["unblockAdminAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/countries/{code}": {
         parameters: {
             query?: never;
@@ -126,16 +183,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/countries/{code}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the user's private note on a country; an empty note when there is none.
+         * @description Unknown code: 404.
+         */
+        get: operations["getCountryNote"];
+        /**
+         * Save the user's private note on a country; a blank note deletes it.
+         * @description Unknown code: 404. Longer than 5000 characters: note_too_long (400).
+         */
+        put: operations["putCountryNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             /**
-             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code.
+             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -145,8 +226,31 @@ export interface components {
             database: "up" | "down";
         };
         RegisterRequest: {
+            /** @description First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name. */
+            displayName: string;
             email: string;
             password: string;
+        };
+        /** @enum {string} */
+        AccountStatus: "pending" | "active" | "refused" | "suspended";
+        AdminAccount: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            status: components["schemas"]["AccountStatus"];
+            /** @enum {string} */
+            role: "user" | "admin";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminAccountPage: {
+            accounts: components["schemas"]["AdminAccount"][];
+            /** @description Opaque; asks for the next page. Absent on the last page. */
+            nextCursor?: string;
+        };
+        UpdateAccountStatusRequest: {
+            /** @enum {string} */
+            status: "active" | "refused" | "suspended";
         };
         TwoFactorCode: {
             /** @description The 6-digit code shown by the authenticator app. */
@@ -182,9 +286,24 @@ export interface components {
             /** @description The article, for the source link; set when available. */
             url?: string;
         };
+        /** @description A user's private note on a country, in free text. */
+        CountryNote: {
+            /** @description Plain text, line breaks kept; empty when the user has no note on the country. */
+            note: string;
+            /**
+             * Format: date-time
+             * @description Last change; absent when there is no note.
+             */
+            updatedAt?: string;
+        };
+        CountryNoteInput: {
+            /** @description The whole note, in characters (not bytes); blank deletes it. */
+            note: string;
+        };
         CurrentUser: {
             /** Format: uuid */
             id: string;
+            displayName: string;
             email: string;
             /** @enum {string} */
             status: "pending" | "active" | "refused" | "suspended";
@@ -364,6 +483,86 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listAdminAccounts: {
+        parameters: {
+            query?: {
+                /** @description Only the accounts with this status. */
+                status?: components["schemas"]["AccountStatus"];
+                /** @description The nextCursor of the previous page; the first page without it. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description The account with its new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description The account, active again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getCountryInfo: {
         parameters: {
             query: {
@@ -386,6 +585,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountryInfo"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCountryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The note of the session user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryNote"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putCountryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note as saved, empty once deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryNote"];
                 };
             };
             default: components["responses"]["Error"];

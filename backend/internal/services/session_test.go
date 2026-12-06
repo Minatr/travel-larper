@@ -98,6 +98,7 @@ func TestSessionServiceLogin(t *testing.T) {
 	user := models.User{
 		ID:           uuid.New(),
 		Email:        "bob@example.com",
+		DisplayName:  "Bob",
 		PasswordHash: "hash",
 		Status:       "pending",
 		Role:         "admin",
@@ -198,12 +199,13 @@ func assertOpenedSession(t *testing.T, store *fakeSessionStore, session Session,
 		t.Fatalf("expiry = %v, want %v", session.ExpiresAt, wantExpiry)
 	}
 	wantUser := SessionUser{
-		ID:        user.ID,
-		Email:     user.Email,
-		Status:    user.Status,
-		Role:      user.Role,
-		SessionID: testSessionID,
-		TwoFactor: TwoFactorNotEnrolled,
+		ID:          user.ID,
+		DisplayName: "Bob",
+		Email:       user.Email,
+		Status:      user.Status,
+		Role:        user.Role,
+		SessionID:   testSessionID,
+		TwoFactor:   TwoFactorNotEnrolled,
 	}
 	if session.User != wantUser {
 		t.Fatalf("user = %+v, want %+v", session.User, user)
@@ -290,11 +292,12 @@ func TestSessionServiceLoginGivesDifferentTokens(t *testing.T) {
 
 func TestSessionServiceAuthenticate(t *testing.T) {
 	row := models.GetSessionUserRow{
-		SessionID: uuid.New(),
-		UserID:    uuid.New(),
-		Email:     "bob@example.com",
-		Status:    "active",
-		Role:      "admin",
+		SessionID:   uuid.New(),
+		UserID:      uuid.New(),
+		Email:       "bob@example.com",
+		DisplayName: "Bob",
+		Status:      "active",
+		Role:        "admin",
 	}
 	errDatabase := errors.New("connection reset")
 
@@ -345,12 +348,13 @@ func TestSessionServiceAuthenticate(t *testing.T) {
 				return
 			}
 			wantUser := SessionUser{
-				ID:        row.UserID,
-				Email:     row.Email,
-				Status:    row.Status,
-				Role:      row.Role,
-				SessionID: row.SessionID,
-				TwoFactor: TwoFactorNotEnrolled,
+				ID:          row.UserID,
+				DisplayName: "Bob",
+				Email:       row.Email,
+				Status:      row.Status,
+				Role:        row.Role,
+				SessionID:   row.SessionID,
+				TwoFactor:   TwoFactorNotEnrolled,
 			}
 			if session.User != wantUser {
 				t.Fatalf("user = %+v, want the session user", session.User)

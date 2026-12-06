@@ -11,6 +11,7 @@ const ME_URL = '/api/auth/me'
 function adminWith(twoFactor: TwoFactorState): CurrentUser {
   return {
     id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
+    displayName: 'Admin',
     email: 'admin@example.com',
     status: 'active',
     role: 'admin',
@@ -48,17 +49,20 @@ describe('AdminPage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens the admin panel to a verified admin, linked from the header', async () => {
+  it("opens the admin panel to a verified admin, linked from the header's account menu", async () => {
     stubApi([adminWith('verified')])
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin')
+    // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Account: Admin' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Administration' })).toHaveAttribute('href', '/admin')
   })
 
   it('shows the not found page to a user who is not an admin, with no admin link', async () => {
     stubFetch(new Response(null, { status: 204 }), {
       id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',
+      displayName: 'Bob',
       email: 'bob@example.com',
       status: 'active',
       role: 'user',
@@ -66,7 +70,9 @@ describe('AdminPage', () => {
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Account: Bob' }), { key: 'Enter' })
+    await screen.findByRole('menuitem', { name: 'Log out' })
+    expect(screen.queryByRole('menuitem', { name: 'Administration' })).not.toBeInTheDocument()
   })
 
   it('sends a visitor to the login page, then back here', async () => {

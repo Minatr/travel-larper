@@ -7,15 +7,63 @@ package models
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
+const changeAccountStatus = `-- name: ChangeAccountStatus :one
+WITH changed AS (
+  UPDATE users SET status = $1, updated_at = now()
+  WHERE users.id = $2 AND users.status = $3
+  RETURNING users.id, users.email, users.status, users.role, users.created_at
+), closed AS (
+  DELETE FROM sessions
+  WHERE $4::boolean AND user_id IN (SELECT id FROM changed)
+)
+SELECT id, email, status, role, created_at FROM changed
+`
+
+type ChangeAccountStatusParams struct {
+	ToStatus      string
+	AccountID     uuid.UUID
+	FromStatus    string
+	CloseSessions bool
+}
+
+type ChangeAccountStatusRow struct {
+	ID        uuid.UUID
+	Email     string
+	Status    string
+	Role      string
+	CreatedAt time.Time
+}
+
+// The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
+// closed in the same statement when asked: both happen or neither does.
+func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStatusParams) (ChangeAccountStatusRow, error) {
+	row := q.db.QueryRow(ctx, changeAccountStatus,
+		arg.ToStatus,
+		arg.AccountID,
+		arg.FromStatus,
+		arg.CloseSessions,
+	)
+	var i ChangeAccountStatusRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Status,
+		&i.Role,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createAdmin = `-- name: CreateAdmin :one
-INSERT INTO users (email, password_hash, role, status)
-VALUES ($1, $2, 'admin', 'active')
+INSERT INTO users (email, password_hash, display_name, role, status)
+VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
 `
 
 type CreateAdminParams struct {
@@ -23,6 +71,8 @@ type CreateAdminParams struct {
 	PasswordHash string
 }
 
+// An admin only opens the admin panel, where nobody sees its name: the start of its email, as for the accounts that
+// existed before names.
 func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User, error) {
 	row := q.db.QueryRow(ctx, createAdmin, arg.Email, arg.PasswordHash)
 	var i User
@@ -37,24 +87,26 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.TotpSecret,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
+		&i.DisplayName,
 	)
 	return i, err
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email, password_hash)
-VALUES ($1, $2)
+INSERT INTO users (email, password_hash, display_name)
+VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
 `
 
 type CreateUserParams struct {
 	Email        string
 	PasswordHash string
+	DisplayName  string
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.PasswordHash)
+	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.PasswordHash, arg.DisplayName)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -67,6 +119,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.TotpSecret,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
+		&i.DisplayName,
 	)
 	return i, err
 }
@@ -90,7 +143,7 @@ func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, 
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -108,12 +161,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.TotpSecret,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
+		&i.DisplayName,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
 WHERE id = $1
 `
 
@@ -131,8 +185,74 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TotpSecret,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
+		&i.DisplayName,
 	)
 	return i, err
+}
+
+const listAccounts = `-- name: ListAccounts :many
+SELECT id, email, status, role, created_at FROM users
+WHERE ($1::text IS NULL OR status = $1)
+  AND (
+    NOT $2::boolean
+    OR ((status = 'pending'), created_at, id)
+      < ($3::boolean, $4::timestamptz, $5::uuid)
+  )
+ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+LIMIT $6::bigint
+`
+
+type ListAccountsParams struct {
+	Status         *string
+	HasCursor      bool
+	AfterPending   bool
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	RowLimit       int64
+}
+
+type ListAccountsRow struct {
+	ID        uuid.UUID
+	Email     string
+	Status    string
+	Role      string
+	CreatedAt time.Time
+}
+
+// Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
+// that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
+// whether a next page exists.
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listAccounts,
+		arg.Status,
+		arg.HasCursor,
+		arg.AfterPending,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountsRow
+	for rows.Next() {
+		var i ListAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Status,
+			&i.Role,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resetTotp = `-- name: ResetTotp :one

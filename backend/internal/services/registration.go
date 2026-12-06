@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"unicode"
 	"unicode/utf8"
+
+	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
 const (
@@ -14,11 +17,21 @@ const (
 	// Same bounds as RegisterRequest.password in openapi.yaml.
 	passwordMinLength = 8
 	passwordMaxLength = 128
+	// Same bounds as RegisterRequest.displayName in openapi.yaml.
+	displayNameMinLength = 2
+	displayNameMaxLength = 30
 )
+
+// NewAccount is what a visitor fills in to register.
+type NewAccount struct {
+	DisplayName string
+	Email       string
+	Password    string
+}
 
 // UserInserter stores a new pending user and reports false when the email is already taken.
 type UserInserter interface {
-	InsertUser(ctx context.Context, email, passwordHash string) (bool, error)
+	InsertUser(ctx context.Context, user models.CreateUserParams) (bool, error)
 }
 
 // Hasher turns a password into a hash safe to store.
@@ -37,13 +50,20 @@ func NewRegistrationService(users UserInserter, hasher Hasher) *RegistrationServ
 	return &RegistrationService{users: users, hasher: hasher}
 }
 
-// Register validates the credentials and creates a pending account.
-func (s *RegistrationService) Register(ctx context.Context, email, password string) error {
-	email, hash, err := prepareAccount(ctx, s.hasher, email, password)
+// Register validates the account and creates it, pending.
+func (s *RegistrationService) Register(ctx context.Context, account NewAccount) error {
+	displayName, err := normalizeDisplayName(account.DisplayName)
+	if err != nil {
+		return err
+	}
+	email, hash, err := prepareAccount(ctx, s.hasher, account.Email, account.Password)
 	if err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
-	created, err := s.users.InsertUser(ctx, email, hash)
+	created, err := s.users.InsertUser(
+		ctx,
+		models.CreateUserParams{Email: email, PasswordHash: hash, DisplayName: displayName},
+	)
 	if err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
@@ -51,6 +71,32 @@ func (s *RegistrationService) Register(ctx context.Context, email, password stri
 		return ErrEmailTaken
 	}
 	return nil
+}
+
+// normalizeDisplayName refuses the characters that hide or disguise a name shown to other users: control characters
+// (line breaks, tabs…) and invisible format characters, such as a zero-width space (a "Bob" that is not Bob) or a
+// right-to-left override (a name shown backwards).
+func normalizeDisplayName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	length := utf8.RuneCountInString(name)
+	if length < displayNameMinLength || length > displayNameMaxLength || strings.ContainsFunc(name, hiddenCharacter) {
+		return "", ErrInvalidDisplayName
+	}
+	return name, nil
+}
+
+// Format characters a name may hold: the zero-width joiner builds composed emojis (👨‍👩‍👧), and the non-joiner is
+// needed by some scripts, such as Persian.
+const (
+	zeroWidthJoiner    = '\u200D'
+	zeroWidthNonJoiner = '\u200C'
+)
+
+func hiddenCharacter(r rune) bool {
+	if r == zeroWidthJoiner || r == zeroWidthNonJoiner {
+		return false
+	}
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 }
 
 // prepareAccount validates the credentials of a new account and returns its normalized email and password hash.

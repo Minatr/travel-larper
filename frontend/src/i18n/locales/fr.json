@@ -22,9 +22,6 @@
     "message": "Cette page n'existe pas ou a été déplacée.",
     "backHome": "Retour à l'accueil"
   },
-  "language": {
-    "label": "Langue"
-  },
   "globe": {
     "label": "Globe terrestre",
     "destination": "Destination",
@@ -68,52 +65,96 @@
     "summaryUnavailable": "Le résumé est indisponible pour le moment. Réessaie plus tard.",
     "unavailable": "Les infos de ce pays sont indisponibles pour le moment. Réessaie plus tard."
   },
+  "countryNote": {
+    "title": "Mes notes",
+    "placeholder": "Transports, prix constatés, bons plans, choses à éviter…",
+    "private": "Privé : toi seul vois cette note.",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré · privé",
+    "failed": "Pas encore enregistré, nouvel essai…",
+    "rejected": "Pas enregistré. Modifie la note pour réessayer, ou recharge la page.",
+    "loading": "Chargement de tes notes…",
+    "unavailable": "Tes notes sont indisponibles pour le moment. Réessaie plus tard.",
+    "invite": "Connecte-toi pour garder tes notes sur ce pays : transports, prix, bons plans…",
+    "inactive": {
+      "pending": "Un admin doit valider ton compte avant que tu puisses garder des notes.",
+      "refused": "Ton compte a été refusé : tu ne peux pas garder de notes.",
+      "suspended": "Ton compte est suspendu : tu ne peux pas garder de notes pour le moment."
+    }
+  },
+  "signInInvite": {
+    "login": "Se connecter",
+    "noAccount": "Pas encore de compte ?",
+    "register": "En créer un"
+  },
   "nav": {
     "login": "Se connecter",
     "logout": "Se déconnecter",
+    "loggedIn": "Tu es connecté.",
+    "loggedOut": "Tu es déconnecté.",
+    "account": "Compte : {{name}}",
+    "accountInactive": "Compte : {{name}}, {{status}}",
     "admin": "Administration"
   },
+  "auth": {
+    "close": "Fermer"
+  },
   "register": {
+    "printed": "Enregistrement",
     "title": "Créer un compte",
-    "intro": "Vous pourrez utiliser l'appli dès qu'un admin aura validé votre compte.",
+    "displayName": "Nom d'utilisateur",
+    "displayNameHint": "Visible par les membres de tes voyages.",
     "email": "E-mail",
     "password": "Mot de passe",
     "passwordHint": "Au moins {{min}} caractères.",
-    "submit": "S'inscrire",
+    "confirmPassword": "Confirmer le mot de passe",
+    "submit": "Créer mon compte",
     "submitting": "Création du compte…",
+    "hasAccount": "Déjà un compte ?",
+    "loginLink": "Se connecter",
     "success": {
       "title": "Compte créé",
-      "message": "Votre compte attend la validation d'un admin. Vous pourrez utiliser l'appli dès qu'il sera validé.",
-      "login": "Se connecter"
+      "stamp": "En attente",
+      "message": "Un admin doit valider ton compte avant ton premier voyage.",
+      "emailOnApproval": "Tu recevras un e-mail à <b>{{email}}</b> dès qu'il sera validé.",
+      "backToGlobe": "Retour au globe",
+      "login": "Se connecter",
+      "wrongAddress": "Erreur dans l'adresse ?",
+      "startOver": "Recommencer"
     },
     "errors": {
+      "invalidDisplayName": "Ton nom d'utilisateur doit faire de {{min}} à {{max}} caractères, sans caractère invisible.",
       "invalidEmail": "Cette adresse e-mail n'est pas valide.",
       "passwordTooShort": "Le mot de passe doit contenir au moins {{min}} caractères.",
       "passwordTooLong": "Le mot de passe doit contenir au plus {{max}} caractères.",
-      "emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
-      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
-      "unreachable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
-      "generic": "Une erreur est survenue. Réessayez."
+      "passwordMismatch": "Les deux mots de passe sont différents.",
+      "emailTaken": "Tu as déjà un compte avec cette adresse.",
+      "emailTakenLink": "Connecte-toi pour voir où il en est.",
+      "rateLimited": "Trop de tentatives. Réessaie plus tard.",
+      "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
+      "generic": "Une erreur est survenue. Réessaie."
     }
   },
   "login": {
+    "printed": "Embarquement",
     "title": "Se connecter",
     "email": "E-mail",
     "password": "Mot de passe",
+    "forgotPassword": "Mot de passe oublié ?",
+    "forgotPasswordHelp": "Écris à l'admin pour le réinitialiser.",
     "submit": "Se connecter",
     "submitting": "Connexion…",
     "noAccount": "Pas encore de compte ?",
-    "registerLink": "S'inscrire",
+    "registerLink": "Créer un compte",
     "errors": {
       "invalidCredentials": "L'e-mail ou le mot de passe est incorrect.",
-      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
-      "unreachable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
-      "generic": "Une erreur s'est produite. Réessayez."
+      "rateLimited": "Trop de tentatives. Réessaie plus tard.",
+      "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
+      "generic": "Une erreur est survenue. Réessaie."
     }
   },
   "admin": {
     "title": "Administration",
-    "empty": "La gestion des comptes apparaîtra ici.",
     "twoFactor": {
       "notEnrolledTitle": "Double authentification non configurée",
       "notEnrolledMessage": "Le panneau d'administration demande un code d'une application d'authentification, et cette application ne se configure que depuis le serveur, par sécurité. Demande à un admin qui a accès au serveur de la configurer pour ton compte.",
@@ -127,27 +168,77 @@
         "unreachable": "Le serveur est injoignable. Vérifie ta connexion et réessaie.",
         "generic": "Une erreur s'est produite. Réessaie."
       }
+    },
+    "accounts": {
+      "filterLabel": "Filtrer par statut",
+      "filters": {
+        "all": "Tous",
+        "pending": "En attente",
+        "active": "Actifs",
+        "suspended": "Suspendus",
+        "refused": "Refusés"
+      },
+      "statuses": {
+        "pending": "En attente",
+        "active": "Actif",
+        "suspended": "Suspendu",
+        "refused": "Refusé"
+      },
+      "adminBadge": "Admin",
+      "you": "(toi)",
+      "signedUp": "Inscrit le {{date}}",
+      "actions": {
+        "approve": "Valider",
+        "refuse": "Refuser",
+        "suspend": "Suspendre",
+        "unblock": "Débloquer"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuser {{email}} ?",
+          "message": "Le compte ne pourra pas utiliser l'appli, et ses sessions sont fermées. Tu pourras le débloquer plus tard."
+        },
+        "suspend": {
+          "title": "Suspendre {{email}} ?",
+          "message": "Le compte est déconnecté tout de suite et ne peut plus utiliser l'appli jusqu'à son déblocage."
+        },
+        "unblock": {
+          "title": "Débloquer {{email}} ?",
+          "message": "Le compte pourra de nouveau utiliser l'appli. Saisis le code de ton application d'authentification pour confirmer."
+        }
+      },
+      "cancel": "Annuler",
+      "loadMore": "Charger plus",
+      "loading": "Chargement…",
+      "empty": "Aucun compte ici.",
+      "errors": {
+        "loadFailed": "Impossible de charger les comptes. Réessaie.",
+        "changed": "Ce compte a changé entre-temps : la liste a été rechargée."
+      }
     }
   },
   "account": {
-    "badge": {
-      "pending": "En attente",
-      "refused": "Refusé",
-      "suspended": "Suspendu"
-    },
+    "printed": "Contrôle des comptes",
+    "title": "Ton compte",
     "pending": {
-      "title": "Compte en attente de validation",
-      "message": "Un admin doit valider votre compte avant que vous puissiez enregistrer des voyages et des lieux. En attendant, vous pouvez explorer le globe. Si c'est trop long, contactez l'admin."
+      "stamp": "En attente",
+      "menu": "Compte en attente",
+      "message": "Un admin doit valider ton compte avant que tu puisses enregistrer des voyages et des lieux. En attendant, explore le globe et les fiches des pays.",
+      "emailOnApproval": "Tu recevras un e-mail à <b>{{email}}</b> dès qu'il sera validé."
     },
     "refused": {
-      "title": "Compte refusé",
-      "message": "Un admin a refusé votre compte. Vous pouvez toujours explorer le globe. Si vous pensez que c'est une erreur, contactez l'admin."
+      "stamp": "Refusé",
+      "menu": "Compte refusé",
+      "message": "Un admin a refusé ton compte : tu ne peux pas enregistrer de voyages ni de lieux. Tu peux toujours explorer le globe et les fiches des pays."
     },
     "suspended": {
-      "title": "Compte suspendu",
-      "message": "Votre compte est suspendu : vous ne pouvez pas enregistrer de voyages ni de lieux pour le moment. Pour en savoir plus, contactez l'admin."
+      "stamp": "Suspendu",
+      "menu": "Compte suspendu",
+      "message": "Ton compte est suspendu : tu ne peux plus enregistrer de voyages ni de lieux pour le moment. Tu peux toujours explorer le globe et les fiches des pays."
     },
+    "signedInWith": "Connecté avec <b>{{email}}</b>.",
     "explore": "Explorer le globe",
+    "notYours": "Pas ton compte ?",
     "logout": "Se déconnecter"
   },
   "territories": {

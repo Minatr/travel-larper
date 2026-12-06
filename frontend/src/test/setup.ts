@@ -55,9 +55,10 @@ window.ResizeObserver = class {
 await i18n.changeLanguage('en')
 
 // Unmounts what a test rendered, so the next one starts from an empty page (Testing Library does it on its own only
-// when Vitest globals are enabled), and forgets a language a test may have picked.
+// when Vitest globals are enabled), and forgets what a test stored (a language, an address signed up with).
 afterEach(async () => {
   cleanup()
   window.localStorage.clear()
+  window.sessionStorage.clear()
   await i18n.changeLanguage('en')
 })
