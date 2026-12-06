@@ -16,12 +16,12 @@ const changeAccountStatus = `-- name: ChangeAccountStatus :one
 WITH changed AS (
   UPDATE users SET status = $1, updated_at = now()
   WHERE users.id = $2 AND users.status = $3
-  RETURNING users.id, users.email, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at
 ), closed AS (
   DELETE FROM sessions
   WHERE $4::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, status, role, created_at FROM changed
+SELECT id, email, display_name, status, role, created_at FROM changed
 `
 
 type ChangeAccountStatusParams struct {
@@ -32,11 +32,12 @@ type ChangeAccountStatusParams struct {
 }
 
 type ChangeAccountStatusRow struct {
-	ID        uuid.UUID
-	Email     string
-	Status    string
-	Role      string
-	CreatedAt time.Time
+	ID          uuid.UUID
+	Email       string
+	DisplayName string
+	Status      string
+	Role        string
+	CreatedAt   time.Time
 }
 
 // The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
@@ -52,11 +53,43 @@ func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStat
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.DisplayName,
 		&i.Status,
 		&i.Role,
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const countAccountsByStatus = `-- name: CountAccountsByStatus :many
+SELECT status, count(*) AS accounts FROM users
+GROUP BY status
+`
+
+type CountAccountsByStatusRow struct {
+	Status   string
+	Accounts int64
+}
+
+// The number of accounts of each status; a status without any account has no row.
+func (q *Queries) CountAccountsByStatus(ctx context.Context) ([]CountAccountsByStatusRow, error) {
+	rows, err := q.db.Query(ctx, countAccountsByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountAccountsByStatusRow
+	for rows.Next() {
+		var i CountAccountsByStatusRow
+		if err := rows.Scan(&i.Status, &i.Accounts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const createAdmin = `-- name: CreateAdmin :one
@@ -191,19 +224,25 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, email, status, role, created_at FROM users
+SELECT id, email, display_name, status, role, created_at FROM users
 WHERE ($1::text IS NULL OR status = $1)
   AND (
-    NOT $2::boolean
+    $2::text IS NULL
+    OR email ILIKE '%' || $2 || '%'
+    OR display_name ILIKE '%' || $2 || '%'
+  )
+  AND (
+    NOT $3::boolean
     OR ((status = 'pending'), created_at, id)
-      < ($3::boolean, $4::timestamptz, $5::uuid)
+      < ($4::boolean, $5::timestamptz, $6::uuid)
   )
 ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
-LIMIT $6::bigint
+LIMIT $7::bigint
 `
 
 type ListAccountsParams struct {
 	Status         *string
+	Search         *string
 	HasCursor      bool
 	AfterPending   bool
 	AfterCreatedAt time.Time
@@ -212,19 +251,21 @@ type ListAccountsParams struct {
 }
 
 type ListAccountsRow struct {
-	ID        uuid.UUID
-	Email     string
-	Status    string
-	Role      string
-	CreatedAt time.Time
+	ID          uuid.UUID
+	Email       string
+	DisplayName string
+	Status      string
+	Role        string
+	CreatedAt   time.Time
 }
 
 // Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
 // that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
-// whether a next page exists.
+// whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller.
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Status,
+		arg.Search,
 		arg.HasCursor,
 		arg.AfterPending,
 		arg.AfterCreatedAt,
@@ -241,6 +282,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.DisplayName,
 			&i.Status,
 			&i.Role,
 			&i.CreatedAt,

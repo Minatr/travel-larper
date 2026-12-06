@@ -1,29 +1,39 @@
 package views
 
 import (
-	"time"
-
-	"github.com/google/uuid"
-
 	"github.com/Minatr/travel-larper/backend/internal/api"
+	"github.com/Minatr/travel-larper/backend/internal/services"
 )
 
 // NewAdminAccount builds an account as the admin panel shows it: never its password hash nor its two-factor secret.
-func NewAdminAccount(id uuid.UUID, email, status, role string, createdAt time.Time) api.AdminAccount {
+func NewAdminAccount(account services.Account) api.AdminAccount {
 	return api.AdminAccount{
-		Id:        id,
-		Email:     email,
-		Status:    api.AccountStatus(status),
-		Role:      api.AdminAccountRole(role),
-		CreatedAt: createdAt.UTC(),
+		Id:          account.ID,
+		Email:       account.Email,
+		DisplayName: account.DisplayName,
+		Status:      api.AccountStatus(account.Status),
+		Role:        api.AdminAccountRole(account.Role),
+		CreatedAt:   account.CreatedAt.UTC(),
 	}
 }
 
-// NewAdminAccountPage builds a page of accounts; nextCursor is empty on the last page.
-func NewAdminAccountPage(accounts []api.AdminAccount, nextCursor string) api.AdminAccountPage {
-	page := api.AdminAccountPage{Accounts: accounts}
-	if nextCursor != "" {
-		page.NextCursor = &nextCursor
+// NewAdminAccountPage builds a page of accounts with the counts by status; no next cursor on the last page.
+func NewAdminAccountPage(page services.AccountPage) api.AdminAccountPage {
+	accounts := make([]api.AdminAccount, len(page.Accounts))
+	for i, account := range page.Accounts {
+		accounts[i] = NewAdminAccount(account)
 	}
-	return page
+	response := api.AdminAccountPage{
+		Accounts: accounts,
+		Counts: api.AccountCounts{
+			Pending:   page.Counts.Pending,
+			Active:    page.Counts.Active,
+			Suspended: page.Counts.Suspended,
+			Refused:   page.Counts.Refused,
+		},
+	}
+	if page.NextCursor != "" {
+		response.NextCursor = &page.NextCursor
+	}
+	return response
 }

@@ -181,10 +181,17 @@
       "filterLabel": "Filtrer par statut",
       "filters": {
         "all": "Tous",
-        "pending": "En attente",
+        "pending": "À valider",
         "active": "Actifs",
         "suspended": "Suspendus",
         "refused": "Refusés"
+      },
+      "searchLabel": "Rechercher un compte",
+      "searchPlaceholder": "Nom ou e-mail",
+      "columns": {
+        "traveller": "Voyageur",
+        "signedUp": "Inscription",
+        "status": "Statut"
       },
       "statuses": {
         "pending": "En attente",
@@ -219,6 +226,10 @@
       "loadMore": "Charger plus",
       "loading": "Chargement…",
       "empty": "Aucun compte ici.",
+      "nothingToApprove": "Rien à valider",
+      "noMatch": "Aucun compte ne correspond",
+      "noMatchHint": "Essaie un autre nom ou une autre adresse.",
+      "order": "En attente d'abord, puis les plus récents",
       "errors": {
         "loadFailed": "Impossible de charger les comptes. Réessaie.",
         "changed": "Ce compte a changé entre-temps : la liste a été rechargée."

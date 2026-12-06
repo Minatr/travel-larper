@@ -134,7 +134,9 @@ func buildHandler(
 	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
 	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
 
-	accountService := services.NewAccountService(queries, twoFactorService, config.AdminAccountsPageSize)
+	accountService := services.NewAccountService(
+		queries, twoFactorService, config.AdminAccountsPageSize, config.AdminAccountSearchMaxLength,
+	)
 	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
 
 	handlers := router.Controllers{

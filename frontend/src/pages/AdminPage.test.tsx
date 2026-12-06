@@ -84,7 +84,10 @@ describe('AdminPage', () => {
   })
 
   it('opens on a section, with its sections bar and the way back to the globe', async () => {
-    stubApi([adminWith('verified')], { '/api/admin/users': () => Response.json({ accounts: [] }) })
+    stubApi([adminWith('verified')], {
+      '/api/admin/users': () =>
+        Response.json({ accounts: [], counts: { pending: 0, active: 0, suspended: 0, refused: 0 } }),
+    })
     const router = renderAt('/admin')
 
     const sections = await screen.findByRole('navigation', { name: 'Sections' })

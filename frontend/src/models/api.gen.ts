@@ -113,7 +113,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admins only. List the accounts, pending ones first, then the newest; 50 per page. */
+        /**
+         * Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+         * @description With the number of accounts of each status, for the whole list: the counts ignore the status and the search asked.
+         */
         get: operations["listAdminAccounts"];
         put?: never;
         post?: never;
@@ -237,13 +240,26 @@ export interface components {
             /** Format: uuid */
             id: string;
             email: string;
+            displayName: string;
             status: components["schemas"]["AccountStatus"];
             /** @enum {string} */
             role: "user" | "admin";
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description How many accounts have each status. */
+        AccountCounts: {
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            suspended: number;
+            /** Format: int64 */
+            refused: number;
+        };
         AdminAccountPage: {
+            counts: components["schemas"]["AccountCounts"];
             accounts: components["schemas"]["AdminAccount"][];
             /** @description Opaque; asks for the next page. Absent on the last page. */
             nextCursor?: string;
@@ -486,6 +502,8 @@ export interface operations {
     listAdminAccounts: {
         parameters: {
             query?: {
+                /** @description Only the accounts whose name or email contains this text, whatever the case. Spaces around it are ignored; empty, it searches nothing. */
+                q?: string;
                 /** @description Only the accounts with this status. */
                 status?: components["schemas"]["AccountStatus"];
                 /** @description The nextCursor of the previous page; the first page without it. */

@@ -17,6 +17,7 @@ type fakeAccountStore struct {
 	notApplied bool
 	listed     []models.ListAccountsRow
 	listArg    models.ListAccountsParams
+	counted    []models.CountAccountsByStatusRow
 	applied    *models.ChangeAccountStatusParams
 }
 
@@ -26,6 +27,10 @@ func (s *fakeAccountStore) ListAccounts(
 ) ([]models.ListAccountsRow, error) {
 	s.listArg = arg
 	return s.listed, nil
+}
+
+func (s *fakeAccountStore) CountAccountsByStatus(context.Context) ([]models.CountAccountsByStatusRow, error) {
+	return s.counted, nil
 }
 
 func (s *fakeAccountStore) FindUserByID(context.Context, uuid.UUID) (models.User, bool, error) {
@@ -145,7 +150,7 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			store := &fakeAccountStore{account: tt.account, found: true}
 			codes := &fakeCodeVerifier{err: tt.codeErr}
 
-			service := NewAccountService(store, codes, 50)
+			service := NewAccountService(store, codes, 50, searchMaxLength)
 			var account Account
 			var err error
 			if tt.unblock {
@@ -214,7 +219,7 @@ func TestAccountServiceChangeStatusRefusals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := NewAccountService(&tt.store, &fakeCodeVerifier{}, 50)
+			service := NewAccountService(&tt.store, &fakeCodeVerifier{}, 50, searchMaxLength)
 
 			_, changeErr := service.ChangeStatus(context.Background(), testAdmin, tt.target, AccountActive)
 			_, unblockErr := service.Unblock(context.Background(), testAdmin, tt.target, "123456")
@@ -226,31 +231,37 @@ func TestAccountServiceChangeStatusRefusals(t *testing.T) {
 	}
 }
 
+// searchMaxLength is the account search limit of these tests.
+const searchMaxLength = 10
+
 func TestAccountServiceList(t *testing.T) {
 	const pageSize = 2
 	signedUp := time.Date(2026, 11, 1, 12, 0, 0, 123456000, time.UTC)
 	listed := []models.ListAccountsRow{
-		{ID: uuid.New(), Email: "a@example.com", Status: AccountPending, CreatedAt: signedUp},
-		{ID: uuid.New(), Email: "b@example.com", Status: AccountPending, CreatedAt: signedUp},
-		{ID: uuid.New(), Email: "c@example.com", Status: AccountActive, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "a@example.com", DisplayName: "Ana", Status: AccountPending, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "b@example.com", DisplayName: "Ben", Status: AccountPending, CreatedAt: signedUp},
+		{ID: uuid.New(), Email: "c@example.com", DisplayName: "Cy", Status: AccountActive, CreatedAt: signedUp},
 	}
 
 	t.Run("first page with more after", func(t *testing.T) {
 		store := &fakeAccountStore{listed: listed}
 
-		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize)
+		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize, searchMaxLength)
 
-		accounts, next, err := service.List(context.Background(), nil, "")
+		page, err := service.List(context.Background(), AccountFilter{}, "")
 
-		if err != nil || len(accounts) != pageSize || next == "" {
-			t.Fatalf("List() = %d accounts, cursor %q, %v, want %d and a cursor", len(accounts), next, err, pageSize)
+		if err != nil || len(page.Accounts) != pageSize || page.NextCursor == "" {
+			t.Fatalf("List() = %+v, %v, want %d accounts and a cursor", page, err, pageSize)
 		}
-		if store.listArg.HasCursor || store.listArg.RowLimit != pageSize+1 {
-			t.Fatalf("query = %+v, want no cursor and a limit of %d", store.listArg, pageSize+1)
+		if page.Accounts[1].DisplayName != "Ben" {
+			t.Fatalf("second account = %+v, want Ben with his name", page.Accounts[1])
+		}
+		if store.listArg.HasCursor || store.listArg.RowLimit != pageSize+1 || store.listArg.Search != nil {
+			t.Fatalf("query = %+v, want no cursor, no search and a limit of %d", store.listArg, pageSize+1)
 		}
 
 		// The cursor asks for the accounts after the last one of the page.
-		if _, _, err := service.List(context.Background(), nil, next); err != nil {
+		if _, err := service.List(context.Background(), AccountFilter{}, page.NextCursor); err != nil {
 			t.Fatalf("List() with the cursor: %v", err)
 		}
 		last := listed[pageSize-1]
@@ -263,14 +274,80 @@ func TestAccountServiceList(t *testing.T) {
 	t.Run("last page", func(t *testing.T) {
 		store := &fakeAccountStore{listed: listed[:pageSize]}
 
-		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize)
+		service := NewAccountService(store, &fakeCodeVerifier{}, pageSize, searchMaxLength)
 
-		accounts, next, err := service.List(context.Background(), nil, "")
+		page, err := service.List(context.Background(), AccountFilter{}, "")
 
-		if err != nil || len(accounts) != pageSize || next != "" {
-			t.Fatalf("List() = %d accounts, cursor %q, %v, want %d and no cursor", len(accounts), next, err, pageSize)
+		if err != nil || len(page.Accounts) != pageSize || page.NextCursor != "" {
+			t.Fatalf("List() = %+v, %v, want %d accounts and no cursor", page, err, pageSize)
 		}
 	})
+
+	t.Run("counts by status, zero for a status without account", func(t *testing.T) {
+		store := &fakeAccountStore{counted: []models.CountAccountsByStatusRow{
+			{Status: AccountPending, Accounts: 3},
+			{Status: AccountActive, Accounts: 12},
+			{Status: AccountRefused, Accounts: 1},
+		}}
+
+		page, err := NewAccountService(store, &fakeCodeVerifier{}, pageSize, searchMaxLength).
+			List(context.Background(), AccountFilter{}, "")
+
+		want := AccountCounts{Pending: 3, Active: 12, Suspended: 0, Refused: 1}
+		if err != nil || page.Counts != want {
+			t.Fatalf("counts = %+v, %v, want %+v", page.Counts, err, want)
+		}
+	})
+}
+
+func TestAccountServiceListSearch(t *testing.T) {
+	tests := []struct {
+		name   string
+		search string
+		want   *string
+	}{
+		{name: "nothing", search: "", want: nil},
+		{name: "only spaces", search: "   ", want: nil},
+		{name: "trimmed", search: "  lea ", want: ptr("lea")},
+		{name: "wildcards matched as text", search: `10%_off\`, want: ptr(`10\%\_off\\`)},
+		{name: "at the limit, in characters", search: "éééééééééé", want: ptr("éééééééééé")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeAccountStore{}
+
+			_, err := NewAccountService(store, &fakeCodeVerifier{}, 2, searchMaxLength).
+				List(context.Background(), AccountFilter{Search: tt.search}, "")
+
+			got := store.listArg.Search
+			if err != nil || (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+				t.Fatalf("search = %v, %v, want %v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestAccountServiceListRejectsAnInvalidSearch(t *testing.T) {
+	for name, search := range map[string]string{
+		"too long":      "abcdefghijk",
+		"NUL":           "lea\x00",
+		"invalid UTF-8": "lea\xff",
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &fakeAccountStore{}
+
+			_, err := NewAccountService(store, &fakeCodeVerifier{}, 2, searchMaxLength).
+				List(context.Background(), AccountFilter{Search: search}, "")
+
+			if !errors.Is(err, ErrInvalidAccountSearch) || store.listArg.RowLimit != 0 {
+				t.Fatalf("List() error = %v, query %+v, want ErrInvalidAccountSearch and no query", err, store.listArg)
+			}
+		})
+	}
+}
+
+func ptr(value string) *string {
+	return &value
 }
 
 func TestAccountServiceListRejectsAnInvalidCursor(t *testing.T) {
@@ -282,7 +359,8 @@ func TestAccountServiceListRejectsAnInvalidCursor(t *testing.T) {
 		t.Run(cursor, func(t *testing.T) {
 			store := &fakeAccountStore{}
 
-			_, _, err := NewAccountService(store, &fakeCodeVerifier{}, 2).List(context.Background(), nil, cursor)
+			_, err := NewAccountService(store, &fakeCodeVerifier{}, 2, searchMaxLength).
+				List(context.Background(), AccountFilter{}, cursor)
 
 			if !errors.Is(err, ErrInvalidAccountCursor) || store.listArg.RowLimit != 0 {
 				t.Fatalf("List() error = %v, query %+v, want ErrInvalidAccountCursor and no query", err, store.listArg)

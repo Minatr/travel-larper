@@ -14,8 +14,10 @@ func TestListAccounts(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()
 	// Created in this order, so the newest is the last one.
+	names := map[string]string{"old@example.com": "Léa", "pending@example.com": "Tom", "new@example.com": "50%_off"}
 	for _, email := range []string{"old@example.com", "pending@example.com", "new@example.com"} {
-		if _, err := queries.CreateUser(ctx, models.CreateUserParams{Email: email, PasswordHash: "hash"}); err != nil {
+		params := models.CreateUserParams{Email: email, PasswordHash: "hash", DisplayName: names[email]}
+		if _, err := queries.CreateUser(ctx, params); err != nil {
 			t.Fatalf("create user: %v", err)
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -38,6 +40,7 @@ func TestListAccounts(t *testing.T) {
 		newest = user
 	}
 	active := "active"
+	search := func(pattern string) *string { return &pattern }
 
 	tests := []struct {
 		name       string
@@ -52,6 +55,26 @@ func TestListAccounts(t *testing.T) {
 		{
 			name:       "filtered by status",
 			params:     models.ListAccountsParams{Status: &active, RowLimit: 10},
+			wantEmails: []string{"new@example.com", "old@example.com"},
+		},
+		{
+			name:       "searched in the name, whatever the case",
+			params:     models.ListAccountsParams{Search: search("TOM"), RowLimit: 10},
+			wantEmails: []string{"pending@example.com"},
+		},
+		{
+			name:       "searched in the email",
+			params:     models.ListAccountsParams{Search: search("old@"), RowLimit: 10},
+			wantEmails: []string{"old@example.com"},
+		},
+		{
+			name:       "escaped wildcards only match themselves",
+			params:     models.ListAccountsParams{Search: search(`0\%\_`), RowLimit: 10},
+			wantEmails: []string{"new@example.com"},
+		},
+		{
+			name:       "searched and filtered by status",
+			params:     models.ListAccountsParams{Status: &active, Search: search("example"), RowLimit: 10},
 			wantEmails: []string{"new@example.com", "old@example.com"},
 		},
 		{
@@ -96,6 +119,39 @@ func TestListAccounts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCountAccountsByStatus(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	for _, email := range []string{"a@example.com", "b@example.com", "c@example.com"} {
+		params := models.CreateUserParams{Email: email, PasswordHash: "hash", DisplayName: "Someone"}
+		if _, err := queries.CreateUser(ctx, params); err != nil {
+			t.Fatalf("create user: %v", err)
+		}
+	}
+	approved, err := queries.GetUserByEmail(ctx, "a@example.com")
+	if err != nil {
+		t.Fatalf("get a@example.com: %v", err)
+	}
+	if _, _, err := queries.ApplyAccountStatus(ctx, models.ChangeAccountStatusParams{
+		AccountID: approved.ID, FromStatus: "pending", ToStatus: "active",
+	}); err != nil {
+		t.Fatalf("activate a@example.com: %v", err)
+	}
+
+	rows, err := queries.CountAccountsByStatus(ctx)
+	if err != nil {
+		t.Fatalf("count accounts: %v", err)
+	}
+
+	counts := map[string]int64{}
+	for _, row := range rows {
+		counts[row.Status] = row.Accounts
+	}
+	if len(counts) != 2 || counts["pending"] != 2 || counts["active"] != 1 {
+		t.Fatalf("counts = %v, want 2 pending and 1 active, no other status", counts)
 	}
 }
 

@@ -116,10 +116,22 @@ paths:
     get:
       operationId: listAdminAccounts
       summary: Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+      description: >-
+        With the number of accounts of each status, for the whole list: the counts ignore the status and the search
+        asked.
       tags: [admin]
       security:
         - cookieAuth: []
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Only the accounts whose name or email contains this text, whatever the case. Spaces around it are ignored;
+            empty, it searches nothing.
+          schema:
+            type: string
+            maxLength: 100
         - name: status
           in: query
           required: false
@@ -389,7 +401,7 @@ components:
       enum: [pending, active, refused, suspended]
     AdminAccount:
       type: object
-      required: [id, email, status, role, createdAt]
+      required: [id, email, displayName, status, role, createdAt]
       properties:
         id:
           type: string
@@ -399,6 +411,8 @@ components:
             path: github.com/google/uuid
         email:
           type: string
+        displayName:
+          type: string
         status:
           $ref: "#/components/schemas/AccountStatus"
         role:
@@ -407,10 +421,29 @@ components:
         createdAt:
           type: string
           format: date-time
+    AccountCounts:
+      type: object
+      description: How many accounts have each status.
+      required: [pending, active, suspended, refused]
+      properties:
+        pending:
+          type: integer
+          format: int64
+        active:
+          type: integer
+          format: int64
+        suspended:
+          type: integer
+          format: int64
+        refused:
+          type: integer
+          format: int64
     AdminAccountPage:
       type: object
-      required: [accounts]
+      required: [accounts, counts]
       properties:
+        counts:
+          $ref: "#/components/schemas/AccountCounts"
         accounts:
           type: array
           items:

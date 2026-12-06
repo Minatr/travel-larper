@@ -1,26 +1,32 @@
 import { useEffect, useState } from 'react'
 
 import { statusAfter } from '../lib/accountActions.ts'
-import type { AccountAction, AccountStatus, AdminAccount } from '../models/admin.ts'
+import type { AccountAction, AccountCounts, AccountStatus, AdminAccount } from '../models/admin.ts'
 import type { ApiErrorCode } from '../models/error.ts'
 import { type AccountChangeResult, changeAccountStatus, listAccounts, unblockAccount } from '../services/admin.ts'
 import { useAuth } from './useAuth.ts'
 
-/** State of the account list. */
+/** State of the account list; the counts by status cover the whole list, whatever the filter and the search. */
 export type AccountsState =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; accounts: AdminAccount[]; nextCursor?: string; loadingMore: boolean }
+  | { kind: 'ready'; accounts: AdminAccount[]; counts: AccountCounts; nextCursor?: string; loadingMore: boolean }
 
 /** The errors that mean the admin routes closed: the two-factor verification expired or was reset. */
 const VERIFICATION_ERRORS: ApiErrorCode[] = ['two_factor_required', 'two_factor_not_enrolled']
 
+/** How long the search waits after the last key before asking the server: one request per word, not per letter. */
+export const SEARCH_DELAY_MS = 300
+
 /**
- * The accounts of the admin panel: the list, its status filter, its next pages, and the actions on an account. When
- * the server says the two-factor verification expired, the panel goes back to the code screen.
+ * The accounts of the admin panel: the list, its status filter, its search, its next pages, and the actions on an
+ * account. When the server says the two-factor verification expired, the panel goes back to the code screen.
  */
 export function useAccounts() {
   const [filter, setFilter] = useState<AccountStatus | null>(null)
+  // What is typed, and what was last sent: the list follows the second, once the typing pauses.
+  const [search, setSearch] = useState('')
+  const [sentSearch, setSentSearch] = useState('')
   const [state, setState] = useState<AccountsState>({ kind: 'loading' })
   // Bumped to load the list again, e.g. after a status that changed meanwhile.
   const [reloads, setReloads] = useState(0)
@@ -33,8 +39,13 @@ export function useAccounts() {
   }
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setSentSearch(search.trim()), SEARCH_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
     let cancelled = false
-    listAccounts(filter)
+    listAccounts(filter, sentSearch)
       .then((result) => {
         if (cancelled) {
           return
@@ -49,6 +60,7 @@ export function useAccounts() {
         setState({
           kind: 'ready',
           accounts: result.page.accounts,
+          counts: result.page.counts,
           nextCursor: result.page.nextCursor,
           loadingMore: false,
         })
@@ -62,7 +74,7 @@ export function useAccounts() {
     return () => {
       cancelled = true
     }
-  }, [filter, reloads, expireAdminVerification])
+  }, [filter, sentSearch, reloads, expireAdminVerification])
 
   function changeFilter(status: AccountStatus | null) {
     setState({ kind: 'loading' })
@@ -86,7 +98,7 @@ export function useAccounts() {
     const cursor = state.nextCursor
     updateList((list) => ({ ...list, loadingMore: true }))
     try {
-      const result = await listAccounts(filter, cursor)
+      const result = await listAccounts(filter, sentSearch, cursor)
       if (!result.ok) {
         closeOnExpiredVerification(result.code)
         updateList((list) => ({ ...list, loadingMore: false }))
@@ -99,6 +111,7 @@ export function useAccounts() {
         return {
           ...list,
           accounts: [...list.accounts, ...added],
+          counts: result.page.counts,
           nextCursor: result.page.nextCursor,
           loadingMore: false,
         }
@@ -109,7 +122,10 @@ export function useAccounts() {
     }
   }
 
-  /** Applies an action; the account is updated in the list, or leaves it when it no longer matches the filter. */
+  /**
+   * Applies an action; the account is updated in the list, or leaves it when it no longer matches the filter, and the
+   * counts follow.
+   */
   async function apply(account: AdminAccount, action: AccountAction, code?: string): Promise<AccountChangeResult> {
     const result =
       action === 'unblock'
@@ -122,14 +138,20 @@ export function useAccounts() {
       }
       return result
     }
+    const changed = result.account
     updateList((list) => {
       const accounts = list.accounts
-        .map((item) => (item.id === result.account.id ? result.account : item))
+        .map((item) => (item.id === changed.id ? changed : item))
         .filter((item) => filter === null || item.status === filter)
-      return { ...list, accounts }
+      return { ...list, accounts, counts: movedCount(list.counts, account.status, changed.status) }
     })
     return result
   }
 
-  return { filter, setFilter: changeFilter, state, loadMore, apply }
+  return { filter, setFilter: changeFilter, search, setSearch, state, loadMore, apply }
+}
+
+// One account less in its former status, one more in the new one.
+function movedCount(counts: AccountCounts, from: AccountStatus, to: AccountStatus): AccountCounts {
+  return { ...counts, [from]: counts[from] - 1, [to]: counts[to] + 1 }
 }

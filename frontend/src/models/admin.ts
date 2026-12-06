@@ -6,6 +6,9 @@ export type AdminAccount = components['schemas']['AdminAccount']
 /** One page of accounts, and the cursor of the next one. */
 export type AdminAccountPage = components['schemas']['AdminAccountPage']
 
+/** How many accounts have each status, in the whole list. */
+export type AccountCounts = components['schemas']['AccountCounts']
+
 /** Status of an account, also the filter of the list. */
 export type AccountStatus = components['schemas']['AccountStatus']
 
@@ -23,3 +26,6 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 
 /** What the admin panel hands its sections (React Router's outlet context). */
 export type AdminOutletContext = { ownId: string }
+
+/** Same bound as the `q` parameter of GET /admin/users in openapi.yaml. */
+export const ACCOUNT_SEARCH_MAX_LENGTH = 100

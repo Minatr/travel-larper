@@ -49,9 +49,14 @@ SELECT id FROM reset;
 -- name: ListAccounts :many
 -- Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
 -- that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
--- whether a next page exists.
-SELECT id, email, status, role, created_at FROM users
+-- whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller.
+SELECT id, email, display_name, status, role, created_at FROM users
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR email ILIKE '%' || sqlc.narg(search) || '%'
+    OR display_name ILIKE '%' || sqlc.narg(search) || '%'
+  )
   AND (
     NOT sqlc.arg(has_cursor)::boolean
     OR ((status = 'pending'), created_at, id)
@@ -66,9 +71,14 @@ LIMIT sqlc.arg(row_limit)::bigint;
 WITH changed AS (
   UPDATE users SET status = sqlc.arg(to_status), updated_at = now()
   WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
-  RETURNING users.id, users.email, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at
 ), closed AS (
   DELETE FROM sessions
   WHERE sqlc.arg(close_sessions)::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, status, role, created_at FROM changed;
+SELECT id, email, display_name, status, role, created_at FROM changed;
+
+-- name: CountAccountsByStatus :many
+-- The number of accounts of each status; a status without any account has no row.
+SELECT status, count(*) AS accounts FROM users
+GROUP BY status;

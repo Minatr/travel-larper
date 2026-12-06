@@ -299,16 +299,25 @@ func (e GetCountryInfoParamsLang) Valid() bool {
 	}
 }
 
+// AccountCounts How many accounts have each status.
+type AccountCounts struct {
+	Active    int64 `json:"active"`
+	Pending   int64 `json:"pending"`
+	Refused   int64 `json:"refused"`
+	Suspended int64 `json:"suspended"`
+}
+
 // AccountStatus defines model for AccountStatus.
 type AccountStatus string
 
 // AdminAccount defines model for AdminAccount.
 type AdminAccount struct {
-	CreatedAt time.Time        `json:"createdAt"`
-	Email     string           `json:"email"`
-	Id        uuid.UUID        `json:"id"`
-	Role      AdminAccountRole `json:"role"`
-	Status    AccountStatus    `json:"status"`
+	CreatedAt   time.Time        `json:"createdAt"`
+	DisplayName string           `json:"displayName"`
+	Email       string           `json:"email"`
+	Id          uuid.UUID        `json:"id"`
+	Role        AdminAccountRole `json:"role"`
+	Status      AccountStatus    `json:"status"`
 }
 
 // AdminAccountRole defines model for AdminAccount.Role.
@@ -317,6 +326,9 @@ type AdminAccountRole string
 // AdminAccountPage defines model for AdminAccountPage.
 type AdminAccountPage struct {
 	Accounts []AdminAccount `json:"accounts"`
+
+	// Counts How many accounts have each status.
+	Counts AccountCounts `json:"counts"`
 
 	// NextCursor Opaque; asks for the next page. Absent on the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
@@ -448,6 +460,9 @@ type UpdateAccountStatusRequestStatus string
 
 // ListAdminAccountsParams defines parameters for ListAdminAccounts.
 type ListAdminAccountsParams struct {
+	// Q Only the accounts whose name or email contains this text, whatever the case. Spaces around it are ignored; empty, it searches nothing.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
 	// Status Only the accounts with this status.
 	Status *AccountStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -615,6 +630,19 @@ func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *h
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListAdminAccountsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "status" -------------
 

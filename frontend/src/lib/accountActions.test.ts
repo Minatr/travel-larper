@@ -6,7 +6,7 @@ import { actionErrorKey, availableActions } from './accountActions.ts'
 const OWN_ID = 'own'
 
 function account(status: AdminAccount['status'], role: AdminAccount['role'] = 'user', id = 'other'): AdminAccount {
-  return { id, email: 'bob@example.com', status, role, createdAt: '2026-11-01T12:00:00Z' }
+  return { id, email: 'bob@example.com', displayName: 'Bob', status, role, createdAt: '2026-11-01T12:00:00Z' }
 }
 
 describe('availableActions', () => {
