@@ -28,8 +28,8 @@ export const MAP_STYLE_TIMEOUT_MS = 20_000
 /** Margin around a country framed, on the globe and on its map. */
 export const FRAME_PADDING_PX = 48
 
-/** What GlobePage passes to the country page in its outlet. */
-export type CountryOutletContext = {
+/** What GlobePage passes to the country page, to hand over between the globe and the map. */
+export type CountryTransition = {
   /** Whether the globe is still flying: the page waits for it to land. */
   flying: boolean
   /** Called once the page covers the globe. */
