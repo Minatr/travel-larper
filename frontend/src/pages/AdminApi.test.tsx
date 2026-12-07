@@ -68,7 +68,7 @@ describe('admin API section', () => {
     const router = renderAt('/admin/api')
 
     const card = await screen.findByRole('link', { name: 'Wikivoyage: see the detail' })
-    expect(within(card).getByText('Served from our memory').nextSibling).toHaveTextContent('40')
+    expect(within(card).getByText('From cache, no call').nextSibling).toHaveTextContent('40')
     expect(within(card).getByText('OK')).toBeInTheDocument()
     expect(within(card).getByText('No quota · slowed down: 0')).toBeInTheDocument()
     expect(
@@ -108,6 +108,23 @@ describe('admin API section', () => {
     expect(screen.getByText('210 ms')).toBeInTheDocument()
     expect(screen.getByText('25 %')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'All services' })).toHaveAttribute('href', '/admin/api')
+  })
+
+  it('tells when a slice was and its requests when its bar is tapped', async () => {
+    stubApi({ '/api/admin/api-usage/wikivoyage?period=24h': () => Response.json(detail) })
+    renderAt('/admin/api/wikivoyage')
+    await screen.findByRole('heading', { name: 'Wikivoyage' })
+
+    const columns = document.querySelectorAll('rect.fill-transparent')
+    expect(columns).toHaveLength(2)
+    fireEvent.pointerDown(columns[1]!)
+
+    // The card is drawn just after the chart.
+    const card = columns[1]!.closest('svg')!.nextElementSibling as HTMLElement
+    expect(card).toHaveTextContent('100 requests')
+    expect(within(card).getByText('From cache, no call').nextSibling).toHaveTextContent('66')
+    fireEvent.pointerDown(columns[1]!)
+    expect(columns[1]!.closest('svg')!.nextElementSibling).toBeNull()
   })
 
   it('shows no response time without a real call, and says when nothing failed', async () => {

@@ -33,9 +33,9 @@ const STAMP_COLORS: Record<AccountStatus, string> = {
  * account with its actions, and the next pages. The search is at the top of the sheet on a phone; on a computer the
  * same field is lifted to the end of the tabs' row.
  */
-export function AccountManager({ ownId }: { ownId: string }) {
+export function AccountManager({ ownId, initialFilter }: { ownId: string; initialFilter: AccountStatus | null }) {
   const { t } = useTranslation()
-  const { filter, setFilter, search, setSearch, state, updating, loadMore, apply } = useAccounts()
+  const { filter, setFilter, search, setSearch, state, updating, loadMore, apply } = useAccounts(initialFilter)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [approveError, setApproveError] = useState<ApiErrorCode | 'unreachable' | null>(null)
 

@@ -8,7 +8,7 @@ import { OutcomeSwatch, UsageBars } from '../components/UsageCharts.tsx'
 import { useAdminData } from '../hooks/useAdminData.ts'
 import { useApiPeriod } from '../hooks/useApiPeriod.ts'
 import { OUTCOMES, totalRequests } from '../lib/apiOutcomes.ts'
-import { axisLabels, percent, serviceName, serviceUse } from '../lib/apiUsageText.ts'
+import { axisLabels, sliceRange, percent, serviceName, serviceUse } from '../lib/apiUsageText.ts'
 import { timeAgo } from '../lib/relativeTime.ts'
 import { cn } from '../lib/utils.ts'
 import { type ApiServiceUsageDetail, isKnownApiService } from '../models/admin.ts'
@@ -86,6 +86,7 @@ function Detail({ detail }: { detail: ApiServiceUsageDetail }) {
             slices={detail.slices}
             height={150}
             labels={axisLabels(t, detail.period, new Date(), i18n.language)}
+            sliceLabel={(index) => sliceRange(detail.period, index, detail.slices.length, new Date(), i18n.language)}
           />
         </div>
       </section>

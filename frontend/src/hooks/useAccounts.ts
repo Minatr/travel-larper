@@ -29,11 +29,12 @@ const VERIFICATION_ERRORS: ApiErrorCode[] = ['two_factor_required', 'two_factor_
 export const SEARCH_DELAY_MS = 300
 
 /**
- * The accounts of the admin panel: the list, its status filter, its search, its next pages, and the actions on an
- * account. When the server says the two-factor verification expired, the panel goes back to the code screen.
+ * The accounts of the admin panel: the list, its status filter (`initialFilter` first, all by default), its search,
+ * its next pages, and the actions on an account. When the server says the two-factor verification expired, the panel
+ * goes back to the code screen.
  */
-export function useAccounts() {
-  const [filter, setFilter] = useState<AccountStatus | null>(null)
+export function useAccounts(initialFilter: AccountStatus | null = null) {
+  const [filter, setFilter] = useState<AccountStatus | null>(initialFilter)
   // What is typed, and what was last sent: the list follows the second, once the typing pauses.
   const [search, setSearch] = useState('')
   const [sentSearch, setSentSearch] = useState('')

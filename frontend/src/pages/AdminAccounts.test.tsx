@@ -61,7 +61,7 @@ function page(accounts: AdminAccount[], nextCursor?: string, counts?: AccountCou
 }
 
 function renderPanel() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/admin/accounts'] })
   render(<RouterProvider router={router} />)
 }
 

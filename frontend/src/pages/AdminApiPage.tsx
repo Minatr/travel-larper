@@ -8,7 +8,7 @@ import { OutcomeSwatch, UsageBars, UsageDonut } from '../components/UsageCharts.
 import { useAdminData } from '../hooks/useAdminData.ts'
 import { useApiPeriod } from '../hooks/useApiPeriod.ts'
 import { OUTCOMES } from '../lib/apiOutcomes.ts'
-import { axisLabels, serviceName, serviceUse } from '../lib/apiUsageText.ts'
+import { axisLabels, sliceRange, serviceName, serviceUse } from '../lib/apiUsageText.ts'
 import { cn } from '../lib/utils.ts'
 import type { ApiServiceUsage, ApiUsagePeriod } from '../models/admin.ts'
 import { fetchApiUsage } from '../services/apiUsage.ts'
@@ -105,7 +105,12 @@ function ServiceCard({ usage, period, alone }: { usage: ApiServiceUsage; period:
         </div>
         {alone && (
           <div className="sm:col-span-2 lg:col-span-1">
-            <UsageBars slices={usage.slices} height={150} labels={axisLabels(t, period, new Date(), i18n.language)} />
+            <UsageBars
+              slices={usage.slices}
+              height={150}
+              labels={axisLabels(t, period, new Date(), i18n.language)}
+              sliceLabel={(index) => sliceRange(period, index, usage.slices.length, new Date(), i18n.language)}
+            />
           </div>
         )}
       </div>

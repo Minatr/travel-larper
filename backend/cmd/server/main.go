@@ -146,6 +146,10 @@ func buildHandler(
 	}
 	apiUsageService := services.NewAPIUsageService(queries, apiUsagePeriods, time.Now)
 	apiUsageController := controllers.NewAPIUsageController(apiUsageService, logger)
+	overviewService := services.NewOverviewService(
+		queries, apiUsageService, config.AdminFailingServiceFailures, time.Now,
+	)
+	overviewController := controllers.NewOverviewController(overviewService, logger)
 
 	handlers := router.Controllers{
 		HealthController:       healthController,
@@ -156,6 +160,7 @@ func buildHandler(
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 		APIUsageController:     apiUsageController,
+		OverviewController:     overviewController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,

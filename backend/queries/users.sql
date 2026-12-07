@@ -90,3 +90,20 @@ SELECT id, email, display_name, status, role, created_at, status_changed_at FROM
 -- The number of accounts of each status; a status without any account has no row.
 SELECT status, count(*) AS accounts FROM users
 GROUP BY status;
+
+-- name: GetOldestPendingSignup :one
+-- When the account waiting the longest for approval signed up.
+SELECT created_at FROM users
+WHERE status = 'pending'
+ORDER BY created_at
+LIMIT 1;
+
+-- name: CountSignupsSince :one
+-- The accounts created after since; the admins, created by hand, do not count.
+SELECT count(*) FROM users
+WHERE role = 'user' AND created_at > sqlc.arg(since)::timestamptz;
+
+-- name: CountPendingAccounts :one
+-- How many accounts wait for approval.
+SELECT count(*) FROM users
+WHERE status = 'pending';

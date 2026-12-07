@@ -166,6 +166,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admins only. What needs an admin, and the last 24 hours at a glance.
+         * @description The accounts waiting for approval and the sign-up of the oldest one, the external services with many failures in the last 24 hours (from a threshold set on the server), and the sign-ups and requests of the last 24 hours.
+         */
+        get: operations["getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api-usage": {
         parameters: {
             query?: never;
@@ -356,6 +376,37 @@ export interface components {
              * @description The requests made by visitors who were not logged in.
              */
             visitorRequests: number;
+        };
+        AdminFailingService: {
+            service: string;
+            /**
+             * Format: int64
+             * @description Its failures in the last 24 hours.
+             */
+            failures: number;
+            lastError?: components["schemas"]["ApiLastError"];
+        };
+        AdminLastDay: {
+            /**
+             * Format: int64
+             * @description The accounts created in the last 24 hours, admins aside.
+             */
+            signups: number;
+            requests: components["schemas"]["ApiCallCounts"];
+        };
+        AdminOverview: {
+            /**
+             * Format: int64
+             * @description How many accounts wait for approval.
+             */
+            pendingAccounts: number;
+            /**
+             * Format: date-time
+             * @description When the oldest account waiting for approval signed up; absent when none waits.
+             */
+            oldestPendingSignupAt?: string;
+            failingServices: components["schemas"]["AdminFailingService"][];
+            lastDay: components["schemas"]["AdminLastDay"];
         };
         /** @description How many accounts have each status. */
         AccountCounts: {
@@ -686,6 +737,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
                 };
             };
             default: components["responses"]["Error"];

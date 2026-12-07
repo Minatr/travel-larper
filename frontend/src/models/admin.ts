@@ -18,8 +18,11 @@ export type AccountStatusChange = components['schemas']['UpdateAccountStatusRequ
 /** What an admin can do to an account; unblocking needs a two-factor code. */
 export type AccountAction = 'approve' | 'refuse' | 'suspend' | 'unblock'
 
-/** The sections of the admin panel, in the order of its bar: each one is also the end of its URL (/admin/accounts). */
-export const ADMIN_SECTIONS = ['accounts', 'api'] as const
+/**
+ * The sections of the admin panel, in the order of its bar: each one is also the end of its URL (/admin/accounts),
+ * but the overview, the panel's landing page, at /admin.
+ */
+export const ADMIN_SECTIONS = ['overview', 'accounts', 'api'] as const
 
 /** A section of the admin panel. */
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
@@ -58,3 +61,9 @@ export type ApiServiceName = (typeof API_SERVICE_NAMES)[number]
 export function isKnownApiService(service: string): service is ApiServiceName {
   return (API_SERVICE_NAMES as readonly string[]).includes(service)
 }
+
+/** What needs an admin, and the last 24 hours at a glance. */
+export type AdminOverview = components['schemas']['AdminOverview']
+
+/** A service with many failures in the last 24 hours. */
+export type AdminFailingService = components['schemas']['AdminFailingService']

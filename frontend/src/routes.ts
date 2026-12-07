@@ -3,14 +3,14 @@
  * Layout, in its <Outlet />. A new page is one more entry in `children`, e.g.
  * `{ path: 'trips', Component: TripsPage }`.
  */
-import { redirect, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
-import { ADMIN_PATH } from './models/auth.ts'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AdminAccountsPage } from './pages/AdminAccountsPage.tsx'
 import { AdminApiPage } from './pages/AdminApiPage.tsx'
 import { AdminApiServicePage } from './pages/AdminApiServicePage.tsx'
+import { AdminOverviewPage } from './pages/AdminOverviewPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
@@ -44,8 +44,7 @@ export const routes: RouteObject[] = [
         path: 'admin',
         Component: AdminPage,
         children: [
-          // TODO(TL-66): the overview becomes the landing page.
-          { index: true, loader: () => redirect(`${ADMIN_PATH}/accounts`) },
+          { index: true, Component: AdminOverviewPage },
           { path: 'accounts', Component: AdminAccountsPage },
           { path: 'api', Component: AdminApiPage },
           { path: 'api/:service', Component: AdminApiServicePage },

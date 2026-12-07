@@ -226,6 +226,25 @@ paths:
                 $ref: "#/components/schemas/AdminAccount"
         default:
           $ref: "#/components/responses/Error"
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      summary: Admins only. What needs an admin, and the last 24 hours at a glance.
+      description: >-
+        The accounts waiting for approval and the sign-up of the oldest one, the external services with many failures in the last 24
+        hours (from a threshold set on the server), and the sign-ups and requests of the last 24 hours.
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+        default:
+          $ref: "#/components/responses/Error"
   /admin/api-usage:
     get:
       operationId: listAPIUsage
@@ -587,6 +606,46 @@ components:
           type: integer
           format: int64
           description: The requests made by visitors who were not logged in.
+    AdminFailingService:
+      type: object
+      required: [service, failures]
+      properties:
+        service:
+          type: string
+        failures:
+          type: integer
+          format: int64
+          description: Its failures in the last 24 hours.
+        lastError:
+          $ref: "#/components/schemas/ApiLastError"
+    AdminLastDay:
+      type: object
+      required: [signups, requests]
+      properties:
+        signups:
+          type: integer
+          format: int64
+          description: The accounts created in the last 24 hours, admins aside.
+        requests:
+          $ref: "#/components/schemas/ApiCallCounts"
+    AdminOverview:
+      type: object
+      required: [pendingAccounts, failingServices, lastDay]
+      properties:
+        pendingAccounts:
+          type: integer
+          format: int64
+          description: How many accounts wait for approval.
+        oldestPendingSignupAt:
+          type: string
+          format: date-time
+          description: When the oldest account waiting for approval signed up; absent when none waits.
+        failingServices:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminFailingService"
+        lastDay:
+          $ref: "#/components/schemas/AdminLastDay"
     AccountCounts:
       type: object
       description: How many accounts have each status.

@@ -379,6 +379,35 @@ type AdminAccountPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// AdminFailingService defines model for AdminFailingService.
+type AdminFailingService struct {
+	// Failures Its failures in the last 24 hours.
+	Failures  int64         `json:"failures"`
+	LastError *ApiLastError `json:"lastError,omitempty"`
+	Service   string        `json:"service"`
+}
+
+// AdminLastDay defines model for AdminLastDay.
+type AdminLastDay struct {
+	// Requests Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Requests ApiCallCounts `json:"requests"`
+
+	// Signups The accounts created in the last 24 hours, admins aside.
+	Signups int64 `json:"signups"`
+}
+
+// AdminOverview defines model for AdminOverview.
+type AdminOverview struct {
+	FailingServices []AdminFailingService `json:"failingServices"`
+	LastDay         AdminLastDay          `json:"lastDay"`
+
+	// OldestPendingSignupAt When the oldest account waiting for approval signed up; absent when none waits.
+	OldestPendingSignupAt *time.Time `json:"oldestPendingSignupAt,omitempty"`
+
+	// PendingAccounts How many accounts wait for approval.
+	PendingAccounts int64 `json:"pendingAccounts"`
+}
+
 // ApiCallCounts Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
 type ApiCallCounts struct {
 	CacheHit    int64 `json:"cacheHit"`
@@ -635,6 +664,9 @@ type ServerInterface interface {
 	// GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
 	// (GET /admin/api-usage/{service})
 	GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams)
+	// GetAdminOverview Admins only. What needs an admin, and the last 24 hours at a glance.
+	// (GET /admin/overview)
+	GetAdminOverview(w http.ResponseWriter, r *http.Request)
 	// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
@@ -686,6 +718,12 @@ func (_ Unimplemented) ListAPIUsage(w http.ResponseWriter, r *http.Request, para
 // GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
 // (GET /admin/api-usage/{service})
 func (_ Unimplemented) GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminOverview Admins only. What needs an admin, and the last 24 hours at a glance.
+// (GET /admin/overview)
+func (_ Unimplemented) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -836,6 +874,20 @@ func (siw *ServerInterfaceWrapper) GetAPIServiceUsage(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAPIServiceUsage(w, r, service, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOverview(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1273,6 +1325,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/overview", wrapper.GetAdminOverview)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/api-usage", wrapper.ListAPIUsage)

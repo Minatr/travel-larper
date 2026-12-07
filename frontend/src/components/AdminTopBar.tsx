@@ -4,6 +4,7 @@ import { Link, NavLink } from 'react-router'
 
 import { cn } from '../lib/utils.ts'
 import { ADMIN_SECTIONS } from '../models/admin.ts'
+import { ADMIN_PATH } from '../models/auth.ts'
 
 /**
  * Top of the admin panel: the way back to the globe, the title, and the sections once the panel is open. The account
@@ -44,7 +45,9 @@ function AdminSections() {
       {ADMIN_SECTIONS.map((section) => (
         <NavLink
           key={section}
-          to={section}
+          to={section === 'overview' ? ADMIN_PATH : `${ADMIN_PATH}/${section}`}
+          // The overview's URL starts every other one: it is current on its own URL only.
+          end={section === 'overview'}
           className={({ isActive }) =>
             cn(
               'relative flex min-h-11 shrink-0 items-center px-3.5 text-[0.9375rem] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',

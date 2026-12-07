@@ -159,6 +159,7 @@
     "sealed": "Sealed",
     "sections": {
       "label": "Sections",
+      "overview": "Overview",
       "accounts": "Accounts",
       "api": "API"
     },
@@ -287,14 +288,16 @@
         "now": "now",
         "today": "today"
       },
+      "sliceRequests_one": "{{formatted}} request",
+      "sliceRequests_other": "{{formatted}} requests",
       "outcomes": {
         "ok": {
           "label": "Successful calls",
           "hint": "The service was asked and answered."
         },
         "cacheHit": {
-          "label": "Served from our memory",
-          "hint": "Asked recently: our server answered itself, without calling the service. Does not count in its quota."
+          "label": "From cache, no call",
+          "hint": "Asked recently: our server answered with its saved copy, without calling the service. Does not count in its quota."
         },
         "rateLimited": {
           "label": "Slowed down by the service",
@@ -352,6 +355,27 @@
         "visitors": "Requests from visitors not logged in",
         "visitorsHint": "the rest comes from accounts"
       }
+    },
+    "overview": {
+      "loading": "Loading…",
+      "loadFailed": "The overview could not be loaded. Please try again.",
+      "toDo": "To do",
+      "items": "Items: {{items}}",
+      "nothingToDo": "Nothing to do",
+      "allGood": "All is well.",
+      "pendingTitle": "Accounts to approve: {{pending}}",
+      "oldestPending": "The oldest signed up {{when}}",
+      "openPending": "Open",
+      "failingTitle": "{{name}}: {{failures}} failures in 24 h",
+      "seeService": "See",
+      "lastDay": "Last 24 hours",
+      "sliding": "on a rolling basis",
+      "accountsGroup": "Accounts",
+      "signups": "sign-ups",
+      "servicesGroup": "External services",
+      "requests": "requests",
+      "fromCache": "from cache, no call",
+      "failures": "failures"
     }
   },
   "account": {

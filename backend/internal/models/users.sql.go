@@ -95,6 +95,32 @@ func (q *Queries) CountAccountsByStatus(ctx context.Context) ([]CountAccountsByS
 	return items, nil
 }
 
+const countPendingAccounts = `-- name: CountPendingAccounts :one
+SELECT count(*) FROM users
+WHERE status = 'pending'
+`
+
+// How many accounts wait for approval.
+func (q *Queries) CountPendingAccounts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingAccounts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSignupsSince = `-- name: CountSignupsSince :one
+SELECT count(*) FROM users
+WHERE role = 'user' AND created_at > $1::timestamptz
+`
+
+// The accounts created after since; the admins, created by hand, do not count.
+func (q *Queries) CountSignupsSince(ctx context.Context, since time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, countSignupsSince, since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, display_name, role, status)
 VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
@@ -178,6 +204,21 @@ func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getOldestPendingSignup = `-- name: GetOldestPendingSignup :one
+SELECT created_at FROM users
+WHERE status = 'pending'
+ORDER BY created_at
+LIMIT 1
+`
+
+// When the account waiting the longest for approval signed up.
+func (q *Queries) GetOldestPendingSignup(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getOldestPendingSignup)
+	var created_at time.Time
+	err := row.Scan(&created_at)
+	return created_at, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one

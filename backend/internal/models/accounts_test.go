@@ -225,3 +225,39 @@ func TestFindUserByID(t *testing.T) {
 		t.Fatalf("FindUserByID(unknown) = %v, %v, want false, nil", found, err)
 	}
 }
+
+func TestOverviewQueries(t *testing.T) {
+	pool := newMigratedPool(t)
+	queries := models.New(pool)
+	ctx := context.Background()
+
+	if _, found, err := queries.FindOldestPendingSignup(ctx); err != nil || found {
+		t.Fatalf("oldest pending signup found = %v, %v, want none in an empty table", found, err)
+	}
+	for _, email := range []string{"first@example.com", "second@example.com"} {
+		if _, err := queries.CreateUser(ctx, models.CreateUserParams{Email: email, PasswordHash: "hash"}); err != nil {
+			t.Fatalf("create user: %v", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	first, err := queries.GetUserByEmail(ctx, "first@example.com")
+	if err != nil {
+		t.Fatalf("get first@example.com: %v", err)
+	}
+	const age = "UPDATE users SET created_at = now() - interval '2 days' WHERE id = $1"
+	if _, err := pool.Exec(ctx, age, first.ID); err != nil {
+		t.Fatalf("age first@example.com: %v", err)
+	}
+
+	oldest, found, err := queries.FindOldestPendingSignup(ctx)
+	if err != nil || !found || !oldest.Before(time.Now().Add(-47*time.Hour)) {
+		t.Fatalf("oldest pending signup = %v, %v, %v, want the first account's, two days ago", oldest, found, err)
+	}
+	if pending, err := queries.CountPendingAccounts(ctx); err != nil || pending != 2 {
+		t.Fatalf("pending accounts = %d, %v, want both", pending, err)
+	}
+	signups, err := queries.CountSignupsSince(ctx, time.Now().Add(-24*time.Hour))
+	if err != nil || signups != 1 {
+		t.Fatalf("signups in 24 hours = %d, %v, want the second account only", signups, err)
+	}
+}

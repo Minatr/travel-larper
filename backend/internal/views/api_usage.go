@@ -29,14 +29,21 @@ func NewAPIServiceUsageDetail(period string, detail services.ServiceUsageDetail)
 	for i, kind := range detail.ErrorKinds {
 		response.ErrorKinds[i] = api.ApiErrorKindCount{Kind: api.ApiErrorKind(kind.Kind), Calls: kind.Calls}
 	}
-	if last := detail.LastError; last != nil {
-		response.LastError = &api.ApiLastError{At: last.At.UTC(), Kind: api.ApiErrorKind(last.Kind)}
-		if last.HTTPStatus != 0 {
-			status := last.HTTPStatus
-			response.LastError.HttpStatus = &status
-		}
-	}
+	response.LastError = newAPILastError(detail.LastError)
 	response.MedianMs, response.SlowMs = detail.MedianMs, detail.SlowMs
+	return response
+}
+
+// newAPILastError builds the last failure of a service, nil without any; its status only when the service answered.
+func newAPILastError(last *services.LastAPIError) *api.ApiLastError {
+	if last == nil {
+		return nil
+	}
+	response := &api.ApiLastError{At: last.At.UTC(), Kind: api.ApiErrorKind(last.Kind)}
+	if last.HTTPStatus != 0 {
+		status := last.HTTPStatus
+		response.HttpStatus = &status
+	}
 	return response
 }
 

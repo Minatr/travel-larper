@@ -83,16 +83,13 @@ describe('AdminPage', () => {
     expect(router.state.location.search).toBe('?redirect=%2Fadmin%2Faccounts')
   })
 
-  it('opens on a section, with its sections bar and the way back to the globe', async () => {
-    stubApi([adminWith('verified')], {
-      '/api/admin/users': () =>
-        Response.json({ accounts: [], counts: { pending: 0, active: 0, suspended: 0, refused: 0 } }),
-    })
-    const router = renderAt('/admin')
+  it('opens on the overview, with its sections bar and the way back to the globe', async () => {
+    stubApi([adminWith('verified')])
+    renderAt('/admin')
 
     const sections = await screen.findByRole('navigation', { name: 'Sections' })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/accounts'))
-    expect(within(sections).getByRole('link', { name: 'Accounts' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Accounts' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
   })
 

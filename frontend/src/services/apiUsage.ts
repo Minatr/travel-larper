@@ -1,4 +1,4 @@
-import type { ApiServiceUsageDetail, ApiUsageList, ApiUsagePeriod } from '../models/admin.ts'
+import type { AdminOverview, ApiServiceUsageDetail, ApiUsageList, ApiUsagePeriod } from '../models/admin.ts'
 import type { ApiErrorCode } from '../models/error.ts'
 import { readErrorCode } from './apiError.ts'
 
@@ -19,6 +19,11 @@ export async function fetchApiServiceUsage(
   signal: AbortSignal,
 ): Promise<AdminResult<ApiServiceUsageDetail>> {
   return read(`${API_USAGE_URL}/${encodeURIComponent(service)}?period=${period}`, signal)
+}
+
+/** Calls GET /api/admin/overview; throws only if the API is unreachable. */
+export async function fetchAdminOverview(signal: AbortSignal): Promise<AdminResult<AdminOverview>> {
+  return read('/api/admin/overview', signal)
 }
 
 async function read<T>(url: string, signal: AbortSignal): Promise<AdminResult<T>> {

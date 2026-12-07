@@ -159,6 +159,7 @@
     "sealed": "Scellé",
     "sections": {
       "label": "Sections",
+      "overview": "Aperçu",
       "accounts": "Comptes",
       "api": "API"
     },
@@ -287,14 +288,16 @@
         "now": "maintenant",
         "today": "aujourd'hui"
       },
+      "sliceRequests_one": "{{formatted}} requête",
+      "sliceRequests_other": "{{formatted}} requêtes",
       "outcomes": {
         "ok": {
           "label": "Appels réussis",
           "hint": "Le service a été interrogé et a répondu."
         },
         "cacheHit": {
-          "label": "Servies par notre mémoire",
-          "hint": "Déjà demandé récemment : notre serveur a répondu lui-même, sans appeler le service. Ne compte pas dans son quota."
+          "label": "Depuis le cache, sans appel",
+          "hint": "Déjà demandé récemment : notre serveur a répondu avec sa copie, sans appeler le service. Ne compte pas dans son quota."
         },
         "rateLimited": {
           "label": "Freinées par le service",
@@ -352,6 +355,27 @@
         "visitors": "Requêtes de visiteurs non connectés",
         "visitorsHint": "le reste vient de comptes"
       }
+    },
+    "overview": {
+      "loading": "Chargement…",
+      "loadFailed": "Impossible de charger l'aperçu. Réessaie.",
+      "toDo": "À traiter",
+      "items": "Points : {{items}}",
+      "nothingToDo": "Rien à traiter",
+      "allGood": "Tout va bien.",
+      "pendingTitle": "Comptes à valider : {{pending}}",
+      "oldestPending": "Le plus ancien s'est inscrit {{when}}",
+      "openPending": "Ouvrir",
+      "failingTitle": "{{name}} : {{failures}} échecs en 24 h",
+      "seeService": "Voir",
+      "lastDay": "Dernières 24 h",
+      "sliding": "en continu",
+      "accountsGroup": "Comptes",
+      "signups": "inscriptions",
+      "servicesGroup": "Services externes",
+      "requests": "requêtes",
+      "fromCache": "depuis le cache, sans appel",
+      "failures": "échecs"
     }
   },
   "account": {
