@@ -4,16 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 
 import { AuthAlt, AuthError, AuthField, AuthLink, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
-import type { AuthLinkState } from '../components/AccountButton.tsx'
 import { AuthOverlay } from '../components/AuthOverlay.tsx'
 import { type LoginFailure, useLogin } from '../hooks/useLogin.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
+import { linkStateOver } from '../lib/authLinkState.ts'
 
-/** Login page, over the globe; opens the page given by `?redirect=` once logged in. */
+/** Login page, over the globe or a country page; opens the page given by `?redirect=` once logged in. */
 export function LoginPage() {
   const { t } = useTranslation()
   const { state, submit } = useLogin()
   // Kept on the sign-up link, so ?redirect= survives a detour to sign up.
   const { search } = useLocation()
+  // And the country page behind the tag, so it stays there.
+  const over = useShownCountry()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [forgotShown, setForgotShown] = useState(false)
@@ -71,7 +74,7 @@ export function LoginPage() {
       <AuthAlt>
         {t('login.noAccount')}{' '}
         {/* Replacing the page: closing the sign-up page goes back to where the login started. */}
-        <AuthLink to={{ pathname: '/register', search }} state={{ turn: true } satisfies AuthLinkState} replace>
+        <AuthLink to={{ pathname: '/register', search }} state={linkStateOver(over, { turn: true })} replace>
           {t('login.registerLink')}
         </AuthLink>
       </AuthAlt>

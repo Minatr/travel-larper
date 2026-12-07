@@ -5,10 +5,11 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 
 import { AuthAlt, AuthError, AuthField, AuthLink, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
-import type { AuthLinkState } from '../components/AccountButton.tsx'
 import { AuthOverlay } from '../components/AuthOverlay.tsx'
 import { Stamp } from '../components/Stamp.tsx'
 import { type RegisterFailure, type RegisterState, useRegister } from '../hooks/useRegister.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
+import { type AuthLinkState, linkStateOver } from '../lib/authLinkState.ts'
 import {
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_MIN_LENGTH,
@@ -17,12 +18,9 @@ import {
   type RegisterRequest,
 } from '../models/auth.ts'
 
-/** Link state turning the tag round, from this page to the login page. */
-const TURN: AuthLinkState = { turn: true }
-
 /**
- * Sign-up page, over the globe: the form, then the pending account, shown again on this browser until another account
- * is wanted.
+ * Sign-up page, over the globe or a country page: the form, then the pending account, shown again on this browser
+ * until another account is wanted.
  */
 export function RegisterPage() {
   const { t } = useTranslation()
@@ -39,10 +37,16 @@ export function RegisterPage() {
   )
 }
 
+// Link state turning the tag round, from this page to the login page, over the same country page if there is one.
+function useTurnState(): AuthLinkState {
+  return linkStateOver(useShownCountry(), { turn: true })
+}
+
 function RegisterSuccess({ email, onStartOver }: { email: string; onStartOver: () => void }) {
   const { t } = useTranslation()
   // ?redirect= from the login page, handed back to it.
   const { search } = useLocation()
+  const turn = useTurnState()
 
   return (
     <>
@@ -59,7 +63,7 @@ function RegisterSuccess({ email, onStartOver }: { email: string; onStartOver: (
         <Link to="/">{t('register.success.backToGlobe')}</Link>
       </AuthSubmit>
       <AuthAlt>
-        <AuthLink to={{ pathname: '/login', search }} state={TURN} replace>
+        <AuthLink to={{ pathname: '/login', search }} state={turn} replace>
           {t('register.success.login')}
         </AuthLink>
       </AuthAlt>
@@ -81,6 +85,7 @@ function RegisterForm({
   const { t } = useTranslation()
   // Kept on the login links, so ?redirect= survives the detour.
   const { search } = useLocation()
+  const turn = useTurnState()
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -146,7 +151,7 @@ function RegisterForm({
           // The account exists: logging in shows whether it is still pending.
           <AuthError>
             {t('register.errors.emailTaken')}{' '}
-            <AuthLink to={{ pathname: '/login', search }} state={TURN} replace>
+            <AuthLink to={{ pathname: '/login', search }} state={turn} replace>
               {t('register.errors.emailTakenLink')}
             </AuthLink>
           </AuthError>
@@ -159,7 +164,7 @@ function RegisterForm({
       </form>
       <AuthAlt>
         {t('register.hasAccount')}{' '}
-        <AuthLink to={{ pathname: '/login', search }} state={TURN} replace>
+        <AuthLink to={{ pathname: '/login', search }} state={turn} replace>
           {t('register.loginLink')}
         </AuthLink>
       </AuthAlt>

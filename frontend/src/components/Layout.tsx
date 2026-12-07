@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useMatch } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
 import { cn } from '../lib/utils.ts'
 import { AccountButton } from './AccountButton.tsx'
 import { AuthProvider } from './AuthProvider.tsx'
@@ -14,7 +15,8 @@ import { HeaderContext } from './headerContext.ts'
  * button. No language switch: a visitor gets the browser's language, a user will pick it in the profile (TL-25). Text
  * pages leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the
  * home page, the search takes its corner, and a country page has its own way back. Nor any account on a country page:
- * its name takes the whole row. A page can also hide all the labels (HeaderContext).
+ * its name takes the whole row; nor on a tag over it, which already is the login. A page can also hide all the labels
+ * (HeaderContext).
  */
 export function Layout() {
   const { t } = useTranslation()
@@ -27,7 +29,8 @@ export function Layout() {
   const onGlobe = onGlobeHome || onCountryPage
   const [hiddenByPage, setHiddenByPage] = useState(false)
   const logoGone = onGlobe || hiddenByPage
-  const accountGone = onCountryPage || hiddenByPage
+  // On a country page, or on a tag over one (useShownCountry).
+  const accountGone = useShownCountry() !== null || hiddenByPage
   // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would
   // only clash with the background. On a phone it stays, above the tag.
   const logoGoneOnComputer = onLogin || onRegister || onAccount
