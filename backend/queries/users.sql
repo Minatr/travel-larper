@@ -47,28 +47,63 @@ WITH reset AS (
 SELECT id FROM reset;
 
 -- name: ListAccounts :many
--- Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
--- that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
--- whether a next page exists.
-SELECT id, email, status, role, created_at FROM users
+-- Grouped by status (pending, active, suspended, refused: status_order 3 to 0), the newest first in each group. Keyset
+-- paging: with a cursor, only the accounts after it in this order, so that accounts changing status meanwhile do not
+-- shift the next page. row_limit is one more than a page, to tell
+-- whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller; case and accents
+-- aside. unaccent and its dictionary are named with their schema: the tests' search_path holds only their own schema,
+-- and the one-argument unaccent looks its dictionary up there.
+SELECT id, email, display_name, status, role, created_at, status_changed_at,
+  (CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END)::int AS status_order
+FROM users
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
   AND (
-    NOT sqlc.arg(has_cursor)::boolean
-    OR ((status = 'pending'), created_at, id)
-      < (sqlc.arg(after_pending)::boolean, sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
+    sqlc.narg(search)::text IS NULL
+    OR public.unaccent('public.unaccent', email)
+      ILIKE '%' || public.unaccent('public.unaccent', sqlc.narg(search)) || '%'
+    OR public.unaccent('public.unaccent', display_name)
+      ILIKE '%' || public.unaccent('public.unaccent', sqlc.narg(search)) || '%'
   )
-ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
+  AND (
+    NOT sqlc.arg(has_cursor)::boolean
+    OR ((CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END), created_at, id)
+      < (sqlc.arg(after_status_order)::int, sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
+  )
+ORDER BY status_order DESC, created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit)::bigint;
 
 -- name: ChangeAccountStatus :one
 -- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
 -- closed in the same statement when asked: both happen or neither does.
 WITH changed AS (
-  UPDATE users SET status = sqlc.arg(to_status), updated_at = now()
+  UPDATE users SET status = sqlc.arg(to_status), status_changed_at = now(), updated_at = now()
   WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
-  RETURNING users.id, users.email, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at,
+    users.status_changed_at
 ), closed AS (
   DELETE FROM sessions
   WHERE sqlc.arg(close_sessions)::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, status, role, created_at FROM changed;
+SELECT id, email, display_name, status, role, created_at, status_changed_at FROM changed;
+
+-- name: CountAccountsByStatus :many
+-- The number of accounts of each status; a status without any account has no row.
+SELECT status, count(*) AS accounts FROM users
+GROUP BY status;
+
+-- name: GetOldestPendingSignup :one
+-- When the account waiting the longest for approval signed up.
+SELECT created_at FROM users
+WHERE status = 'pending'
+ORDER BY created_at
+LIMIT 1;
+
+-- name: CountSignupsSince :one
+-- The accounts created after since; the admins, created by hand, do not count.
+SELECT count(*) FROM users
+WHERE role = 'user' AND created_at > sqlc.arg(since)::timestamptz;
+
+-- name: CountPendingAccounts :one
+-- How many accounts wait for approval.
+SELECT count(*) FROM users
+WHERE status = 'pending';

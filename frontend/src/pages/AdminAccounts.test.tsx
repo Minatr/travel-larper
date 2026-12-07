@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { AdminAccount } from '../models/admin.ts'
+import type { AccountCounts, AdminAccount } from '../models/admin.ts'
 import type { CurrentUser } from '../models/auth.ts'
 import { routes } from '../routes.ts'
 
@@ -19,7 +19,16 @@ const admin: CurrentUser = {
 }
 
 function account(email: string, status: AdminAccount['status'], role: AdminAccount['role'] = 'user'): AdminAccount {
-  return { id: `id-${email.split('@')[0]}`, email, status, role, createdAt: '2026-11-01T12:00:00Z' }
+  const name = email.split('@')[0]
+  return {
+    id: `id-${name}`,
+    email,
+    displayName: name,
+    status,
+    role,
+    createdAt: '2026-11-01T12:00:00Z',
+    statusChangedAt: '2026-11-20T12:00:00Z',
+  }
 }
 
 const pendingUser = account('pending@example.com', 'pending')
@@ -40,12 +49,19 @@ function stubApi(answers: Record<string, () => Response | Promise<Response>>) {
   return fetchMock
 }
 
-function page(accounts: AdminAccount[], nextCursor?: string) {
-  return () => Response.json({ accounts, nextCursor })
+// The counts follow the accounts of the page, unless given.
+function page(accounts: AdminAccount[], nextCursor?: string, counts?: AccountCounts) {
+  const counted = counts ?? {
+    pending: accounts.filter((item) => item.status === 'pending').length,
+    active: accounts.filter((item) => item.status === 'active').length,
+    suspended: accounts.filter((item) => item.status === 'suspended').length,
+    refused: accounts.filter((item) => item.status === 'refused').length,
+  }
+  return () => Response.json({ accounts, nextCursor, counts: counted })
 }
 
 function renderPanel() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/admin/accounts'] })
   render(<RouterProvider router={router} />)
 }
 
@@ -71,7 +87,9 @@ describe('admin accounts', () => {
     expect((await card('other-admin@example.com')).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Unblock',
     ])
+    // One's own account: no action, said as such.
     expect((await card('admin@example.com')).queryAllByRole('button')).toEqual([])
+    expect((await card('admin@example.com')).getByText('Your account')).toBeInTheDocument()
   })
 
   it('approves a pending account at once', async () => {
@@ -120,7 +138,7 @@ describe('admin accounts', () => {
     fireEvent.change(within(dialog).getByLabelText('Code from the app'), { target: { value: '123456' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unblock' }))
 
-    await screen.findByText('Active')
+    expect(await (await card('other-admin@example.com')).findByText('Active')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/admin/users/${suspendedAdmin.id}/unblock`,
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: '123456' }) }),
@@ -139,10 +157,50 @@ describe('admin accounts', () => {
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument()
     expect(screen.getByText('active@example.com')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pending' }))
-    await screen.findByRole('button', { name: 'Approve' })
-    expect(screen.queryByText('active@example.com')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /^To approve/ }))
+    // The previous list stays, faded, until the filtered one comes.
+    await waitFor(() => expect(screen.queryByText('active@example.com')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/users?status=pending')
+  })
+
+  it('dates a suspended or refused account from its change of status, the others from their sign-up', async () => {
+    stubApi({ [FIRST_PAGE]: page([pendingUser, suspendedAdmin]) })
+    renderPanel()
+
+    expect(await (await card('pending@example.com')).findByText('Signed up on Nov 1')).toBeInTheDocument()
+    expect((await card('other-admin@example.com')).getByText('Suspended on Nov 20')).toBeInTheDocument()
+  })
+
+  it('shows the counts by status on the tabs, and moves one on an approval', async () => {
+    stubApi({
+      [FIRST_PAGE]: page([pendingUser], undefined, { pending: 3, active: 6, suspended: 1, refused: 0 }),
+      [`/api/admin/users/${pendingUser.id}`]: () => Response.json({ ...pendingUser, status: 'active' }),
+    })
+    renderPanel()
+
+    expect(await screen.findByRole('tab', { name: 'All 10' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'To approve 3' })).toBeInTheDocument()
+    fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
+
+    expect(await screen.findByRole('tab', { name: 'To approve 2' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Active 7' })).toBeInTheDocument()
+  })
+
+  it('searches by name or email once the typing pauses, and says when nothing matches', async () => {
+    const fetchMock = stubApi({
+      [FIRST_PAGE]: page([pendingUser, activeUser]),
+      '/api/admin/users?q=nobody': page([], undefined, { pending: 1, active: 1, suspended: 0, refused: 0 }),
+    })
+    renderPanel()
+    await screen.findByText('pending@example.com')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search an account' }), { target: { value: ' nobody ' } })
+
+    expect(await screen.findByText('No match')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/admin/users?q=nobody')
+    // Typed once, asked once: no request per letter.
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('q='))).toHaveLength(1)
   })
 
   it('keeps an approval made while the next page loads, without listing the account twice', async () => {
@@ -158,7 +216,12 @@ describe('admin accounts', () => {
     fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
     await (await card('pending@example.com')).findByRole('button', { name: 'Suspend' })
     // Approved meanwhile, the account now sorts after the cursor: the next page brings it again.
-    answerNextPage(Response.json({ accounts: [{ ...pendingUser, status: 'active' }, activeUser] }))
+    answerNextPage(
+      Response.json({
+        accounts: [{ ...pendingUser, status: 'active' }, activeUser],
+        counts: { pending: 0, active: 2, suspended: 0, refused: 0 },
+      }),
+    )
 
     expect(await screen.findByText('active@example.com')).toBeInTheDocument()
     expect(screen.getAllByText('pending@example.com')).toHaveLength(1)

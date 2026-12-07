@@ -22,7 +22,7 @@ import (
 
 type fakeAccountManager struct {
 	err        error
-	gotStatus  *string
+	gotFilter  services.AccountFilter
 	gotCursor  string
 	gotChange  string
 	gotCode    string
@@ -30,20 +30,27 @@ type fakeAccountManager struct {
 }
 
 var testAccount = services.Account{
-	ID:        uuid.New(),
-	Email:     "bob@example.com",
-	Status:    "active",
-	Role:      "user",
-	CreatedAt: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+	ID:              uuid.New(),
+	Email:           "bob@example.com",
+	DisplayName:     "Bob",
+	Status:          "active",
+	Role:            "user",
+	CreatedAt:       time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+	StatusChangedAt: time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC),
 }
 
 func (m *fakeAccountManager) List(
 	_ context.Context,
-	status *string,
+	filter services.AccountFilter,
 	cursor string,
-) ([]services.Account, string, error) {
-	m.gotStatus, m.gotCursor = status, cursor
-	return []services.Account{testAccount}, "next", m.err
+) (services.AccountPage, error) {
+	m.gotFilter, m.gotCursor = filter, cursor
+	page := services.AccountPage{
+		Accounts:   []services.Account{testAccount},
+		NextCursor: "next",
+		Counts:     services.AccountCounts{Pending: 2, Active: 7, Suspended: 1},
+	}
+	return page, m.err
 }
 
 func (m *fakeAccountManager) ChangeStatus(
@@ -81,6 +88,9 @@ func sendAccountAdmin(manager *fakeAccountManager, method, target, body string) 
 		if cursor := r.URL.Query().Get("cursor"); cursor != "" {
 			params.Cursor = &cursor
 		}
+		if search := r.URL.Query().Get("q"); search != "" {
+			params.Q = &search
+		}
 		controller.ListAdminAccounts(w, r, params)
 	})
 	protected.Patch("/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -99,14 +109,15 @@ func sendAccountAdmin(manager *fakeAccountManager, method, target, body string) 
 func TestAccountAdminControllerList(t *testing.T) {
 	manager := &fakeAccountManager{}
 
-	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?status=pending&cursor=previous", "")
+	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?status=pending&cursor=previous&q=lea", "")
 
-	if recorder.Code != http.StatusOK || manager.gotStatus == nil || *manager.gotStatus != "pending" ||
-		manager.gotCursor != "previous" {
+	filter := manager.gotFilter
+	if recorder.Code != http.StatusOK || filter.Status == nil || *filter.Status != "pending" ||
+		filter.Search != "lea" || manager.gotCursor != "previous" {
 		t.Fatalf(
-			"status %d, filter %v, cursor %q, want 200, pending, previous",
+			"status %d, filter %+v, cursor %q, want 200, pending, lea, previous",
 			recorder.Code,
-			manager.gotStatus,
+			filter,
 			manager.gotCursor,
 		)
 	}
@@ -117,10 +128,26 @@ func TestAccountAdminControllerList(t *testing.T) {
 	accounts, _ := body["accounts"].([]any)
 	account, _ := accounts[0].(map[string]any)
 	// Exactly the public fields: no password hash nor two-factor secret.
-	if body["nextCursor"] != "next" || len(account) != 5 || account["email"] != testAccount.Email ||
-		account["createdAt"] != "2026-11-01T12:00:00Z" {
+	if body["nextCursor"] != "next" || len(account) != 7 || account["email"] != testAccount.Email ||
+		account["displayName"] != "Bob" || account["createdAt"] != "2026-11-01T12:00:00Z" ||
+		account["statusChangedAt"] != "2026-11-02T09:30:00Z" {
 		t.Fatalf("body = %v, want one public account and the next cursor", body)
 	}
+	counts, _ := body["counts"].(map[string]any)
+	if counts["pending"] != 2.0 || counts["active"] != 7.0 || counts["suspended"] != 1.0 || counts["refused"] != 0.0 {
+		t.Fatalf("counts = %v, want 2 pending, 7 active, 1 suspended, 0 refused", body["counts"])
+	}
+}
+
+func TestAccountAdminControllerListRejectsAnInvalidSearch(t *testing.T) {
+	manager := &fakeAccountManager{err: services.ErrInvalidAccountSearch}
+
+	recorder := sendAccountAdmin(manager, http.MethodGet, "/admin/users?q=far-too-long", "")
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
+	}
+	assertErrorBody(t, recorder, api.ErrorCodeInvalidParameter)
 }
 
 func TestAccountAdminControllerListRejectsAnUnknownStatus(t *testing.T) {

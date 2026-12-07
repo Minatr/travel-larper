@@ -29,6 +29,7 @@ function renderPanel(territories: { count: number; list: ReactNode } | null = nu
         state: auth,
         notice: null,
         signedIn: () => {},
+        refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
       }}

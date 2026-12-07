@@ -7,6 +7,10 @@ import type { RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
+import { AdminAccountsPage } from './pages/AdminAccountsPage.tsx'
+import { AdminApiPage } from './pages/AdminApiPage.tsx'
+import { AdminApiServicePage } from './pages/AdminApiServicePage.tsx'
+import { AdminOverviewPage } from './pages/AdminOverviewPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
@@ -35,7 +39,17 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'status', Component: HealthPage },
-      { path: 'admin', Component: AdminPage },
+      // The admin panel's frame, and its sections inside.
+      {
+        path: 'admin',
+        Component: AdminPage,
+        children: [
+          { index: true, Component: AdminOverviewPage },
+          { path: 'accounts', Component: AdminAccountsPage },
+          { path: 'api', Component: AdminApiPage },
+          { path: 'api/:service', Component: AdminApiServicePage },
+        ],
+      },
       // `*`: any URL no other route matches.
       { path: '*', Component: NotFoundPage },
     ],

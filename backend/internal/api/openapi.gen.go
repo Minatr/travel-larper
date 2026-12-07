@@ -56,6 +56,48 @@ func (e AdminAccountRole) Valid() bool {
 	}
 }
 
+// Defines values for ApiErrorKind.
+const (
+	ApiErrorKindHttp            ApiErrorKind = "http"
+	ApiErrorKindInvalidResponse ApiErrorKind = "invalid_response"
+	ApiErrorKindNetwork         ApiErrorKind = "network"
+	ApiErrorKindTimeout         ApiErrorKind = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the ApiErrorKind enum.
+func (e ApiErrorKind) Valid() bool {
+	switch e {
+	case ApiErrorKindHttp:
+		return true
+	case ApiErrorKindInvalidResponse:
+		return true
+	case ApiErrorKindNetwork:
+		return true
+	case ApiErrorKindTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiUsagePeriod.
+const (
+	ApiUsagePeriodN24h ApiUsagePeriod = "24h"
+	ApiUsagePeriodN30d ApiUsagePeriod = "30d"
+)
+
+// Valid indicates whether the value is a known member of the ApiUsagePeriod enum.
+func (e ApiUsagePeriod) Valid() bool {
+	switch e {
+	case ApiUsagePeriodN24h:
+		return true
+	case ApiUsagePeriodN30d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CountrySummaryStatus.
 const (
 	CountrySummaryStatusAvailable   CountrySummaryStatus = "available"
@@ -299,16 +341,28 @@ func (e GetCountryInfoParamsLang) Valid() bool {
 	}
 }
 
+// AccountCounts How many accounts have each status.
+type AccountCounts struct {
+	Active    int64 `json:"active"`
+	Pending   int64 `json:"pending"`
+	Refused   int64 `json:"refused"`
+	Suspended int64 `json:"suspended"`
+}
+
 // AccountStatus defines model for AccountStatus.
 type AccountStatus string
 
 // AdminAccount defines model for AdminAccount.
 type AdminAccount struct {
-	CreatedAt time.Time        `json:"createdAt"`
-	Email     string           `json:"email"`
-	Id        uuid.UUID        `json:"id"`
-	Role      AdminAccountRole `json:"role"`
-	Status    AccountStatus    `json:"status"`
+	CreatedAt   time.Time        `json:"createdAt"`
+	DisplayName string           `json:"displayName"`
+	Email       string           `json:"email"`
+	Id          uuid.UUID        `json:"id"`
+	Role        AdminAccountRole `json:"role"`
+	Status      AccountStatus    `json:"status"`
+
+	// StatusChangedAt When the account got its current status; its sign-up time while it waits for approval.
+	StatusChangedAt time.Time `json:"statusChangedAt"`
 }
 
 // AdminAccountRole defines model for AdminAccount.Role.
@@ -318,9 +372,114 @@ type AdminAccountRole string
 type AdminAccountPage struct {
 	Accounts []AdminAccount `json:"accounts"`
 
+	// Counts How many accounts have each status.
+	Counts AccountCounts `json:"counts"`
+
 	// NextCursor Opaque; asks for the next page. Absent on the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
+
+// AdminFailingService defines model for AdminFailingService.
+type AdminFailingService struct {
+	// Failures Its failures in the last 24 hours.
+	Failures  int64         `json:"failures"`
+	LastError *ApiLastError `json:"lastError,omitempty"`
+	Service   string        `json:"service"`
+}
+
+// AdminLastDay defines model for AdminLastDay.
+type AdminLastDay struct {
+	// Requests Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Requests ApiCallCounts `json:"requests"`
+
+	// Signups The accounts created in the last 24 hours, admins aside.
+	Signups int64 `json:"signups"`
+}
+
+// AdminOverview defines model for AdminOverview.
+type AdminOverview struct {
+	FailingServices []AdminFailingService `json:"failingServices"`
+	LastDay         AdminLastDay          `json:"lastDay"`
+
+	// OldestPendingSignupAt When the oldest account waiting for approval signed up; absent when none waits.
+	OldestPendingSignupAt *time.Time `json:"oldestPendingSignupAt,omitempty"`
+
+	// PendingAccounts How many accounts wait for approval.
+	PendingAccounts int64 `json:"pendingAccounts"`
+}
+
+// ApiCallCounts Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+type ApiCallCounts struct {
+	CacheHit    int64 `json:"cacheHit"`
+	Failed      int64 `json:"failed"`
+	Ok          int64 `json:"ok"`
+	RateLimited int64 `json:"rateLimited"`
+}
+
+// ApiErrorKind defines model for ApiErrorKind.
+type ApiErrorKind string
+
+// ApiErrorKindCount defines model for ApiErrorKindCount.
+type ApiErrorKindCount struct {
+	Calls int64        `json:"calls"`
+	Kind  ApiErrorKind `json:"kind"`
+}
+
+// ApiLastError defines model for ApiLastError.
+type ApiLastError struct {
+	At time.Time `json:"at"`
+
+	// HttpStatus The status the service answered; absent when it never answered.
+	HttpStatus *int32       `json:"httpStatus,omitempty"`
+	Kind       ApiErrorKind `json:"kind"`
+}
+
+// ApiServiceUsage defines model for ApiServiceUsage.
+type ApiServiceUsage struct {
+	Service string `json:"service"`
+
+	// Slices The period cut in slices, the oldest first.
+	Slices []ApiCallCounts `json:"slices"`
+
+	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Totals ApiCallCounts `json:"totals"`
+}
+
+// ApiServiceUsageDetail defines model for ApiServiceUsageDetail.
+type ApiServiceUsageDetail struct {
+	// ErrorKinds The failures by kind, the most frequent first.
+	ErrorKinds []ApiErrorKindCount `json:"errorKinds"`
+	LastError  *ApiLastError       `json:"lastError,omitempty"`
+
+	// MedianMs Half of the real calls answered faster. Absent without any real call.
+	MedianMs *int32 `json:"medianMs,omitempty"`
+
+	// Period The last 24 hours, or the last 30 days.
+	Period  ApiUsagePeriod `json:"period"`
+	Service string         `json:"service"`
+
+	// Slices The period cut in slices, the oldest first.
+	Slices []ApiCallCounts `json:"slices"`
+
+	// SlowMs One real call in 20 answered slower. Absent without any real call.
+	SlowMs *int32 `json:"slowMs,omitempty"`
+
+	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
+	Totals ApiCallCounts `json:"totals"`
+
+	// VisitorRequests The requests made by visitors who were not logged in.
+	VisitorRequests int64 `json:"visitorRequests"`
+}
+
+// ApiUsageList defines model for ApiUsageList.
+type ApiUsageList struct {
+	// Period The last 24 hours, or the last 30 days.
+	Period   ApiUsagePeriod    `json:"period"`
+	Services []ApiServiceUsage `json:"services"`
+}
+
+// ApiUsagePeriod The last 24 hours, or the last 30 days.
+type ApiUsagePeriod string
 
 // CountryInfo defines model for CountryInfo.
 type CountryInfo struct {
@@ -446,8 +605,23 @@ type UpdateAccountStatusRequest struct {
 // UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
 type UpdateAccountStatusRequestStatus string
 
+// ListAPIUsageParams defines parameters for ListAPIUsage.
+type ListAPIUsageParams struct {
+	// Period The last 24 hours by default.
+	Period *ApiUsagePeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAPIServiceUsageParams defines parameters for GetAPIServiceUsage.
+type GetAPIServiceUsageParams struct {
+	// Period The last 24 hours by default.
+	Period *ApiUsagePeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
 // ListAdminAccountsParams defines parameters for ListAdminAccounts.
 type ListAdminAccountsParams struct {
+	// Q Only the accounts whose name or email contains this text, whatever the case and the accents. Spaces around it are ignored; empty, it searches nothing.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
 	// Status Only the accounts with this status.
 	Status *AccountStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -484,7 +658,16 @@ type PutCountryNoteJSONRequestBody = CountryNoteInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
+	// (GET /admin/api-usage)
+	ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams)
+	// GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
+	// (GET /admin/api-usage/{service})
+	GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams)
+	// GetAdminOverview Admins only. What needs an admin, and the last 24 hours at a glance.
+	// (GET /admin/overview)
+	GetAdminOverview(w http.ResponseWriter, r *http.Request)
+	// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
 	// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
@@ -526,7 +709,25 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
-// ListAdminAccounts Admins only. List the accounts, pending ones first, then the newest; 50 per page.
+// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
+// (GET /admin/api-usage)
+func (_ Unimplemented) ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAPIServiceUsage Admins only. The use of one external service over the period, with its failures and response times.
+// (GET /admin/api-usage/{service})
+func (_ Unimplemented) GetAPIServiceUsage(w http.ResponseWriter, r *http.Request, service string, params GetAPIServiceUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminOverview Admins only. What needs an admin, and the last 24 hours at a glance.
+// (GET /admin/overview)
+func (_ Unimplemented) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 // (GET /admin/users)
 func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -607,6 +808,95 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// ListAPIUsage operation middleware
+func (siw *ServerInterfaceWrapper) ListAPIUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAPIUsageParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAPIUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAPIServiceUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAPIServiceUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAPIServiceUsageParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPIServiceUsage(w, r, service, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminAccounts operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
 
@@ -615,6 +905,19 @@ func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *h
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListAdminAccountsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "status" -------------
 
@@ -1022,6 +1325,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/overview", wrapper.GetAdminOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/api-usage", wrapper.ListAPIUsage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/api-usage/{service}", wrapper.GetAPIServiceUsage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/countries/{code}", wrapper.GetCountryInfo)

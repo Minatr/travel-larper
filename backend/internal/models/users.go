@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -59,6 +60,19 @@ func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, bool
 		return User{}, false, fmt.Errorf("find user by email: %w", err)
 	}
 	return user, true, nil
+}
+
+// FindOldestPendingSignup returns when the account waiting the longest for approval signed up, and false when none
+// waits.
+func (q *Queries) FindOldestPendingSignup(ctx context.Context) (time.Time, bool, error) {
+	signedUp, err := q.GetOldestPendingSignup(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("find oldest pending signup: %w", err)
+	}
+	return signedUp, true, nil
 }
 
 // FindUserByID returns the user with this id, and false when there is none.

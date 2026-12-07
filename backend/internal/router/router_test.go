@@ -457,8 +457,8 @@ func (a userAuthenticator) Authenticate(context.Context, string) (services.Sessi
 
 type emptyAccountManager struct{}
 
-func (emptyAccountManager) List(context.Context, *string, string) ([]services.Account, string, error) {
-	return nil, "", nil
+func (emptyAccountManager) List(context.Context, services.AccountFilter, string) (services.AccountPage, error) {
+	return services.AccountPage{}, nil
 }
 
 func (emptyAccountManager) ChangeStatus(

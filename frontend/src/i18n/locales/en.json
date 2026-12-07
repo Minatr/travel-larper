@@ -155,13 +155,23 @@
   },
   "admin": {
     "title": "Administration",
+    "backToGlobe": "Back to the globe",
+    "sealed": "Sealed",
+    "sections": {
+      "label": "Sections",
+      "overview": "Overview",
+      "accounts": "Accounts",
+      "api": "API"
+    },
     "twoFactor": {
+      "restricted": "Restricted access · Administration",
       "notEnrolledTitle": "Two-factor authentication not set up",
       "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
       "verifyTitle": "Two-factor authentication",
       "verifyIntro": "Enter the 6-digit code that your authenticator app shows for Travel Larper.",
       "verify": "Open the admin panel",
       "code": "Code from the app",
+      "why": "The code is asked again regularly: the panel gives access to every account.",
       "errors": {
         "invalidCode": "This code is incorrect or already used. Wait for the next one.",
         "rateLimited": "Too many attempts. Please try again later.",
@@ -173,7 +183,20 @@
       "filterLabel": "Filter by status",
       "filters": {
         "all": "All",
-        "pending": "Pending",
+        "pending": "To approve",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "searchLabel": "Search an account",
+      "searchPlaceholder": "Name or email",
+      "columns": {
+        "traveller": "Traveller",
+        "signedUp": "Date",
+        "status": "Status"
+      },
+      "groups": {
+        "pending": "Waiting for approval",
         "active": "Active",
         "suspended": "Suspended",
         "refused": "Refused"
@@ -185,8 +208,13 @@
         "refused": "Refused"
       },
       "adminBadge": "Admin",
-      "you": "(you)",
-      "signedUp": "Signed up on {{date}}",
+      "you": "Your account",
+      "dates": {
+        "pending": "Signed up on {{date}}",
+        "active": "Signed up on {{date}}",
+        "suspended": "Suspended on {{date}}",
+        "refused": "Refused on {{date}}"
+      },
       "actions": {
         "approve": "Approve",
         "refuse": "Refuse",
@@ -210,11 +238,144 @@
       "cancel": "Cancel",
       "loadMore": "Load more",
       "loading": "Loading…",
-      "empty": "No account here.",
+      "emptyStates": {
+        "all": {
+          "title": "No account",
+          "hint": "Sign-ups will show up here."
+        },
+        "pending": {
+          "title": "Nothing to approve",
+          "hint": "New sign-ups will wait here for your approval."
+        },
+        "active": {
+          "title": "No active account",
+          "hint": "Approved accounts will show up here."
+        },
+        "suspended": {
+          "title": "No suspended account",
+          "hint": "No account is suspended for now."
+        },
+        "refused": {
+          "title": "No refused account",
+          "hint": "No sign-up has been refused."
+        },
+        "search": {
+          "title": "No match",
+          "hint": "Try another name or address."
+        }
+      },
       "errors": {
         "loadFailed": "The accounts could not be loaded. Please try again.",
         "changed": "This account changed in the meantime: the list was reloaded."
       }
+    },
+    "api": {
+      "periodsLabel": "Period",
+      "periods": {
+        "24h": "Last 24 hours",
+        "30d": "30 days"
+      },
+      "loading": "Loading…",
+      "loadFailed": "The use of the services could not be loaded. Please try again.",
+      "requests": "requests",
+      "openService": "{{name}}: see the detail",
+      "okStamp": "OK",
+      "failedStamp": "Failures: {{failures}}",
+      "noQuota": "No quota · slowed down: {{times}}",
+      "seeDetail": "See the detail",
+      "axis": {
+        "dayStart": "24 h ago",
+        "now": "now",
+        "today": "today"
+      },
+      "sliceRequests_one": "{{formatted}} request",
+      "sliceRequests_other": "{{formatted}} requests",
+      "outcomes": {
+        "ok": {
+          "label": "Successful calls",
+          "hint": "The service was asked and answered."
+        },
+        "cacheHit": {
+          "label": "From cache, no call",
+          "hint": "Asked recently: our server answered with its saved copy, without calling the service. Does not count in its quota."
+        },
+        "rateLimited": {
+          "label": "Slowed down by the service",
+          "hint": "Too many requests at once: the service asked us to wait (error 429)."
+        },
+        "failed": {
+          "label": "Failures",
+          "hint": "The service did not answer properly: the detail is under “Failures”."
+        }
+      },
+      "errorKinds": {
+        "timeout": {
+          "label": "Timed out",
+          "hint": "The service did not answer in time."
+        },
+        "network": {
+          "label": "Service unreachable",
+          "hint": "A network problem between our server and the service."
+        },
+        "http": {
+          "label": "Service error",
+          "hint": "It answered with an error (HTTP 5xx or 4xx code)."
+        },
+        "invalid_response": {
+          "label": "Unreadable answer",
+          "hint": "The answer did not have the expected format."
+        }
+      },
+      "services": {
+        "wikivoyage": {
+          "name": "Wikivoyage",
+          "what": "Country sheet summaries",
+          "use": "The short introduction shown on a country's sheet, in English or in French.",
+          "policy": "No quota: Wikivoyage only asks not to send too many requests at once."
+        }
+      },
+      "detail": {
+        "back": "All services",
+        "unknown": "This service is not counted.",
+        "limit": "Limit",
+        "happened": "What happened",
+        "total": "{{total}} requests",
+        "failures": "Failures",
+        "lastFailure": "last {{when}} · {{kind}}",
+        "noFailure": "none",
+        "noFailureTitle": "No failure",
+        "noFailureHint": "The service always answered.",
+        "speed": "Speed and origin",
+        "realCallsOnly": "real calls only",
+        "median": "Usual response time",
+        "medianHint": "half of the calls are faster",
+        "slow": "Slowest calls",
+        "slowHint": "1 call in 20 takes longer",
+        "noTime": "no real call over the period",
+        "visitors": "Requests from visitors not logged in",
+        "visitorsHint": "the rest comes from accounts"
+      }
+    },
+    "overview": {
+      "loading": "Loading…",
+      "loadFailed": "The overview could not be loaded. Please try again.",
+      "toDo": "To do",
+      "items": "Items: {{items}}",
+      "nothingToDo": "Nothing to do",
+      "allGood": "All is well.",
+      "pendingTitle": "Accounts to approve: {{pending}}",
+      "oldestPending": "The oldest signed up {{when}}",
+      "openPending": "Open",
+      "failingTitle": "{{name}}: {{failures}} failures in 24 h",
+      "seeService": "See",
+      "lastDay": "Last 24 hours",
+      "sliding": "on a rolling basis",
+      "accountsGroup": "Accounts",
+      "signups": "sign-ups",
+      "servicesGroup": "External services",
+      "requests": "requests",
+      "fromCache": "from cache, no call",
+      "failures": "failures"
     }
   },
   "account": {

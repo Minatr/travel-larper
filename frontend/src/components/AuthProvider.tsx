@@ -49,6 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice('signedIn')
   }, [])
 
+  const refreshed = useCallback((user: CurrentUser) => {
+    setState({ status: 'authenticated', user })
+  }, [])
+
   const expireAdminVerification = useCallback(() => {
     setState((current) =>
       current.status === 'authenticated' ? { ...current, user: { ...current.user, twoFactor: 'required' } } : current,
@@ -66,5 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice('signedOut')
   }
 
-  return <AuthContext value={{ state, notice, signedIn, expireAdminVerification, signOut }}>{children}</AuthContext>
+  return (
+    <AuthContext value={{ state, notice, signedIn, refreshed, expireAdminVerification, signOut }}>
+      {children}
+    </AuthContext>
+  )
 }
