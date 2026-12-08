@@ -1,4 +1,4 @@
-import withoutMap from './withoutMap.json'
+import withoutMap from './withoutMap.json' with { type: 'json' }
 
 /** ISO 3166-1 alpha-2 code. It comes from the URL and goes into a file URL. */
 const COUNTRY_CODE = /^[A-Z]{2}$/

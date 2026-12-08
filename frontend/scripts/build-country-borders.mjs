@@ -1,7 +1,8 @@
 /**
- * Builds public/geo/borders/<CODE>.json: each country's borders from OpenStreetMap, territorial waters included
- * (github.com/simonepri/geo-maps, to within 10 m), for the mask of its map. The tiles come from OpenStreetMap too, so
- * the mask meets their borders, and the sea, drawn above the mask, hides its offshore edge: the coast is the tiles'.
+ * Builds data/geo/borders/<CODE>.json: each country's borders from OpenStreetMap, territorial waters included
+ * (github.com/simonepri/geo-maps, to within 10 m), for the mask of its map (build-country-maps.mjs). The tiles come
+ * from OpenStreetMap too, so the mask meets their borders, and the sea, drawn above the mask, hides its offshore edge:
+ * the coast is the tiles'.
  * A file holds `null` where OpenStreetMap's borders differ from the app's (KEEP_NATURAL_EARTH): the map then masks with
  * the country's Natural Earth shape.
  *
@@ -14,7 +15,7 @@ import { boxOf, extent, readFeatures, ringsOf, roundCoordinates, WITHOUT_MAP } f
 import { simplify } from './simplify.mjs'
 
 const COUNTRIES = new URL('../public/geo/countries.json', import.meta.url)
-const OUTPUT = new URL('../public/geo/borders/', import.meta.url)
+const OUTPUT = new URL('../../data/geo/borders/', import.meta.url)
 /**
  * Precision kept: the source's 10 m for a country under a degree wide, whose streets one zooms into (the Vatican,
  * Monaco); 40 m elsewhere, about a pixel at zoom 12, and less than half the weight of 10 m (16 MB in all, not 35).
