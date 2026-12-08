@@ -1,14 +1,18 @@
-import { useTranslation } from 'react-i18next'
+import { Mail } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
 
-import { PageContainer } from '../components/PageContainer.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { AuthAlt, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
+import { Stamp } from '../components/Stamp.tsx'
+import { TagOverlay } from '../components/TagOverlay.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
+import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
 import { ACCOUNT_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 
 /**
- * Tells an account that is not active (pending, refused, suspended) why it cannot use the app. A visitor is sent to the
- * login page, an active account to the home page.
+ * Tells an account that is not active (pending, refused, suspended) why it cannot save anything: a tag over the
+ * globe, stamped with its status, like the one shown after signing up. A visitor is sent to the login page, an active
+ * account to the globe.
  */
 export function AccountPage() {
   const { state } = useAuth()
@@ -22,40 +26,42 @@ export function AccountPage() {
       if (state.user.status === 'active') {
         return <Navigate to="/" replace />
       }
-      return <AccountStatusCard status={state.user.status} />
+      return <AccountStatusTag status={state.user.status} email={state.user.email} />
   }
 }
 
-function AccountStatusCard({ status }: { status: InactiveAccountStatus }) {
+function AccountStatusTag({ status, email }: { status: InactiveAccountStatus; email: string }) {
   const { t } = useTranslation()
   const { signOut } = useAuth()
   const navigate = useNavigate()
 
-  // Home first: once logged out, this page would send the visitor to the login page.
+  // Globe first: once logged out, this page would send the visitor to the login page.
   function logOut() {
     void navigate('/', { replace: true })
     void signOut()
   }
 
   return (
-    <PageContainer>
-      <section
-        aria-labelledby="account-title"
-        className="mx-auto max-w-sm rounded-lg border bg-card p-6 text-card-foreground shadow-sm"
-      >
-        <h1 id="account-title" className="mb-2 text-xl font-semibold">
-          {t(`account.${status}.title`)}
-        </h1>
-        <p className="mb-6 text-card-muted-foreground">{t(`account.${status}.message`)}</p>
-        <div className="flex flex-col gap-2">
-          <Button asChild className="min-h-11">
-            <Link to="/">{t('account.explore')}</Link>
-          </Button>
-          <Button type="button" variant="link" onClick={logOut} className="min-h-11">
-            {t('account.logout')}
-          </Button>
-        </div>
-      </section>
-    </PageContainer>
+    <TagOverlay printed={t('account.printed')} title={t('account.title')}>
+      <Stamp tone={ACCOUNT_STATUS_LOOK[status].tone}>{t(`account.${status}.stamp`)}</Stamp>
+      <p className="mt-3.5 mb-2.5 text-[0.8125rem] text-card-muted-foreground">{t(`account.${status}.message`)}</p>
+      <p className="mb-3.5 flex items-start gap-2 rounded-lg bg-card-foreground/6 p-2.5 text-[0.8125rem]">
+        <Mail aria-hidden className="mt-0.5 size-4 shrink-0 text-card-muted-foreground" />
+        {/* TODO(TL-83): send this email: the text already promises it. */}
+        <span className="min-w-0 break-words">
+          <Trans
+            i18nKey={status === 'pending' ? 'account.pending.emailOnApproval' : 'account.signedInWith'}
+            values={{ email }}
+            components={{ b: <b /> }}
+          />
+        </span>
+      </p>
+      <AuthSubmit asChild>
+        <Link to="/">{t('account.explore')}</Link>
+      </AuthSubmit>
+      <AuthAlt>
+        {t('account.notYours')} <AuthTextButton onClick={logOut}>{t('account.logout')}</AuthTextButton>
+      </AuthAlt>
+    </TagOverlay>
   )
 }

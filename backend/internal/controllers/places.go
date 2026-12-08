@@ -55,7 +55,8 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body api.PlaceInput
-	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+	// Without them, Go would read 0: a place without a position would land off the coast of Africa.
+	if errorCode, ok := decodeJSONBody(r, &body, "country", "name", "category", "latitude", "longitude"); !ok {
 		views.WriteError(w, c.logger, errorCode)
 		return
 	}

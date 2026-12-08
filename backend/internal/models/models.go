@@ -10,6 +10,26 @@ import (
 	"github.com/google/uuid"
 )
 
+type ApiCall struct {
+	ID         uuid.UUID
+	Service    string
+	UserID     *uuid.UUID
+	Outcome    string
+	ErrorKind  *string
+	HttpStatus *int32
+	DurationMs *int32
+	CreatedAt  time.Time
+}
+
+type CountryNote struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	CountryCode string
+	Note        string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Place struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -43,4 +63,5 @@ type User struct {
 	TotpSecret    *string
 	TotpEnabledAt *time.Time
 	TotpLastStep  *int64
+	DisplayName   string
 }

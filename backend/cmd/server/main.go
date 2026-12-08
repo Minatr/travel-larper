@@ -58,7 +58,10 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("migrate database: %w", err)
 	}
 
-	handler, err := buildHandler(pool, logger, cfg)
+	apiCallRecorder := services.NewAPICallRecorder(models.New(pool), config.APICallRecordTimeout, logger)
+	// The last counted calls may still be writing at shutdown: waited for before the pool closes (deferred earlier).
+	defer apiCallRecorder.Wait()
+	handler, err := buildHandler(pool, apiCallRecorder, logger, cfg)
 	if err != nil {
 		return err
 	}
@@ -97,7 +100,9 @@ func run(logger *slog.Logger) error {
 
 // buildHandler wires the application layers together: each service receives its dependencies, each controller its
 // service, and the router the controllers. Go has no dependency-injection container
-func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (http.Handler, error) {
+func buildHandler(
+	pool *pgxpool.Pool, apiCallRecorder *services.APICallRecorder, logger *slog.Logger, cfg config.Config,
+) (http.Handler, error) {
 	healthService := services.NewHealthService(pool)
 	healthController := controllers.NewHealthController(healthService, logger)
 
@@ -118,7 +123,9 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	if err != nil {
 		return nil, err
 	}
-	countryController := buildCountryController(catalog, logger)
+	countryController := buildCountryController(catalog, apiCallRecorder, logger)
+	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
+	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
 	placeService := services.NewPlaceService(queries, catalog, config.PlaceNameMaxLength)
 	placeController := controllers.NewPlaceController(placeService, logger)
 
@@ -129,13 +136,18 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
 	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
 
+	accountService := services.NewAccountService(queries, twoFactorService, config.AdminAccountsPageSize)
+	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
+
 	handlers := router.Controllers{
 		HealthController:       healthController,
 		RegistrationController: registrationController,
 		SessionController:      sessionController,
 		CountryController:      countryController,
+		CountryNoteController:  countryNoteController,
 		PlaceController:        placeController,
 		TwoFactorController:    twoFactorController,
+		AccountAdminController: accountAdminController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,
@@ -149,8 +161,10 @@ func buildHandler(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) (h
 	}), nil
 }
 
-// buildCountryController wires the country fact sheet: its list of countries and Wikivoyage.
-func buildCountryController(catalog *models.CountryCatalog, logger *slog.Logger) *controllers.CountryController {
+// buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.
+func buildCountryController(
+	catalog *models.CountryCatalog, calls services.APICallSink, logger *slog.Logger,
+) *controllers.CountryController {
 	options := external.Options{
 		Timeout:          config.ExternalRequestTimeout,
 		MinInterval:      config.ExternalMinInterval,
@@ -162,6 +176,7 @@ func buildCountryController(catalog *models.CountryCatalog, logger *slog.Logger)
 	countryInfoService := services.NewCountryInfoService(
 		catalog,
 		external.NewWikivoyage(external.WikivoyageURL, options),
+		calls,
 		config.CountryInfoCacheTTL,
 		config.CountryInfoStaleTTL,
 		logger,

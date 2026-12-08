@@ -22,7 +22,7 @@
 
 ### Comptes et accès
 - Inscription ouverte (e-mail + mot de passe). Un nouveau compte est **en attente** : il peut se connecter, mais ne peut rien faire tant qu'un admin ne l'a pas validé et voit un message l'invitant à patienter ou à contacter l'admin.
-- **Sans compte, on peut déjà découvrir l'appli** : globe, carte et fiche d'un pays, `/status`, inscription et connexion sont publics. La connexion n'est demandée qu'au moment où elle devient nécessaire : enregistrer des données (lieux, voyages…) ou appeler une API externe **à quota ou payante**. Une route publique peut appeler une source sans quota ni risque de payer, à condition qu'un cache borne ses appels quel que soit le trafic et qu'elle ait sa propre limite par IP : c'est le cas du résumé Wikivoyage de la fiche pays. Côté backend, **toute route exige une session sauf celles listées dans `publicRoutes`** (`router.go`) : une route oubliée est fermée plutôt qu'ouverte, et un test vérifie que cette liste correspond aux routes sans `security` d'`openapi.yaml`. Côté frontend, la page de connexion ramène à la page d'origine (`/login?redirect=…`, chemin du site uniquement) ; le garde des pages protégées (redirection ou invitation à se connecter) arrivera avec la première d'entre elles.
+- **Sans compte, on peut déjà découvrir l'appli** : globe, carte et fiche d'un pays, `/status`, inscription et connexion sont publics. La connexion n'est demandée qu'au moment où elle devient nécessaire : enregistrer des données (lieux, voyages…) ou appeler une API externe **à quota ou payante**. Une route publique peut appeler une source sans quota ni risque de payer, à condition qu'un cache borne ses appels quel que soit le trafic et qu'elle ait sa propre limite par IP : c'est le cas du résumé Wikivoyage de la fiche pays. Côté backend, **toute route exige une session sauf celles listées dans `publicRoutes`** (`router.go`) : une route oubliée est fermée plutôt qu'ouverte, et un test vérifie que cette liste correspond aux routes sans `security` d'`openapi.yaml`. Sur une route publique, un cookie de session valide est lu pour savoir qui demande (comptage des appels aux API externes), sans jamais refuser la requête : cookie absent, expiré ou invalide, ou base injoignable, c'est un visiteur. Côté frontend, la page de connexion ramène à la page d'origine (`/login?redirect=…`, chemin du site uniquement) ; le garde des pages protégées (redirection ou invitation à se connecter) arrivera avec la première d'entre elles.
 - **Un admin est un utilisateur avec des droits en plus** : il utilise toute l'appli comme n'importe quel compte et accède aussi au panneau d'administration (colonne `role` de `users` : `user` ou `admin`). Un seul compte par personne. Les comptes admin sont créés à la main (`make create-admin`), jamais via l'inscription ni l'API.
 - **Échecs de connexion par compte** : après 10 échecs en une heure sur un même e-mail, quelle que soit l'IP, la connexion est refusée (`rate_limited`) jusqu'à la fin de l'heure, sans calculer le hash. Les e-mails inconnus sont comptés de la même façon, pour ne pas révéler quels comptes existent. Compteur en mémoire (un seul serveur). Un admin pourra débloquer un compte depuis le panneau d'administration.
 - Double authentification **obligatoire** pour ouvrir le panneau d'administration, par code TOTP (Microsoft Authenticator, Google Authenticator, Aegis…) : la session de l'appli ne change pas, mais l'accès au panneau dure 15 minutes fixes après la saisie du code. Le téléphone s'associe **uniquement sur le serveur** (`make create-admin`, `make reset-admin-2fa`), jamais depuis le site. Elle sera optionnelle plus tard pour les utilisateurs.
@@ -52,7 +52,7 @@
 ### Fiche pays
 - Un panneau crème sur la carte du pays : retour au globe, drapeau, nom, puis les infos. En haut à gauche sur ordinateur ; sur téléphone, un tiroir en bas, replié jusqu'à l'essentiel, avec des onglets « Aperçu » et « Territoires » (et plus tard les lieux).
 - Automatique : drapeau (`flag-icons`), monnaie et langues (instantané versionné, `make country-data`), résumé Wikivoyage (en direct, mis en cache par le backend, sans repli sur une autre langue).
-- Manuelle : moyens de transport, prix moyens constatés ou estimés, conseils. Il n'y a pas de barème de coûts.
+- Manuelle : « Mes notes », une note libre et privée par utilisateur et par pays (moyens de transport, prix constatés ou estimés, conseils), dans l'Aperçu, enregistrée automatiquement. Un visiteur est invité à se connecter. Il n'y a pas de barème de coûts.
 
 ### Lieux
 - Ajout **manuel** uniquement, aucun lieu affiché par défaut.
@@ -95,7 +95,8 @@
 
 ### Langue
 - Anglais par défaut, français disponible. **Aucun texte affiché en dur** : tout passe par react-i18next.
-- Les textes sont dans `frontend/src/i18n/locales/en.json` (la référence) et `fr.json`, rangés par écran (`health.title`, `notFound.message`…). Chaque nouveau texte est ajouté **dans les deux langues** : un test vérifie que les deux fichiers ont les mêmes clés, et les clés sont typées (une clé inexistante ne compile pas). Un sélecteur EN | FR dans l'en-tête permet de changer de langue ; le choix est mémorisé dans le navigateur (`localStorage`) et sera synchronisé avec le profil quand les comptes existeront. Sans choix, la langue du navigateur est utilisée, avec repli sur l'anglais.
+- Les textes sont dans `frontend/src/i18n/locales/en.json` (la référence) et `fr.json`, rangés par écran (`health.title`, `notFound.message`…). Chaque nouveau texte est ajouté **dans les deux langues** : un test vérifie que les deux fichiers ont les mêmes clés, et les clés sont typées (une clé inexistante ne compile pas). **Pas de sélecteur de langue à l'écran** : un visiteur a la langue de son navigateur, avec repli sur l'anglais ; un utilisateur connecté la choisira dans les préférences de son profil (TL-25), qui gagnera à la connexion. Un choix mémorisé dans le navigateur (`localStorage`, ancien sélecteur) reste lu d'ici là.
+- **Tutoiement** dans tous les textes français : interface, erreurs et e-mails.
 
 ---
 
@@ -173,7 +174,7 @@ travel-larper/
 - **Dates en UTC** en base et dans l'API ; conversion en heure locale uniquement à l'affichage.
 - **Montants en centimes entiers (`int64`) + code devise ISO 4217. Jamais de float** pour de l'argent (0.1 + 0.2 = 0.30000000000000004, et les erreurs s'accumulent sur les soldes Tricount).
 - Les routes et les tables sont définies **dans le ticket qui en a besoin**, jamais à l'avance.
-- Tables prévues, créées au fil des tickets : `users`, `sessions`, `trips`, `trip_members`, `places`, `trip_places`, `audit_log`, `api_calls` (agrégée par jour après 30 jours) ; `categories` et `geocode_cache` sont optionnelles (liste dans le code et cache mémoire au début).
+- Tables prévues, créées au fil des tickets : `users`, `sessions`, `country_notes`, `trips`, `trip_members`, `places`, `trip_places`, `audit_log`, `api_calls` (agrégée par jour après 30 jours) ; `categories` et `geocode_cache` sont optionnelles (liste dans le code et cache mémoire au début).
 
 ---
 
@@ -196,7 +197,7 @@ travel-larper/
 ### Général
 - **Code, noms, commentaires, commits et messages de log en anglais.** Textes affichés à l'utilisateur via i18n (anglais par défaut, français disponible). Documentation du projet (README, ce fichier, PR) en français.
 - Respecter `.editorconfig` : UTF-8, fins de ligne LF, 2 espaces (tabulations pour Go et Makefile), retour à la ligne final.
-- **120 caractères par ligne au maximum**, partout (une tabulation compte pour 4). Prettier et golines coupent le code au `make format` ; les commentaires se coupent à la main à 120 (Prettier ne les touche pas, `lll` les signale en Go). Seules exceptions : ce qu'on ne peut pas couper sans changer le code (classes Tailwind, URL, commandes shell).
+- **120 caractères par ligne au maximum**, partout (une tabulation compte pour 4). Prettier et golines coupent le code au `make format` ; les commentaires se coupent à la main à 120 (Prettier ne les touche pas ; `lll` les signale en Go, la règle ESLint `@stylistic/max-len` en TypeScript). Seules exceptions : ce qu'on ne peut pas couper sans changer le code (classes Tailwind, URL, commandes shell).
 - Des noms explicites plutôt que des abréviations ; des fonctions courtes qui font une seule chose.
 - **Pas de code mort ni de code commenté** : Git garde l'historique.
 - **Pas de `TODO` orphelin** : toujours lié à un ticket, par exemple `// TODO(TL-12): handle expired invitations`.
@@ -235,7 +236,7 @@ travel-larper/
 
 ### Qualité automatisée
 - **Backend** : golangci-lint v2 (`backend/.golangci.yml`) avec revive, errorlint, gosec, lll et les formateurs gofmt/goimports/golines.
-- **Frontend** : ESLint avec eslint-plugin-jsdoc (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`). Deux projets Vitest (`vite.config.ts`) : `unit` sous Node pour la logique pure (`src/lib/`, `src/services/`), `dom` sous jsdom pour le reste ; un nouveau test de logique n'a besoin d'aucun navigateur simulé.
+- **Frontend** : ESLint avec eslint-plugin-jsdoc et `@stylistic/max-len` pour la longueur des commentaires (`frontend/eslint.config.js`), Prettier (`frontend/.prettierrc.json`) et tests Vitest + Testing Library (`npm test`, lancés aussi par `make test`). Deux projets Vitest (`vite.config.ts`) : `unit` sous Node pour la logique pure (`src/lib/`, `src/services/`), `dom` sous jsdom pour le reste ; un nouveau test de logique n'a besoin d'aucun navigateur simulé.
 - **Avant chaque commit** : Lefthook (`lefthook.yml`) formate et vérifie les fichiers modifiés. Les outils sont installés sur la machine (voir README), pas dans Docker, pour que le commit reste instantané.
 - **Sur chaque PR** : `.github/workflows/ci.yml` (jobs `backend` : lint, build, tests ; `frontend` : lint, formatage, types et build ; `generated` : vérifie que le code généré est à jour). Les jobs `backend` et `frontend` cherchent aussi les failles connues des dépendances (govulncheck ; `npm audit` sur les dépendances livrées, gravité élevée ou critique).
 - **Dépendances** : Dependabot (`.github/dependabot.yml`) ouvre une PR uniquement quand une dépendance a une faille connue et qu'une version corrigée existe ; pas de mise à jour de version de routine.
@@ -251,7 +252,7 @@ travel-larper/
 | Rôle | Où | Couleur |
 | --- | --- | --- |
 | **Fond** | espace, globe, cartes, pages | graphite et bleu nuit (tableaux ci-dessous) |
-| **Papier** | étiquettes, panneaux, en-tête (logo, langue, recherche), formulaires | crème `#efe9dc`, texte `#17191e`, texte secondaire `#6a6252` |
+| **Papier** | étiquettes, panneaux, en-tête (logo, compte, recherche), formulaires | crème `#efe9dc`, texte `#17191e`, texte secondaire `#6a6252` |
 | **Encre** | détails imprimés **décoratifs** : petites étiquettes en capitales, étoile de priorité, œillet, liseré, code-barres | orange brûlé `#a8450f` (contraste 5:1 sur le papier : lisible pour les petites mentions) |
 | **Action** | boutons | noir `#0d0f13`, texte crème ; la flèche éventuelle prend l'encre |
 | **Sélection** | pays soulevé, contour de focus clavier, élément actif sur une carte | turquoise `#2dd4bf` |
@@ -287,6 +288,8 @@ Les valeurs vivent dans `frontend/src/index.css` (variables shadcn/ui), `fronten
 | Papier (`--card`) | `#efe9dc` |
 | Texte sur papier (`--card-foreground`) | `#17191e` |
 | Texte secondaire sur papier (`--card-muted-foreground`) | `#6a6252` |
+| Champ de saisie sur papier (`--field`) | `#fbf8f1` (papier plus clair) |
+| Erreur sur papier (`--destructive`) | `#b42318` (rouge, distinct de l'encre ; 5,6:1 sur le papier) |
 | Encre (`--ink`) | `#a8450f` |
 | Action (`--primary`) | `#0d0f13`, texte `#efe9dc` (`--primary-foreground`) |
 | Sélection (`--ring`, `--selection`) | `#2dd4bf`, texte `#04201c` |
@@ -345,6 +348,7 @@ Carte d'un pays (style sombre d'OpenFreeMap recoloré, détail couche par couche
 - **Une courte spec avant chaque fonctionnalité** (routes, tables, cas d'erreur), validée avant d'écrire le code.
 - **Une maquette avant le front** : quand un ticket touche à l'interface et qu'on veut s'en occuper vraiment, maquetter d'abord les écrans (ordinateur et téléphone, états vides, d'erreur et de chargement), la faire valider, puis coder. Demander au début du ticket si on veut s'investir dans le front : on peut aussi ne faire que le back, avec un écran minimal, et revenir sur le front plus tard.
 - Avancer **petit à petit** : ne faire que ce que le ticket demande, sans sur-anticiper (pas de routes, de tables, de dépendances ou de code d'exemple « pour plus tard »).
+- **Vérifier vite, tester chez le développeur** : après une modification, Claude ne lance que les vérifications rapides sur les fichiers touchés (types, Prettier, ESLint) ; les tests passent par `make check`, lancé par le développeur avant chaque commit (bien plus rapide sur sa machine que dans l'environnement de Claude), qui colle seulement le bloc d'un échec. Claude ne lance un test lui-même que pour ce que ces vérifications ne voient pas (sortie `stderr`, comportement précis), en prévenant que ça prend une ou deux minutes.
 - **Ne jamais modifier la configuration Git globale, les clés SSH ni les comptes** : les développeurs s'en occupent eux-mêmes. Proposer plutôt des réglages au niveau du dépôt.
 - Ne jamais committer de secret ; ne jamais pousser directement sur `main`.
 - Respecter toutes les règles ci-dessus (MVC, centimes entiers, vérification d'appartenance au voyage, i18n, commentaires) et le signaler quand une demande les contredit.

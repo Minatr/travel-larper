@@ -23,7 +23,8 @@ type Authenticator interface {
 
 // RequireSession answers 401 on every route except publicRoutes when the
 // request has no valid session. Protected by default: a route forgotten in
-// publicRoutes is closed rather than open.
+// publicRoutes is closed rather than open. On a public route, a session cookie,
+// when there is one, only tells who asks: it is read but never refused.
 func RequireSession(
 	publicRoutes []string,
 	authenticator Authenticator,
@@ -34,7 +35,7 @@ func RequireSession(
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if public[chi.RouteContext(r.Context()).RoutePattern()] {
-				next.ServeHTTP(w, r)
+				next.ServeHTTP(w, withOptionalSession(w, r, authenticator, secureCookies, logger))
 				return
 			}
 			session, err := authenticator.Authenticate(r.Context(), SessionToken(r))
@@ -54,6 +55,33 @@ func RequireSession(
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionUserKey{}, session.User)))
 		})
 	}
+}
+
+// withOptionalSession puts the session user in the request's context when its cookie is valid, so that a public route
+// can count what a logged-in user does (api_calls). Anything else, a missing, expired or unknown cookie or a database
+// down, leaves a visitor: the answer is the same for everyone, and the stale cookie is left alone.
+func withOptionalSession(
+	w http.ResponseWriter,
+	r *http.Request,
+	authenticator Authenticator,
+	secureCookies bool,
+	logger *slog.Logger,
+) *http.Request {
+	token := SessionToken(r)
+	if token == "" {
+		return r
+	}
+	session, err := authenticator.Authenticate(r.Context(), token)
+	if err != nil {
+		if !errors.Is(err, services.ErrInvalidSession) {
+			logger.Warn("authenticate request on a public route, served as a visitor", "error", err)
+		}
+		return r
+	}
+	if session.Renewed {
+		views.SetSessionCookie(w, session.Token, session.ExpiresAt, secureCookies)
+	}
+	return r.WithContext(context.WithValue(r.Context(), sessionUserKey{}, session.User))
 }
 
 // RequireActiveAccount answers 403 when the account of the session user is not active, on every route except

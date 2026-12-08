@@ -24,7 +24,9 @@ const SMALL_COUNTRY_DEGREES = 1
 const SMALL_COUNTRY_DECIMALS = 5
 const DECIMALS = 4
 const TOLERANCE_M = 40
-/** OpenStreetMap's borders, as of the source (2018), unlike Google Maps': Western Sahara in Morocco, Crimea in Russia. */
+/**
+ * OpenStreetMap's borders, as of the source (2018), unlike Google Maps': Western Sahara in Morocco, Crimea in Russia.
+ */
 const KEEP_NATURAL_EARTH = new Set(['MA', 'RU'])
 /** OpenStreetMap's countries in the app's country, besides its own: the parts Natural Earth draws within it. */
 const OTHER_PARTS = {
@@ -74,10 +76,10 @@ function holds(outer, ring) {
 }
 
 /**
- * Polygons from the source's countries, each a list of rings. The source draws an enclave (the Vatican in Italy, Lesotho
- * in South Africa) as a part of its own, meant to be cut out of the part around it: a ring inside another of the same
- * country becomes its hole. A ring inside a hole (Baarle's enclaves within enclaves, a few hectares) is left out, as the
- * map's mask cannot draw it.
+ * Polygons from the source's countries, each a list of rings. The source draws an enclave (the Vatican in Italy,
+ * Lesotho in South Africa) as a part of its own, meant to be cut out of the part around it: a ring inside another of
+ * the same country becomes its hole. A ring inside a hole (Baarle's enclaves within enclaves, a few hectares) is left
+ * out, as the map's mask cannot draw it.
  * Across countries, a ring inside another's is a duplicate: France also holds its overseas regions' land, which their
  * own countries hold with their waters. It goes, or it would cut Guadeloupe out.
  * A hole is kept only where another country lies: the source also draws some islands twice, once inside the waters

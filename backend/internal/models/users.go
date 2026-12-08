@@ -11,8 +11,8 @@ import (
 )
 
 // InsertUser creates a pending user and returns false when the email is already taken, whatever its case.
-func (q *Queries) InsertUser(ctx context.Context, email, passwordHash string) (bool, error) {
-	_, err := q.CreateUser(ctx, CreateUserParams{Email: email, PasswordHash: passwordHash})
+func (q *Queries) InsertUser(ctx context.Context, user CreateUserParams) (bool, error) {
+	_, err := q.CreateUser(ctx, user)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -59,4 +59,32 @@ func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, bool
 		return User{}, false, fmt.Errorf("find user by email: %w", err)
 	}
 	return user, true, nil
+}
+
+// FindUserByID returns the user with this id, and false when there is none.
+func (q *Queries) FindUserByID(ctx context.Context, id uuid.UUID) (User, bool, error) {
+	user, err := q.GetUserByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, false, nil
+	}
+	if err != nil {
+		return User{}, false, fmt.Errorf("find user by id: %w", err)
+	}
+	return user, true, nil
+}
+
+// ApplyAccountStatus changes the status of an account and returns false when its status is no longer arg.FromStatus,
+// or when it does not exist.
+func (q *Queries) ApplyAccountStatus(
+	ctx context.Context,
+	arg ChangeAccountStatusParams,
+) (ChangeAccountStatusRow, bool, error) {
+	account, err := q.ChangeAccountStatus(ctx, arg)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ChangeAccountStatusRow{}, false, nil
+	}
+	if err != nil {
+		return ChangeAccountStatusRow{}, false, fmt.Errorf("apply account status: %w", err)
+	}
+	return account, true, nil
 }

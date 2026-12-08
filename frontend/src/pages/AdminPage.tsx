@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router'
 
+import { AccountManager } from '../components/AccountManager.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TwoFactorCodeForm } from '../components/TwoFactorCodeForm.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
@@ -23,16 +24,20 @@ export function AdminPage() {
     case 'anonymous':
       return <Navigate to={`/login?redirect=${ADMIN_PATH}`} replace />
     case 'authenticated':
-      return state.user.role === 'admin' ? <AdminArea twoFactor={state.user.twoFactor} /> : <NotFoundPage />
+      return state.user.role === 'admin' ? (
+        <AdminArea ownId={state.user.id} twoFactor={state.user.twoFactor} />
+      ) : (
+        <NotFoundPage />
+      )
   }
 }
 
-function AdminArea({ twoFactor }: { twoFactor: TwoFactorState | undefined }) {
+function AdminArea({ ownId, twoFactor }: { ownId: string; twoFactor: TwoFactorState | undefined }) {
   useRefreshedCurrentUser()
 
   switch (twoFactor) {
     case 'verified':
-      return <AdminPanel />
+      return <AdminPanel ownId={ownId} />
     case 'not_enrolled':
       return <TwoFactorNotEnrolledCard />
     default:
@@ -40,12 +45,12 @@ function AdminArea({ twoFactor }: { twoFactor: TwoFactorState | undefined }) {
   }
 }
 
-function AdminPanel() {
+function AdminPanel({ ownId }: { ownId: string }) {
   const { t } = useTranslation()
 
   return (
     <PaperCard title={t('admin.title')} wide>
-      <p className="text-card-muted-foreground">{t('admin.empty')}</p>
+      <AccountManager ownId={ownId} />
     </PaperCard>
   )
 }

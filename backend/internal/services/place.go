@@ -95,9 +95,9 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 	return places, nil
 }
 
-// Create adds a place to the library of userID. Its name is trimmed.
+// Create adds a place to the library of userID. Its name is cleaned (cleanName).
 func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPlace) (Place, error) {
-	name := strings.TrimSpace(place.Name)
+	name := cleanName(place.Name)
 	if _, ok := s.catalog.Country(place.Country); !ok || !s.validName(name) || !validCategory(place.Category) ||
 		!validPosition(place.Latitude, place.Longitude) {
 		return Place{}, ErrInvalidPlace
@@ -157,7 +157,7 @@ func (s *PlaceService) updateParams(userID, id uuid.UUID, changes PlaceChanges) 
 		Longitude: changes.Longitude,
 	}
 	if changes.Name != nil {
-		name := strings.TrimSpace(*changes.Name)
+		name := cleanName(*changes.Name)
 		if !s.validName(name) {
 			return models.UpdatePlaceParams{}, ErrInvalidPlace
 		}
@@ -176,7 +176,13 @@ func (s *PlaceService) updateParams(userID, id uuid.UUID, changes PlaceChanges) 
 	return params, nil
 }
 
-// validName checks a trimmed name. Characters, not bytes: an accent or an emoji counts as one.
+// cleanName trims a name and removes its NUL characters, which PostgreSQL refuses in a text: removed rather than
+// refused, as in the notes, since nobody types one on purpose.
+func cleanName(name string) string {
+	return strings.TrimSpace(strings.ReplaceAll(name, nulCharacter, ""))
+}
+
+// validName checks a cleaned name. Characters, not bytes: an accent or an emoji counts as one.
 func (s *PlaceService) validName(name string) bool {
 	return name != "" && utf8.RuneCountInString(name) <= s.maxNameLength
 }

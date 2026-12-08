@@ -17,6 +17,36 @@ import (
 // ErrNotFound is returned when the service knows nothing at that address (HTTP 404, empty result).
 var ErrNotFound = errors.New("not found")
 
+// ErrInvalidResponse is returned when the service answers something that cannot be read.
+var ErrInvalidResponse = errors.New("invalid response")
+
+// ErrUnexpectedStatus is returned for an HTTP status the client does not expect.
+var ErrUnexpectedStatus = errors.New("unexpected status")
+
+// StatusError is an answer of the service that is not the one asked for: its HTTP status, around what it means
+// (ErrNotFound, a RateLimitedError, ErrInvalidResponse, ErrUnexpectedStatus).
+type StatusError struct {
+	Status int
+	Err    error
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("HTTP %d: %v", e.Status, e.Err)
+}
+
+func (e *StatusError) Unwrap() error {
+	return e.Err
+}
+
+// HTTPStatus returns the HTTP status that err carries, and 0 when the service never answered (timeout, network).
+func HTTPStatus(err error) int {
+	var statusError *StatusError
+	if errors.As(err, &statusError) {
+		return statusError.Status
+	}
+	return 0
+}
+
 // ErrBusy is returned without calling when the next free slot of the service is further than Options.MaxWait: better
 // an answer without it now than a page that waits.
 var ErrBusy = errors.New("service busy")
@@ -79,15 +109,20 @@ func (c *jsonClient) get(ctx context.Context, url string, headers map[string]str
 	case http.StatusOK:
 		body := io.LimitReader(response.Body, c.options.MaxResponseBytes)
 		if err := json.NewDecoder(body).Decode(target); err != nil {
-			return fmt.Errorf("decode %s answer: %w", request.URL.Host, err)
+			return &StatusError{
+				Status: response.StatusCode,
+				Err:    fmt.Errorf("decode %s answer: %w: %w", request.URL.Host, ErrInvalidResponse, err),
+			}
 		}
 		return nil
 	case http.StatusNotFound:
-		return ErrNotFound
+		return &StatusError{Status: response.StatusCode, Err: ErrNotFound}
 	case http.StatusTooManyRequests:
-		return &RateLimitedError{RetryAfter: retryAfter(response.Header.Get("Retry-After"), c.options.DefaultBackoff)}
+		retry := retryAfter(response.Header.Get("Retry-After"), c.options.DefaultBackoff)
+		return &StatusError{Status: response.StatusCode, Err: &RateLimitedError{RetryAfter: retry}}
 	default:
-		return fmt.Errorf("call %s: unexpected status %d", request.URL.Host, response.StatusCode)
+		unexpected := fmt.Errorf("call %s: %w", request.URL.Host, ErrUnexpectedStatus)
+		return &StatusError{Status: response.StatusCode, Err: unexpected}
 	}
 }
 

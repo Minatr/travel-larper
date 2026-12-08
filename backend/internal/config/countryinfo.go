@@ -14,8 +14,12 @@ const (
 	ExternalMinInterval = time.Second
 	// ExternalMaxWait is the longest a call waits for its turn; past it, the page goes on without that service.
 	ExternalMaxWait = 3 * time.Second
+	// APICallRecordTimeout caps the write of one counted call: past it, the row is given up rather than kept waiting.
+	APICallRecordTimeout = 2 * time.Second
 	// ExternalMaxResponseBytes caps what is read from a service: our answers weigh a few kilobytes.
 	ExternalMaxResponseBytes = 1 << 20
+	// CountryNoteMaxLength caps a user's note on a country, in characters: room for a long page of tips.
+	CountryNoteMaxLength = 5000
 	// CountryInfoRateLimitPerMinute is per IP: far above a visitor going from country to country, it stops a script
 	// filling the Wikivoyage queue.
 	CountryInfoRateLimitPerMinute = 30

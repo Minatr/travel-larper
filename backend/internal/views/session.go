@@ -4,9 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/Minatr/travel-larper/backend/internal/api"
+	"github.com/Minatr/travel-larper/backend/internal/services"
 )
 
 // SessionCookieName matches the cookieAuth security scheme of openapi.yaml.
@@ -41,17 +40,18 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
-// twoFactor is empty for a user who is not an admin, and then left out.
-func NewCurrentUser(id uuid.UUID, email, status, role, twoFactor string) api.CurrentUser {
-	user := api.CurrentUser{
-		Id:     id,
-		Email:  email,
-		Status: api.CurrentUserStatus(status),
-		Role:   api.CurrentUserRole(role),
+// TwoFactor is empty for a user who is not an admin, and then left out.
+func NewCurrentUser(user services.SessionUser) api.CurrentUser {
+	view := api.CurrentUser{
+		Id:          user.ID,
+		DisplayName: user.DisplayName,
+		Email:       user.Email,
+		Status:      api.CurrentUserStatus(user.Status),
+		Role:        api.CurrentUserRole(user.Role),
 	}
-	if twoFactor != "" {
-		state := api.CurrentUserTwoFactor(twoFactor)
-		user.TwoFactor = &state
+	if user.TwoFactor != "" {
+		state := api.CurrentUserTwoFactor(user.TwoFactor)
+		view.TwoFactor = &state
 	}
-	return user
+	return view
 }

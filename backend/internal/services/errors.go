@@ -10,10 +10,11 @@ var ErrMalformedPasswordHash = errors.New("malformed password hash")
 
 // Registration errors, each shown to the user with its own message.
 var (
-	ErrInvalidEmail     = errors.New("invalid email")
-	ErrPasswordTooShort = errors.New("password too short")
-	ErrPasswordTooLong  = errors.New("password too long")
-	ErrEmailTaken       = errors.New("email already taken")
+	ErrInvalidDisplayName = errors.New("invalid display name")
+	ErrInvalidEmail       = errors.New("invalid email")
+	ErrPasswordTooShort   = errors.New("password too short")
+	ErrPasswordTooLong    = errors.New("password too long")
+	ErrEmailTaken         = errors.New("email already taken")
 )
 
 // ErrInvalidCredentials is returned for an unknown email or a wrong
@@ -46,6 +47,17 @@ var (
 	ErrTooManyTwoFactorFailures = errors.New("too many wrong two-factor codes")
 	ErrAdminNotFound            = errors.New("admin not found")
 )
+
+// Errors of the account management in the admin panel.
+var (
+	ErrAccountNotFound         = errors.New("account not found")
+	ErrInvalidStatusTransition = errors.New("invalid status transition")
+	ErrAdminAccountProtected   = errors.New("admin account protected")
+	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
+)
+
+// ErrNoteTooLong is returned for a note on a country longer than allowed.
+var ErrNoteTooLong = errors.New("note too long")
 
 // Errors on the places of a user's library.
 var (

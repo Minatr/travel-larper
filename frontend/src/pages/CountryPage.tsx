@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 
@@ -43,6 +43,8 @@ export function CountryPage() {
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country.
   const navigate = useNavigate()
   useKeyPress('Escape', () => void navigate('/'))
+  // Height of the territories' drawer, on a computer: the panel stops above it.
+  const [insetsHeight, setInsetsHeight] = useState(0)
 
   if (country.kind === 'notFound') {
     return (
@@ -86,17 +88,18 @@ export function CountryPage() {
             onFailed={onMapFailed}
             onMove={onMapMove}
           />
-          {/* Before the territories' drawer: opened, it passes over the panel. */}
+          {/* Before the territories' drawer, and stopping above it on a computer. */}
           <CountryInfoPanel
             code={code}
             title={title}
+            reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
             territories={
               map.insets.length === 0
                 ? null
                 : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
             }
           />
-          <TerritoryInsets {...territoryProps} />
+          <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
         </>
       )}
       {loading && (

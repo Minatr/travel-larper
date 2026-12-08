@@ -218,6 +218,22 @@ func TestPlaceControllerErrors(t *testing.T) {
 			wantCode:   api.ErrorCodeInvalidPlace,
 		},
 		{
+			name:       "place without its position",
+			method:     http.MethodPost,
+			path:       "/places",
+			body:       `{"country":"FR","name":"Fourvière","category":"visit"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
+			name:       "place with a null field",
+			method:     http.MethodPost,
+			path:       "/places",
+			body:       `{"country":"FR","name":null,"category":"visit","latitude":45.76,"longitude":4.82}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
 			name:       "unknown field",
 			method:     http.MethodPatch,
 			path:       placePath,

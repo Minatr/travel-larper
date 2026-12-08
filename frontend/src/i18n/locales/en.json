@@ -22,9 +22,6 @@
     "message": "This page does not exist or has been moved.",
     "backHome": "Back to home"
   },
-  "language": {
-    "label": "Language"
-  },
   "globe": {
     "label": "World globe",
     "destination": "Destination",
@@ -68,42 +65,87 @@
     "summaryUnavailable": "The summary is unavailable for now. Try again later.",
     "unavailable": "This country’s information is unavailable for now. Try again later."
   },
+  "countryNote": {
+    "title": "My notes",
+    "placeholder": "Getting around, prices you paid, good deals, things to avoid…",
+    "private": "Private: only you see this note.",
+    "saving": "Saving…",
+    "saved": "Saved · private",
+    "failed": "Not saved yet, trying again…",
+    "rejected": "Not saved. Change the note to try again, or reload the page.",
+    "loading": "Loading your notes…",
+    "unavailable": "Your notes are unavailable for now. Try again later.",
+    "invite": "Log in to keep your own notes on this country: getting around, prices, good deals…",
+    "inactive": {
+      "pending": "An admin has to approve your account before you can keep notes.",
+      "refused": "Your account was refused: you cannot keep notes.",
+      "suspended": "Your account is suspended: you cannot keep notes for now."
+    }
+  },
+  "signInInvite": {
+    "login": "Log in",
+    "noAccount": "No account yet?",
+    "register": "Create one"
+  },
   "nav": {
     "login": "Log in",
     "logout": "Log out",
+    "loggedIn": "You are logged in.",
+    "loggedOut": "You are logged out.",
+    "account": "Account: {{name}}",
+    "accountInactive": "Account: {{name}}, {{status}}",
     "admin": "Administration"
   },
+  "auth": {
+    "close": "Close"
+  },
   "register": {
+    "printed": "Check-in",
     "title": "Create an account",
-    "intro": "You can use the app once an admin has approved your account.",
+    "displayName": "Username",
+    "displayNameHint": "Shown to the members of your trips.",
     "email": "Email",
     "password": "Password",
     "passwordHint": "At least {{min}} characters.",
-    "submit": "Sign up",
+    "confirmPassword": "Confirm the password",
+    "submit": "Create my account",
     "submitting": "Creating your account…",
+    "hasAccount": "Already have an account?",
+    "loginLink": "Log in",
     "success": {
       "title": "Account created",
-      "message": "Your account is waiting for an admin's approval. You can use the app as soon as it is approved.",
-      "login": "Log in"
+      "stamp": "Pending",
+      "message": "An admin must approve your account before your first trip.",
+      "emailOnApproval": "You will get an email at <b>{{email}}</b> as soon as it is approved.",
+      "backToGlobe": "Back to the globe",
+      "login": "Log in",
+      "wrongAddress": "Wrong address?",
+      "startOver": "Start over"
     },
     "errors": {
+      "invalidDisplayName": "Your username must be {{min}} to {{max}} characters long, without invisible characters.",
       "invalidEmail": "This email address is invalid.",
       "passwordTooShort": "The password must be at least {{min}} characters long.",
       "passwordTooLong": "The password must be at most {{max}} characters long.",
-      "emailTaken": "An account already exists with this email address.",
+      "passwordMismatch": "The two passwords differ.",
+      "emailTaken": "You already have an account with this address.",
+      "emailTakenLink": "Log in to see where it stands.",
       "rateLimited": "Too many attempts. Please try again later.",
       "unreachable": "The server cannot be reached. Check your connection and try again.",
       "generic": "Something went wrong. Please try again."
     }
   },
   "login": {
+    "printed": "Boarding",
     "title": "Log in",
     "email": "Email",
     "password": "Password",
+    "forgotPassword": "Forgot your password?",
+    "forgotPasswordHelp": "Write to the admin to reset it.",
     "submit": "Log in",
     "submitting": "Logging in…",
     "noAccount": "No account yet?",
-    "registerLink": "Sign up",
+    "registerLink": "Create an account",
     "errors": {
       "invalidCredentials": "The email or the password is incorrect.",
       "rateLimited": "Too many attempts. Please try again later.",
@@ -113,7 +155,6 @@
   },
   "admin": {
     "title": "Administration",
-    "empty": "Account management will appear here.",
     "twoFactor": {
       "notEnrolledTitle": "Two-factor authentication not set up",
       "notEnrolledMessage": "The admin panel asks for a code from an authenticator app, and the app is only set up on the server, for security. Ask an admin with access to the server to set it up for your account.",
@@ -127,27 +168,77 @@
         "unreachable": "The server cannot be reached. Check your connection and try again.",
         "generic": "Something went wrong. Please try again."
       }
+    },
+    "accounts": {
+      "filterLabel": "Filter by status",
+      "filters": {
+        "all": "All",
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "refused": "Refused"
+      },
+      "adminBadge": "Admin",
+      "you": "(you)",
+      "signedUp": "Signed up on {{date}}",
+      "actions": {
+        "approve": "Approve",
+        "refuse": "Refuse",
+        "suspend": "Suspend",
+        "unblock": "Unblock"
+      },
+      "dialogs": {
+        "refuse": {
+          "title": "Refuse {{email}}?",
+          "message": "The account cannot use the app, and its sessions are closed. You can unblock it later."
+        },
+        "suspend": {
+          "title": "Suspend {{email}}?",
+          "message": "The account is logged out at once and cannot use the app until it is unblocked."
+        },
+        "unblock": {
+          "title": "Unblock {{email}}?",
+          "message": "The account can use the app again. Enter the code from your authenticator app to confirm."
+        }
+      },
+      "cancel": "Cancel",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "empty": "No account here.",
+      "errors": {
+        "loadFailed": "The accounts could not be loaded. Please try again.",
+        "changed": "This account changed in the meantime: the list was reloaded."
+      }
     }
   },
   "account": {
-    "badge": {
-      "pending": "Pending",
-      "refused": "Refused",
-      "suspended": "Suspended"
-    },
+    "printed": "Account check",
+    "title": "Your account",
     "pending": {
-      "title": "Account pending approval",
-      "message": "An admin has to approve your account before you can save trips and places. Meanwhile, you can still explore the globe. If it takes too long, contact the admin."
+      "stamp": "Pending",
+      "menu": "Account pending",
+      "message": "An admin has to approve your account before you can save trips and places. Meanwhile, explore the globe and the country pages.",
+      "emailOnApproval": "You will get an email at <b>{{email}}</b> as soon as it is approved."
     },
     "refused": {
-      "title": "Account refused",
-      "message": "An admin refused your account. You can still explore the globe. If you think this is a mistake, contact the admin."
+      "stamp": "Refused",
+      "menu": "Account refused",
+      "message": "An admin refused your account: you cannot save trips or places. You can still explore the globe and the country pages."
     },
     "suspended": {
-      "title": "Account suspended",
-      "message": "Your account is suspended: you cannot save trips or places for now. To find out more, contact the admin."
+      "stamp": "Suspended",
+      "menu": "Account suspended",
+      "message": "Your account is suspended: you cannot save trips or places for now. You can still explore the globe and the country pages."
     },
+    "signedInWith": "Logged in with <b>{{email}}</b>.",
     "explore": "Explore the globe",
+    "notYours": "Not your account?",
     "logout": "Log out"
   },
   "territories": {

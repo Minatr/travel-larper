@@ -21,11 +21,12 @@ import (
 )
 
 var testSessionUser = services.SessionUser{
-	ID:        uuid.New(),
-	Email:     "bob@example.com",
-	Status:    "pending",
-	Role:      "admin",
-	TwoFactor: "required",
+	ID:          uuid.New(),
+	DisplayName: "Bob",
+	Email:       "bob@example.com",
+	Status:      "pending",
+	Role:        "admin",
+	TwoFactor:   "required",
 }
 
 type fakeSessionManager struct {
@@ -224,11 +225,12 @@ func assertCurrentUser(t *testing.T, recorder *httptest.ResponseRecorder) {
 		t.Fatalf("decode body: %v", err)
 	}
 	want := map[string]any{
-		"id":        testSessionUser.ID.String(),
-		"email":     testSessionUser.Email,
-		"status":    testSessionUser.Status,
-		"role":      testSessionUser.Role,
-		"twoFactor": testSessionUser.TwoFactor,
+		"id":          testSessionUser.ID.String(),
+		"displayName": testSessionUser.DisplayName,
+		"email":       testSessionUser.Email,
+		"status":      testSessionUser.Status,
+		"role":        testSessionUser.Role,
+		"twoFactor":   testSessionUser.TwoFactor,
 	}
 	if len(fields) != len(want) {
 		t.Fatalf("body = %v, want exactly %v", fields, want)

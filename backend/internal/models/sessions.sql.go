@@ -68,7 +68,7 @@ func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) er
 
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT sessions.id AS session_id, sessions.expires_at, sessions.admin_verified_at,
-  users.id AS user_id, users.email, users.status, users.role, users.totp_enabled_at
+  users.id AS user_id, users.email, users.display_name, users.status, users.role, users.totp_enabled_at
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now()
@@ -80,6 +80,7 @@ type GetSessionUserRow struct {
 	AdminVerifiedAt *time.Time
 	UserID          uuid.UUID
 	Email           string
+	DisplayName     string
 	Status          string
 	Role            string
 	TotpEnabledAt   *time.Time
@@ -94,6 +95,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.AdminVerifiedAt,
 		&i.UserID,
 		&i.Email,
+		&i.DisplayName,
 		&i.Status,
 		&i.Role,
 		&i.TotpEnabledAt,

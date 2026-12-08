@@ -24,6 +24,7 @@ const (
 	registerRoute        = basePath + "/auth/register"
 	loginRoute           = basePath + "/auth/login"
 	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
+	unblockAccountRoute  = basePath + "/admin/users/{id}/unblock"
 	countryInfoRoute     = basePath + "/countries/{code}"
 )
 
@@ -53,8 +54,10 @@ type Controllers struct {
 	*controllers.RegistrationController
 	*controllers.SessionController
 	*controllers.CountryController
+	*controllers.CountryNoteController
 	*controllers.PlaceController
 	*controllers.TwoFactorController
+	*controllers.AccountAdminController
 }
 
 // Compile-time check: a route of openapi.yaml without a controller method breaks the build instead of failing at
@@ -71,7 +74,7 @@ type Options struct {
 
 	RegisterRateLimitPerHour int
 	LoginRateLimitPerMinute  int
-	// TwoFactorRateLimitPerMinute applies to the route that checks a two-factor code.
+	// TwoFactorRateLimitPerMinute applies to each route that checks a two-factor code.
 	TwoFactorRateLimitPerMinute int
 	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
 	CountryInfoRateLimitPerMinute int
@@ -114,6 +117,7 @@ func Routes(
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(unblockAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(countryInfoRoute, options.CountryInfoRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),

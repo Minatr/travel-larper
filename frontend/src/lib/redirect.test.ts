@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { safeRedirect } from './redirect.ts'
+import { redirectQuery, safeRedirect } from './redirect.ts'
 
 describe('safeRedirect', () => {
   it.each([
@@ -19,5 +19,17 @@ describe('safeRedirect', () => {
     ['a javascript URL', 'javascript:alert(1)'],
   ])('goes home for %s', (_, target) => {
     expect(safeRedirect(target)).toBe('/')
+  })
+})
+
+describe('redirectQuery', () => {
+  it('brings the login page back to the page left, query included', () => {
+    expect(redirectQuery('/countries/FR?territory=french-guiana')).toBe(
+      '?redirect=%2Fcountries%2FFR%3Fterritory%3Dfrench-guiana',
+    )
+  })
+
+  it('adds nothing from the home page', () => {
+    expect(redirectQuery('/')).toBe('')
   })
 })

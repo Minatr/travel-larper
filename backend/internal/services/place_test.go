@@ -157,6 +157,7 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 	}{
 		{name: "unknown country", change: func(p *NewPlace) { p.Country = "ZZ" }},
 		{name: "blank name", change: func(p *NewPlace) { p.Name = "   " }},
+		{name: "name of NUL characters only", change: func(p *NewPlace) { p.Name = "\x00 \x00" }},
 		{name: "name too long", change: func(p *NewPlace) { p.Name = strings.Repeat("é", testPlaceNameMaxLength+1) }},
 		{name: "unknown category", change: func(p *NewPlace) { p.Category = "museum" }},
 		{name: "latitude past the pole", change: func(p *NewPlace) { p.Latitude = 90.5 }},
@@ -175,6 +176,18 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 				t.Fatalf("Create() = %v after %d calls, want ErrInvalidPlace without saving", err, store.calls)
 			}
 		})
+	}
+}
+
+func TestPlaceServiceCreateRemovesNULCharacters(t *testing.T) {
+	store := &fakePlaceStore{}
+	place := NewPlace{Country: "FR", Name: "Fourvi\x00ère", Category: "visit", Latitude: 45.76, Longitude: 4.82}
+
+	if _, err := newTestPlaceService(store).Create(context.Background(), placeOwner, place); err != nil {
+		t.Fatalf("Create() = %v, want the place saved", err)
+	}
+	if store.gotCreate.Name != "Fourvière" {
+		t.Fatalf("saved name = %q, want %q", store.gotCreate.Name, "Fourvière")
 	}
 }
 

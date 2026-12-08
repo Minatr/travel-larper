@@ -50,18 +50,24 @@ func newSourceCache[V any](ttl, staleTTL time.Duration, now func() time.Time) *s
 }
 
 // get returns the answer for key: cached while fresh, fetched otherwise. When fetch fails, or ctx ends first, an answer
-// younger than staleTTL is returned instead, with a nil error; fetch logs its own failures.
-func (c *sourceCache[V]) get(ctx context.Context, key string, fetch func(context.Context) (V, error)) (V, error) {
+// younger than staleTTL is returned instead, with a nil error; fetch logs its own failures. hit tells an answer that
+// cost this request no call: fresh in the cache, or brought by a call that another request started.
+func (c *sourceCache[V]) get(
+	ctx context.Context,
+	key string,
+	fetch func(context.Context) (V, error),
+) (V, bool, error) {
 	c.mu.Lock()
 	if value, ok := c.lookupLocked(key, c.ttl); ok {
 		c.mu.Unlock()
-		return value, nil
+		return value, true, nil
 	}
 	call, found := c.inFlight[key]
 	if !found {
 		if c.now().Before(c.pausedUntil) {
 			c.mu.Unlock()
-			return c.stale(key, errSourcePaused)
+			value, err := c.stale(key, errSourcePaused)
+			return value, false, err
 		}
 		call = &fetchCall[V]{done: make(chan struct{})}
 		c.inFlight[key] = call
@@ -73,11 +79,13 @@ func (c *sourceCache[V]) get(ctx context.Context, key string, fetch func(context
 	select {
 	case <-call.done:
 		if call.err != nil {
-			return c.stale(key, call.err)
+			value, err := c.stale(key, call.err)
+			return value, false, err
 		}
-		return call.value, nil
+		return call.value, found, nil
 	case <-ctx.Done():
-		return c.stale(key, ctx.Err())
+		value, err := c.stale(key, ctx.Err())
+		return value, false, err
 	}
 }
 
