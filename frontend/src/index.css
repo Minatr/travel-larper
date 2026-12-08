@@ -114,6 +114,14 @@
     animation: tag-appear 150ms ease-out;
   }
 
+  /*
+   * A tag showing up after a short wait: the map's loading message, unseen when the map is ready at once (from the
+   * cache). For those who reduce motion, it shows at once.
+   */
+  .tag-appear-late {
+    animation: tag-appear 150ms ease-out 200ms both;
+  }
+
   /* A hanging tag swinging once it shows up (after the field slides in). */
   .tag-swing {
     animation: tag-swing 1.2s ease-out 0.3s;
@@ -180,6 +188,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tag-appear,
+    .tag-appear-late,
     .tag-swing,
     .tag-turn,
     .tag-printing .tag-slot,

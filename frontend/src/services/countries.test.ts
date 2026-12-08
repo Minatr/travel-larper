@@ -9,30 +9,50 @@ async function freshFetchCountries() {
 
 const countries = { type: 'FeatureCollection', features: [] }
 
-describe('fetchCountryBorders', () => {
+describe('fetchCountryMap', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('gives null for a country masked with its shape', async () => {
+  it('downloads the prepared map of a country', async () => {
+    const file = { bounds: [0, 0, 1, 1], labelArea: { type: 'MultiPolygon', coordinates: [] }, insets: [] }
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response('null'))),
+      vi.fn(() => Promise.resolve(Response.json(file))),
     )
-    const { fetchCountryBorders } = await import('./countries.ts')
+    const { fetchCountryMap } = await import('./countries.ts')
 
-    await expect(fetchCountryBorders('RU')).resolves.toBeNull()
-    expect(fetch).toHaveBeenCalledWith('/geo/borders/RU.json', { signal: undefined })
+    await expect(fetchCountryMap('FR')).resolves.toEqual(file)
+    expect(fetch).toHaveBeenCalledWith('/geo/maps/FR.json', { signal: undefined })
+  })
+
+  it('gives null for a country without a map', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    const { fetchCountryMap } = await import('./countries.ts')
+
+    await expect(fetchCountryMap('XX')).resolves.toBeNull()
   })
 
   it('fails on a failed download', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+      vi.fn(() => Promise.resolve(new Response(null, { status: 500 }))),
     )
-    const { fetchCountryBorders } = await import('./countries.ts')
+    const { fetchCountryMap } = await import('./countries.ts')
 
-    await expect(fetchCountryBorders('VA')).rejects.toThrow('HTTP 404')
+    await expect(fetchCountryMap('FR')).rejects.toThrow('HTTP 500')
+  })
+})
+
+describe('countryMapPath', () => {
+  it('names the files of a country map', async () => {
+    const { countryMapPath } = await import('./countries.ts')
+
+    expect(countryMapPath('FR')).toBe('/geo/maps/FR.json')
+    expect(countryMapPath('FR', 'mask')).toBe('/geo/maps/FR.mask.json')
   })
 })
 

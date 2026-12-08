@@ -104,6 +104,7 @@ geo: ## Régénère les formes des pays du globe et des cartes (télécharge ~25
 	cd frontend && node scripts/build-countries.mjs ../data/geo/ne_110m_admin_0_countries.geojson ../data/geo/ne_50m_admin_0_countries.geojson ../data/geo/countries-land-10m.geo.json
 	cd frontend && node scripts/build-country-shapes.mjs ../data/geo/ne_10m_admin_0_countries.geojson ../data/geo/ne_10m_admin_0_countries_gbr.geojson
 	cd frontend && node scripts/build-country-borders.mjs ../data/geo/countries-maritime-10m.geo.json ../data/geo/ne_10m_admin_0_countries.geojson
+	cd frontend && node --experimental-strip-types scripts/build-country-maps.mjs
 
 # Une ou deux fois par an : demande la clé REST Countries de .env (forfait gratuit de 1 000 requêtes par mois). Le
 # résultat, backend/internal/models/countries.json, est versionné.

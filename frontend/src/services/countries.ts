@@ -1,9 +1,8 @@
-import type { MultiPolygon, Polygon } from 'geojson'
-
-import type { Countries, CountryInfo, CountryInfoLanguage } from '../models/country.ts'
+import type { Countries, CountryInfo, CountryInfoLanguage, CountryMapFile } from '../models/country.ts'
 
 /** Served from public/, prepared by scripts/build-countries.mjs. */
 const COUNTRIES_URL = '/geo/countries.json'
+const HTTP_NOT_FOUND = 404
 
 // One download for the whole app: the globe and the country page both ask for it, at the same time when a country's URL
 // is opened directly.
@@ -29,27 +28,40 @@ async function downloadCountries(): Promise<Countries> {
   return (await response.json()) as Countries
 }
 
-/**
- * Downloads the detailed shape of the country `code` (upper case), prepared by scripts/build-country-shapes.mjs.
- */
-export async function fetchCountryShape(code: string, signal?: AbortSignal): Promise<Polygon | MultiPolygon> {
-  const response = await fetch(`/geo/countries/${code}.json`, { signal })
-  if (!response.ok) {
-    throw new Error(`${code} shape failed to load (HTTP ${response.status})`)
-  }
-  return (await response.json()) as Polygon | MultiPolygon
+/** OpenFreeMap's dark style, for a country's map: free vector tiles from OpenStreetMap, no key needed. */
+export const COUNTRY_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+
+/** The files of a country's map besides its own: the ones MapLibre loads. */
+export type CountryMapLayer = 'islands' | 'mask'
+
+/** Path of a file of the country `code`'s map, prepared by scripts/build-country-maps.mjs. */
+export function countryMapPath(code: string, layer: CountryMapLayer | null = null): string {
+  return `/geo/maps/${code}${layer === null ? '' : `.${layer}`}.json`
 }
 
 /**
- * Downloads the borders of the country `code` (upper case) from OpenStreetMap, for its map's mask, prepared by
- * scripts/build-country-borders.mjs: null where they differ from the app's (the shape then masks).
+ * Downloads what the page needs of the country `code`'s map (upper case): null when the country has none (no detailed
+ * part near its framed area).
  */
-export async function fetchCountryBorders(code: string, signal?: AbortSignal): Promise<Polygon | MultiPolygon | null> {
-  const response = await fetch(`/geo/borders/${code}.json`, { signal })
-  if (!response.ok) {
-    throw new Error(`${code} borders failed to load (HTTP ${response.status})`)
+export async function fetchCountryMap(code: string, signal?: AbortSignal): Promise<CountryMapFile | null> {
+  const response = await fetch(countryMapPath(code), { signal })
+  if (response.status === HTTP_NOT_FOUND) {
+    return null
   }
-  return (await response.json()) as Polygon | MultiPolygon | null
+  if (!response.ok) {
+    throw new Error(`${code} map failed to load (HTTP ${response.status})`)
+  }
+  return (await response.json()) as CountryMapFile
+}
+
+/**
+ * Starts downloading, during the globe's flight, what the map of the country `code` will load once built: the style,
+ * the coastline and the mask. Only the browser's cache keeps them; a failure is the map's to report, later.
+ */
+export function prefetchCountryMap(code: string): void {
+  for (const url of [COUNTRY_MAP_STYLE_URL, countryMapPath(code, 'islands'), countryMapPath(code, 'mask')]) {
+    fetch(url).catch(() => undefined)
+  }
 }
 
 /**

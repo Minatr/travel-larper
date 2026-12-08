@@ -1,7 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
+import type { MultiPolygon, Polygon } from 'geojson'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { countryMapFile } from './lib/countryMap.ts'
+import { countryMapData } from './lib/countryMapData.ts'
 import { routes } from './routes.ts'
 import { ME_URL, stubFetch, visitorResponse } from './test/fetch.ts'
 
@@ -11,9 +14,9 @@ function renderAt(path: string) {
 }
 
 // Serves one square country with the given code: in the countries file, and as its own detailed shape (with more parts
-// if given). The visitor asks who they are on every page.
+// if given), turned into its map file. The visitor asks who they are on every page.
 function stubCountries(code: string, otherParts: number[][][][] = []) {
-  const square = {
+  const square: Polygon = {
     type: 'Polygon',
     coordinates: [
       [
@@ -35,6 +38,13 @@ function stubCountries(code: string, otherParts: number[][][][] = []) {
       },
     ],
   }
+  // The country's map file, as `make geo` prepares it.
+  const detailed: MultiPolygon = { type: 'MultiPolygon', coordinates: [square.coordinates, ...otherParts] }
+  const computed = countryMapData(code, square, detailed, null)
+  if (computed === null) {
+    throw new Error(`${code}: no map in the test`)
+  }
+  const mapFile = countryMapFile(computed)
   // A new Response per call: the globe and the country page both fetch the countries file, and a body can be read only
   // once.
   vi.stubGlobal(
@@ -50,13 +60,11 @@ function stubCountries(code: string, otherParts: number[][][][] = []) {
                 languages: [{ code: 'fr', name: 'French' }],
                 summary: { status: 'available', text: 'A country of Western Europe.', url: 'https://w/France' },
               })
-            : url === `/geo/countries/${code}.json`
-              ? new Response(JSON.stringify({ type: 'MultiPolygon', coordinates: [square.coordinates, ...otherParts] }))
+            : url === `/geo/maps/${code}.json`
+              ? Response.json(mapFile)
               : url === '/geo/countries.json'
                 ? new Response(JSON.stringify(countries))
-                : url === `/geo/borders/${code}.json`
-                  ? new Response('null')
-                  : new Response(null, { status: 404 }),
+                : new Response(null, { status: 404 }),
       ),
     ),
   )

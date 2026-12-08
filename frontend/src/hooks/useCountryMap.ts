@@ -11,15 +11,12 @@ import {
   LAND_BORDER_LAYERS,
   OUTSIDE_LAND_COLOR,
 } from '../lib/countryMapTheme.ts'
-import { outsideMask } from '../lib/countryMask.ts'
 import { FRAME_PADDING_PX, MAP_STYLE_TIMEOUT_MS } from '../lib/countryTransition.ts'
 import { lockRotation, MapLibreMap, mapPixelRatio, UPRIGHT_OPTIONS } from '../lib/maplibre.ts'
-import type { CountryMapData } from '../lib/countryMapData.ts'
+import type { CountryMap } from '../lib/countryMap.ts'
 import { type Bounds, FULL_TURN_DEGREES } from '../lib/geo.ts'
 import { type Camera, mercatorCamera, mercatorView } from '../lib/mercatorCamera.ts'
-
-/** OpenFreeMap: free vector tiles from OpenStreetMap, no key needed. */
-const COUNTRY_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark'
+import { COUNTRY_MAP_STYLE_URL, type CountryMapLayer, countryMapPath } from '../services/countries.ts'
 
 /** Layers naming places: cities, regions, countries. */
 const PLACE_PREFIX = 'place_'
@@ -45,6 +42,8 @@ const ISLANDS_LAYER = 'country-islands'
 const ISLANDS_FULL_UNTIL_ZOOM = 6
 const ISLANDS_GONE_FROM_ZOOM = 9
 const ISLANDS_OUTLINE_PX = 2.5
+// Our own changes to the style are known to be valid: MapLibre's check of each one copied the whole style (TL-90).
+const NO_CHECK = { validate: false }
 
 /**
  * Glide from one area to another: faster than MapLibre's default speed (1.2), and zooming out less over the sea than
@@ -72,7 +71,7 @@ const ZOOM_OUT_LEVELS = 0.5
  */
 export function useCountryMap(
   containerRef: RefObject<HTMLElement | null>,
-  { shape, mask, labelArea, leftOut }: CountryMapData,
+  { code, labelArea }: CountryMap,
   view: Bounds,
   onReady: () => void,
   onFailed: () => void,
@@ -105,7 +104,7 @@ export function useCountryMap(
 
     const map = new MapLibreMap({
       container,
-      style: COUNTRY_MAP_STYLE,
+      style: COUNTRY_MAP_STYLE_URL,
       // Same camera as the end of the globe's flight.
       ...mercatorCamera(viewRef.current, container.clientWidth, container.clientHeight, FRAME_PADDING_PX),
       // OpenStreetMap's licence requires the credit, behind an "i" button.
@@ -117,6 +116,8 @@ export function useCountryMap(
       // Resized by the observer below, which first lifts the limits: with them, a phone turned sideways would be zoomed
       // in by force.
       trackResize: false,
+      // OpenFreeMap's style is well formed: checking it against the specification took a tenth of the setup (TL-90).
+      validateStyle: false,
     })
     lockRotation(map)
 
@@ -181,7 +182,8 @@ export function useCountryMap(
       window.clearTimeout(styleTimer)
       recolor(map)
       // Added last, so above all; the sea and borders are then moved above it.
-      map.addSource(MASK_SOURCE, { type: 'geojson', data: outsideMask(mask, leftOut) })
+      // By URL: MapLibre's worker downloads and reads it, not the page (TL-90).
+      map.addSource(MASK_SOURCE, { type: 'geojson', data: layerUrl(code, 'mask') })
       map.addLayer({
         id: MASK_LAYER,
         type: 'fill',
@@ -193,7 +195,7 @@ export function useCountryMap(
           map.moveLayer(layer)
         }
       }
-      addIslands(map, shape)
+      addIslands(map, layerUrl(code, 'islands'))
       closeCreditOnceOpened(map)
       showLabelsWithin(map, labelArea)
 
@@ -217,18 +219,18 @@ export function useCountryMap(
       resizeObserver?.disconnect()
       map.remove()
     }
-  }, [containerRef, shape, mask, labelArea, leftOut])
+  }, [containerRef, code, labelArea])
 }
 
 function recolor(map: MapLibreMap) {
   for (const [layer, property, color] of COUNTRY_MAP_COLORS) {
     if (map.getLayer(layer) !== undefined) {
-      map.setPaintProperty(layer, property, color)
+      map.setPaintProperty(layer, property, color, NO_CHECK)
     }
   }
   for (const layer of COUNTRY_MAP_HIDDEN_LAYERS) {
     if (map.getLayer(layer) !== undefined) {
-      map.setLayoutProperty(layer, 'visibility', 'none')
+      map.setLayoutProperty(layer, 'visibility', 'none', NO_CHECK)
     }
   }
   for (const layer of LAND_BORDER_LAYERS) {
@@ -241,10 +243,8 @@ function recolor(map: MapLibreMap) {
 // Place names go above the mask, so a name over the coast is not cut, but only inside the country: no Geneva on
 // France's map.
 function showLabelsWithin(map: MapLibreMap, area: MultiPolygon) {
-  const labelLayers = map
-    .getStyle()
-    .layers.filter((layer) => layer.type === 'symbol' && layer.id.startsWith(PLACE_PREFIX))
-  for (const { id } of labelLayers) {
+  const labelLayers = symbolLayers(map).filter((id) => id.startsWith(PLACE_PREFIX))
+  for (const id of labelLayers) {
     addFilter(map, id, ['within', area])
     map.moveLayer(id)
   }
@@ -254,7 +254,7 @@ function showLabelsWithin(map: MapLibreMap, area: MultiPolygon) {
 function addFilter(map: MapLibreMap, layer: string, extra: ExpressionSpecification) {
   // The dark style uses expression filters only, which combine with `extra`.
   const filter = map.getFilter(layer) as ExpressionSpecification | null | undefined
-  map.setFilter(layer, filter === null || filter === undefined ? extra : ['all', filter, extra])
+  map.setFilter(layer, filter === null || filter === undefined ? extra : ['all', filter, extra], NO_CHECK)
 }
 
 /**
@@ -278,7 +278,7 @@ function widen([west, south, east, north]: Bounds): Bounds | null {
 }
 
 // The country's coastline outlined while zoomed out, so that a tiny island stays visible (ISLANDS_* above).
-function addIslands(map: MapLibreMap, shape: MultiPolygon) {
+function addIslands(map: MapLibreMap, url: string) {
   const fading: ExpressionSpecification = [
     'interpolate',
     ['linear'],
@@ -288,7 +288,7 @@ function addIslands(map: MapLibreMap, shape: MultiPolygon) {
     ISLANDS_GONE_FROM_ZOOM,
     0,
   ]
-  map.addSource(ISLANDS_SOURCE, { type: 'geojson', data: shape })
+  map.addSource(ISLANDS_SOURCE, { type: 'geojson', data: url })
   // Over the sea, under the borders (above it, it would cover them) and the names.
   const firstBorder = ABOVE_MASK_BORDER_LAYERS.find((layer) => map.getLayer(layer) !== undefined)
   map.addLayer(
@@ -301,11 +301,19 @@ function addIslands(map: MapLibreMap, shape: MultiPolygon) {
     },
     firstBorder,
   )
-  for (const layer of map.getStyle().layers) {
-    if (layer.type === 'symbol') {
-      map.moveLayer(layer.id)
-    }
+  for (const id of symbolLayers(map)) {
+    map.moveLayer(id)
   }
+}
+
+// The ids of the style's symbol layers, in their order. Not from getStyle(), which copies the whole style.
+function symbolLayers(map: MapLibreMap): string[] {
+  return map.getLayersOrder().filter((id) => map.getLayer(id)?.type === 'symbol')
+}
+
+// Full address of a file of the map: MapLibre's worker, which downloads it, would not resolve a path.
+function layerUrl(code: string, layer: CountryMapLayer): string {
+  return new URL(countryMapPath(code, layer), window.location.href).href
 }
 
 // Closes MapLibre's credit the first time it opens on its own (ATTRIBUTION_* above), whatever triggers it: watched

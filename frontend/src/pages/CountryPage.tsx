@@ -76,41 +76,46 @@ export function CountryPage() {
           mainBounds: map.bounds,
         }
 
+  // Built once the globe has landed: built during the flight, the map and the panel took the frames of its animation.
+  const built = !flying
   return (
-    <Overlay visible={visible}>
-      {map !== null && view !== null && territoryProps !== null && (
-        <>
-          <CountryMap
-            name={title}
-            data={map}
-            view={view}
-            onReady={onMapReady}
-            onFailed={onMapFailed}
-            onMove={onMapMove}
-          />
-          {/* Before the territories' drawer, and stopping above it on a computer. */}
-          <CountryInfoPanel
-            code={code}
-            title={title}
-            reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
-            territories={
-              map.insets.length === 0
-                ? null
-                : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
-            }
-          />
-          <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
-        </>
-      )}
-      {loading && (
+    <>
+      <Overlay visible={visible}>
+        {built && map !== null && view !== null && territoryProps !== null && (
+          <>
+            <CountryMap
+              name={title}
+              data={map}
+              view={view}
+              onReady={onMapReady}
+              onFailed={onMapFailed}
+              onMove={onMapMove}
+            />
+            {/* Before the territories' drawer, and stopping above it on a computer. */}
+            <CountryInfoPanel
+              code={code}
+              title={title}
+              reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
+              territories={
+                map.insets.length === 0
+                  ? null
+                  : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
+              }
+            />
+            <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
+          </>
+        )}
+      </Overlay>
+      {/* From the landing on, above the globe and then the page: the map is built after the flight. */}
+      {!flying && loading && (
         <p
           role="status"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
+          className="tag-appear-late absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
         >
           {t('country.loading')}
         </p>
       )}
-    </Overlay>
+    </>
   )
 }
 
