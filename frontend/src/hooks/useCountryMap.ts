@@ -1,6 +1,6 @@
 import type { MultiPolygon } from 'geojson'
 import type { ExpressionSpecification } from 'maplibre-gl'
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import {
   ABOVE_MASK_BORDER_LAYERS,
@@ -68,7 +68,8 @@ const ZOOM_OUT_LEVELS = 0.5
  * Mounts a country's detailed map in `containerRef`, framed on `view` (the mainland or an inset). A mask dims the other
  * countries; the sea, land borders and the country's labels stay above it. The view stays around `view`; when it
  * changes, the map glides there. Calls `onReady` once fully drawn, or `onFailed` when its style cannot load
- * (OpenFreeMap down or unreachable), and `onMove` with its camera once set up and after each move.
+ * (OpenFreeMap down or unreachable), and `onMove` with its camera once set up and after each move. Returns the map once
+ * set up, for what is drawn on it (the places' pins), and null until then.
  */
 export function useCountryMap(
   containerRef: RefObject<HTMLElement | null>,
@@ -77,7 +78,8 @@ export function useCountryMap(
   onReady: () => void,
   onFailed: () => void,
   onMove: (camera: Camera) => void,
-): void {
+): MapLibreMap | null {
+  const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
   // Latest callbacks without re-creating the map when they change.
   const onReadyRef = useRef(onReady)
   const onFailedRef = useRef(onFailed)
@@ -210,14 +212,18 @@ export function useCountryMap(
       const moved = () => onMoveRef.current({ center: map.getCenter().toArray(), zoom: map.getZoom() })
       moved()
       map.on('moveend', moved)
+      setReadyMap(map)
     })
 
     return () => {
       window.clearTimeout(styleTimer)
       resizeObserver?.disconnect()
+      setReadyMap(null)
       map.remove()
     }
   }, [containerRef, shape, mask, labelArea, leftOut])
+
+  return readyMap
 }
 
 function recolor(map: MapLibreMap) {

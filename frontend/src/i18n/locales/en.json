@@ -82,6 +82,36 @@
       "suspended": "Your account is suspended: you cannot keep notes for now."
     }
   },
+  "places": {
+    "tab": "Places",
+    "mine": "My places · {{count}}",
+    "seeAll": "See all",
+    "more_one": "and {{count}} other",
+    "more_other": "and {{count}} others",
+    "empty": {
+      "title": "Nothing here yet",
+      "text": "Add the places you don't want to miss: sights, restaurants, a friend's favorite spot… They will show up here and on the map."
+    },
+    "invite": "Log in to save your places",
+    "loading": "Loading your places…",
+    "unavailable": "Your places are unavailable right now. Try again later.",
+    "inactive": {
+      "pending": "An admin must approve your account before you can keep places.",
+      "refused": "Your account was refused: you cannot keep places.",
+      "suspended": "Your account is suspended: you cannot keep places for now."
+    },
+    "mustDo": "Must-do",
+    "visited": "visited",
+    "category": {
+      "visit": "Sight",
+      "nature": "Nature",
+      "food": "Restaurant",
+      "nightlife": "Nightlife",
+      "shopping": "Shopping",
+      "lodging": "Lodging",
+      "other": "Other"
+    }
+  },
   "signInInvite": {
     "login": "Log in",
     "noAccount": "No account yet?",

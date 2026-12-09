@@ -1,0 +1,137 @@
+import { CircleAlert, Hourglass, MapPinPlus, Star } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { PlacesState } from '../hooks/usePlaces.ts'
+import { useAuth } from '../hooks/useAuth.ts'
+import { placesToName, shownCategory, usedCategories } from '../lib/placeCategories.ts'
+import type { Place } from '../models/place.ts'
+import { PlaceDot } from './PlaceIcon.tsx'
+import { SignInInvite } from './SignInInvite.tsx'
+
+/** Places named in the overview's summary: the rest are counted. */
+const SUMMARY_NAMED = 3
+
+/**
+ * The "Places" tab of the country's panel: the user's places in the country, those to do absolutely first. A visitor
+ * is invited to log in; an account not active is told why it cannot keep places.
+ */
+export function PlacesTab({ state }: { state: PlacesState }) {
+  const { t } = useTranslation()
+  const { state: auth } = useAuth()
+
+  if (state.kind === 'loading') {
+    return (
+      <div role="status" aria-label={t('places.loading')} className="flex flex-col gap-2.5 pt-3.5">
+        {[0, 1, 2].map((row) => (
+          <span key={row} className="block h-[30px] animate-pulse rounded-lg bg-card-foreground/10" />
+        ))}
+      </div>
+    )
+  }
+  if (state.kind === 'locked') {
+    if (auth.status !== 'authenticated') {
+      return (
+        <div className="pt-2">
+          <SignInInvite message={t('places.invite')} />
+        </div>
+      )
+    }
+    const status = auth.user.status === 'pending' || auth.user.status === 'refused' ? auth.user.status : 'suspended'
+    return <Notice icon={status === 'pending' ? Hourglass : CircleAlert}>{t(`places.inactive.${status}`)}</Notice>
+  }
+  if (state.kind === 'failed') {
+    return <Notice icon={CircleAlert}>{t('places.unavailable')}</Notice>
+  }
+  if (state.places.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-1.5 px-2 pt-6 pb-3 text-center">
+        <MapPinPlus aria-hidden strokeWidth={1.6} className="mb-1 size-8 text-card-muted-foreground" />
+        <p className="text-[0.9375rem] font-semibold">{t('places.empty.title')}</p>
+        <p className="text-[0.8125rem] text-card-muted-foreground">{t('places.empty.text')}</p>
+      </div>
+    )
+  }
+  return (
+    <ul className="flex flex-col pt-1.5">
+      {placesToName(state.places, state.places.length).map((place) => (
+        <PlaceRow key={place.id} place={place} />
+      ))}
+    </ul>
+  )
+}
+
+function PlaceRow({ place }: { place: Place }) {
+  const { t } = useTranslation()
+  return (
+    <li className="flex items-center gap-3 border-b border-card-foreground/10 py-2.5 last:border-b-0">
+      <PlaceDot category={place.category} />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-[0.9375rem] font-semibold">
+          <span className="truncate">{place.name}</span>
+          {place.mustDo && (
+            <Star aria-label={t('places.mustDo')} role="img" className="size-3.5 shrink-0 fill-ink text-ink" />
+          )}
+        </p>
+        <p className="text-xs text-card-muted-foreground">
+          {t(`places.category.${shownCategory(place.category)}`)}
+          {place.visited && ` · ${t('places.visited')}`}
+        </p>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * "My places" in the overview, for an active account with places here: how many, their categories, the first names
+ * (those to do absolutely first), and the way to the "Places" tab.
+ */
+export function PlacesSummary({
+  places,
+  labelClassName,
+  onSeeAll,
+}: {
+  places: readonly Place[]
+  labelClassName: string
+  onSeeAll: () => void
+}) {
+  const { t } = useTranslation()
+  const named = placesToName(places, SUMMARY_NAMED)
+  const others = places.length - named.length
+  return (
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className={labelClassName}>{t('places.mine', { count: places.length })}</h2>
+        <button
+          type="button"
+          onClick={onSeeAll}
+          className="min-h-9 text-[0.8125rem] font-semibold underline underline-offset-2"
+        >
+          {t('places.seeAll')}
+        </button>
+      </div>
+      <div className="mt-1 flex items-center gap-3">
+        <span className="flex shrink-0 -space-x-1.5">
+          {usedCategories(places).map((category) => (
+            <span key={category} className="rounded-full ring-2 ring-card">
+              <PlaceDot category={category} small />
+            </span>
+          ))}
+        </span>
+        <p className="min-w-0 text-[0.8125rem] leading-snug">
+          {named.map((place) => place.name).join(', ')}
+          {others > 0 && <span className="text-card-muted-foreground"> {t('places.more', { count: others })}</span>}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+function Notice({ icon: Icon, children }: { icon: typeof CircleAlert; children: ReactNode }) {
+  return (
+    <p className="mt-3.5 flex gap-2.5 rounded-lg bg-card-foreground/6 p-2.5 text-[0.8125rem] text-card-muted-foreground">
+      <Icon aria-hidden className="mt-px size-4 shrink-0" />
+      {children}
+    </p>
+  )
+}

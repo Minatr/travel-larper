@@ -1,8 +1,6 @@
 -- +goose Up
 -- PostGIS, for the positions: once per database, in public, where every schema finds it (the tests use one schema
--- each). The test packages migrate their own schemas at the same time: the lock keeps two of them from creating it at
--- once, the second one then finds it there.
-SELECT pg_advisory_xact_lock(hashtext('create extension postgis'));
+-- each).
 CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;
 
 -- The places of a user's library, whatever the trip. The category is checked by the service, not here: a new category

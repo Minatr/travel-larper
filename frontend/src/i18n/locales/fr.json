@@ -82,6 +82,36 @@
       "suspended": "Ton compte est suspendu : tu ne peux pas garder de notes pour le moment."
     }
   },
+  "places": {
+    "tab": "Lieux",
+    "mine": "Mes lieux · {{count}}",
+    "seeAll": "Tout voir",
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "empty": {
+      "title": "Rien ici pour l'instant",
+      "text": "Ajoute les lieux à ne pas rater : visites, restos, l'adresse qu'un ami t'a conseillée… Ils apparaîtront ici et sur la carte."
+    },
+    "invite": "Connecte-toi pour enregistrer tes lieux",
+    "loading": "Chargement de tes lieux…",
+    "unavailable": "Tes lieux sont indisponibles pour le moment. Réessaie plus tard.",
+    "inactive": {
+      "pending": "Un admin doit valider ton compte avant que tu puisses garder des lieux.",
+      "refused": "Ton compte a été refusé : tu ne peux pas garder de lieux.",
+      "suspended": "Ton compte est suspendu : tu ne peux pas garder de lieux pour le moment."
+    },
+    "mustDo": "À faire absolument",
+    "visited": "visité",
+    "category": {
+      "visit": "Visite",
+      "nature": "Nature",
+      "food": "Restaurant",
+      "nightlife": "Sortie",
+      "shopping": "Shopping",
+      "lodging": "Logement",
+      "other": "Autre"
+    }
+  },
   "signInInvite": {
     "login": "Se connecter",
     "noAccount": "Pas encore de compte ?",

@@ -9,6 +9,7 @@ import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInset
 import { useCountry } from '../hooks/useCountry.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
+import { usePlaces } from '../hooks/usePlaces.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
 import { type CountryOutletContext, FADE_MS } from '../lib/countryTransition.ts'
@@ -24,6 +25,7 @@ export function CountryPage() {
   const { t, i18n } = useTranslation()
   const { code = '' } = useParams()
   const country = useCountry(code)
+  const places = usePlaces(code.toUpperCase())
   const placeName = usePlaceName()
   const [searchParams] = useSearchParams()
   const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
@@ -87,11 +89,13 @@ export function CountryPage() {
             onReady={onMapReady}
             onFailed={onMapFailed}
             onMove={onMapMove}
+            places={places.kind === 'ready' ? places.places : null}
           />
           {/* Before the territories' drawer, and stopping above it on a computer. */}
           <CountryInfoPanel
             code={code}
             title={title}
+            places={places}
             reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
             territories={
               map.insets.length === 0
