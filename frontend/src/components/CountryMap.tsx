@@ -39,6 +39,10 @@ type CountryMapProps = {
   focus: PlaceFocus | null
   /** The distant territory shown, or null for the mainland. */
   area: string | null
+  /** The place whose sheet is open: its pin stands out. */
+  selectedId: string | null
+  /** Called with the id of a clicked pin. */
+  onSelectPlace: (id: string) => void
 }
 
 /** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */
@@ -53,11 +57,13 @@ export function CountryMap({
   draft,
   focus,
   area,
+  selectedId,
+  onSelectPlace,
 }: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
-  usePlacePins(map, places)
+  usePlacePins(map, places, selectedId, onSelectPlace)
   usePlaceShortcut(map, draft)
   usePlaceFocus(map, focus, area)
   const current = draft.draft

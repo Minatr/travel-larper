@@ -54,6 +54,8 @@ export function usePlaceShortcut(map: MapLibreMap | null, controls: PlaceDraftCo
       }
       lastOffer = now
       ignoreNextClick = touching
+      // Still drifting from a throw: stopped, so that the offer stays on the spot it points at.
+      map.stop()
       // Wrapped: past the antimeridian, MapLibre counts on beyond 180°.
       const { lng, lat } = event.lngLat.wrap()
       ask({ longitude: lng, latitude: lat }, { x: event.point.x, y: event.point.y })

@@ -52,6 +52,8 @@
 }
 
 @theme inline {
+  /* The ease of a sheet sliding on iOS: quick to start, long to settle, never a jolt. */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
   --font-barcode: 'Libre Barcode 39 Text', monospace;
@@ -316,6 +318,15 @@
   }
 
   /*
+   * An app, not a document: pulling a drawer down must not reload the page (the phone's pull-to-refresh) nor bounce
+   * it. Scrolling inside a panel is unchanged.
+   */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /*
    * MapLibre makes the map focusable for its arrow keys: after a drag, any key drew the browser's focus frame around
    * the whole screen.
    */
@@ -327,5 +338,31 @@
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* A tab's content coming in from the side it was swiped or chosen from: short, a hint of the movement. */
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--tab-in-from));
+  }
+}
+
+@layer utilities {
+  /* With the panel's ease (--ease-sheet), a little quicker than its height (400 ms): the content leads, it follows. */
+  .tab-in-next {
+    --tab-in-from: 2.5rem;
+    animation: tab-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .tab-in-previous {
+    --tab-in-from: -2.5rem;
+    animation: tab-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab-in-next,
+    .tab-in-previous {
+      animation: none;
+    }
   }
 }

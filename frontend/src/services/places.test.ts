@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createPlace, fetchPlaces } from './places.ts'
+import { createPlace, deletePlace, fetchPlaces, updatePlace } from './places.ts'
 
 describe('fetchPlaces', () => {
   afterEach(() => {
@@ -70,5 +70,49 @@ describe('createPlace', () => {
     vi.stubGlobal('fetch', vi.fn(answer))
 
     await expect(createPlace(input)).resolves.toEqual({ ok: false, error })
+  })
+})
+
+describe('updatePlace and deletePlace', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('sends only the fields to change, and gives the place back as saved', async () => {
+    const saved = { id: 'p1', name: 'Louvre', visited: true }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(saved))),
+    )
+
+    await expect(updatePlace('p1', { visited: true })).resolves.toEqual({ ok: true, place: saved })
+    expect(fetch).toHaveBeenCalledWith('/api/places/p1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"visited":true}',
+    })
+  })
+
+  it('deletes a place', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+    )
+
+    await expect(deletePlace('p1')).resolves.toEqual({ ok: true })
+    expect(fetch).toHaveBeenCalledWith('/api/places/p1', { method: 'DELETE' })
+  })
+
+  it.each<[string, () => Promise<Response>, 'gone' | 'failed']>([
+    ['no longer there', () => Promise.resolve(new Response(null, { status: 404 })), 'gone'],
+    ['failing on the server', () => Promise.resolve(new Response(null, { status: 500 })), 'failed'],
+    ['unreachable', () => Promise.reject(new TypeError('Failed to fetch')), 'failed'],
+  ])('says why a place %s is not changed', async (_, answer, error) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn(answer))
+
+    await expect(updatePlace('p1', { mustDo: true })).resolves.toEqual({ ok: false, error })
+    await expect(deletePlace('p1')).resolves.toEqual({ ok: false, error })
   })
 })

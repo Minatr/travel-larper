@@ -40,7 +40,6 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     draft: null,
     saving: false,
     error: null,
-    added: null,
     ask: vi.fn(),
     cancel: vi.fn(),
     start: vi.fn(),

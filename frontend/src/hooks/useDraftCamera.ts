@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { MapLibreMap } from '../lib/maplibre.ts'
 import { type PlaceDraft, placedDraft } from '../lib/placeDraft.ts'
 import { PLACE_ZOOM } from '../lib/placePins.ts'
+import { PHONE_MAX_WIDTH_PX } from '../lib/screen.ts'
 
 /** A cover at least this share of the map's width lies across it (a phone's drawer): the map is free above it. */
 const ACROSS_SHARE = 0.6
@@ -62,4 +63,16 @@ export function freeAreaOffset(container: HTMLElement): [number, number] {
     (freeLeft + map.right) / 2 - (map.left + map.right) / 2,
     (freeTop + freeBottom) / 2 - (map.top + map.bottom) / 2,
   ]
+}
+
+/** On a phone, a chosen place shows this share of the screen's height above its middle: clear of the drawer. */
+const PHONE_PLACE_RAISE_SHARE = 0.15
+
+/**
+ * Where a chosen place shows, as an offset from the map's middle in pixels: in the middle of the screen on a computer,
+ * a little higher on a phone, where the drawer rises over the bottom.
+ */
+export function placeOffset(container: HTMLElement): [number, number] {
+  const { clientWidth, clientHeight } = container
+  return clientWidth < PHONE_MAX_WIDTH_PX ? [0, -clientHeight * PHONE_PLACE_RAISE_SHARE] : [0, 0]
 }

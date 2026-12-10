@@ -1,11 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { type DraftFields, EMPTY_FIELDS, type PlaceDraft, type Position } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { createPlace, type PlaceSaveError } from '../services/places.ts'
-
-/** How long the message of a place just added stays, in milliseconds. */
-const ADDED_MESSAGE_MS = 3000
 
 /** The add flow of a place, from {@link usePlaceDraft}. */
 export type PlaceDraftControls = {
@@ -15,8 +12,6 @@ export type PlaceDraftControls = {
   saving: boolean
   /** Why the last save failed, until the form changes. */
   error: PlaceSaveError | null
-  /** Name of the place just added, for a short message; null otherwise. */
-  added: string | null
   /** Offers to add a place at `position`, shown at `point` on the map. */
   ask: (position: Position, point: { x: number; y: number }) => void
   /** Drops the place on its way, at any step. */
@@ -46,15 +41,6 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
   const draft = current?.country === country ? current.draft : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<PlaceSaveError | null>(null)
-  const [added, setAdded] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (added === null) {
-      return
-    }
-    const timer = window.setTimeout(() => setAdded(null), ADDED_MESSAGE_MS)
-    return () => window.clearTimeout(timer)
-  }, [added])
 
   const update = (next: PlaceDraft | null) => {
     setCurrent(next === null ? null : { country, draft: next })
@@ -65,7 +51,6 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
     draft,
     saving,
     error,
-    added,
     ask: (position, point) => update({ step: 'asking', position, point }),
     cancel: () => update(null),
     start: () => {
@@ -110,9 +95,8 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
       }).then((result) => {
         setSaving(false)
         if (result.ok) {
-          onAdded(result.place)
           setCurrent(null)
-          setAdded(result.place.name)
+          onAdded(result.place)
         } else {
           setError(result.error)
         }

@@ -1,7 +1,6 @@
-import { freeAreaOffset } from './useDraftCamera.ts'
 import { Check, type LucideIcon, Star } from 'lucide-react'
-import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl'
-import { createElement, useEffect, useState } from 'react'
+import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -10,9 +9,24 @@ import { categoryColor, PLACE_CATEGORIES, PLACE_ICON_COLOR } from '../lib/placeC
 import { PLACE_ICONS } from '../lib/placeIcons.ts'
 import { type PinLook, pinClickZoom, pinFeatures, pinLookOf } from '../lib/placePins.ts'
 import type { Place, PlaceCategory } from '../models/place.ts'
+import { placeOffset } from './useDraftCamera.ts'
 
 const SOURCE = 'places'
 const PINS_LAYER = 'places-pins'
+/** The selected place, in a source of its own: never gathered in a round count, always above the others. */
+const SELECTED_SOURCE = 'places-selected'
+const SELECTED_LAYER = 'places-selected-pin'
+/** How much bigger the selected pin is drawn. */
+const SELECTED_SCALE = 1.5
+/**
+ * While a place is selected, the other pins and counts fade to this opacity: the selected one stands out, even over
+ * its neighbors.
+ */
+const DIMMED_OPACITY = 0.45
+/** How long they take to fade, or to come back, in milliseconds. */
+const DIM_TRANSITION = { duration: 200, delay: 0 }
+/** The selection's turquoise (index.css: --selection). */
+const SELECTION_COLOR = '#2dd4bf'
 const CLUSTERS_LAYER = 'places-clusters'
 const CLUSTER_COUNT_LAYER = 'places-cluster-count'
 
@@ -53,12 +67,23 @@ type PinIcons = Record<PlaceCategory | 'star' | 'check', HTMLImageElement>
 
 /**
  * Draws `places` on `map` as pins in MapLibre layers: a drop of its category's color and icon, a star for those to do
- * absolutely, a check once visited. Zoomed out past a city, near pins gather in a round count, which zooms in when
- * clicked. Nothing until the map is set up; the pins follow `places` when it changes.
+ * absolutely, a check once visited. Zoomed out, near pins gather in a round count, which zooms in when clicked. The
+ * place `selectedId` stands out: turquoise, bigger, above the others, which fade. Clicking a pin gives its id to
+ * `onSelect` and zooms onto it (closer, then back, when clicked again). Nothing until the map is set up; the pins
+ * follow `places`.
  */
-export function usePlacePins(map: MapLibreMap | null, places: readonly Place[] | null): void {
+export function usePlacePins(
+  map: MapLibreMap | null,
+  places: readonly Place[] | null,
+  selectedId: string | null,
+  onSelect: (id: string) => void,
+): void {
   // Set once the icons are loaded and the layers added, for the map it was done on.
   const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
+  const onSelectRef = useRef(onSelect)
+  useEffect(() => {
+    onSelectRef.current = onSelect
+  })
 
   useEffect(() => {
     if (map === null) {
@@ -68,7 +93,7 @@ export function usePlacePins(map: MapLibreMap | null, places: readonly Place[] |
     void loadIcons()
       .then((icons) => {
         if (!cancelled) {
-          addLayers(map, icons)
+          addLayers(map, icons, (id) => onSelectRef.current(id))
           setReadyMap(map)
         }
       })
@@ -80,12 +105,35 @@ export function usePlacePins(map: MapLibreMap | null, places: readonly Place[] |
 
   useEffect(() => {
     if (readyMap !== null && readyMap === map) {
-      readyMap.getSource<GeoJSONSource>(SOURCE)?.setData(pinFeatures(places ?? []))
+      showPins(readyMap, places ?? [], selectedId)
     }
-  }, [readyMap, map, places])
+  }, [readyMap, map, places, selectedId])
+
+  // The others fade behind a selected place, and come back once none is.
+  useEffect(() => {
+    if (readyMap === null || readyMap !== map) {
+      return
+    }
+    const opacity = selectedId === null ? 1 : DIMMED_OPACITY
+    readyMap.setPaintProperty(PINS_LAYER, 'icon-opacity', opacity)
+    readyMap.setPaintProperty(CLUSTERS_LAYER, 'circle-opacity', opacity)
+    readyMap.setPaintProperty(CLUSTERS_LAYER, 'circle-stroke-opacity', opacity)
+    readyMap.setPaintProperty(CLUSTER_COUNT_LAYER, 'text-opacity', opacity)
+  }, [readyMap, map, selectedId])
 }
 
-function addLayers(map: MapLibreMap, icons: PinIcons) {
+// The pins in their sources: the selected one in its own, the others gathered.
+function showPins(map: MapLibreMap, places: readonly Place[], selected: string | null) {
+  map.getSource<GeoJSONSource>(SOURCE)?.setData(pinFeatures(places.filter(({ id }) => id !== selected)))
+  map.getSource<GeoJSONSource>(SELECTED_SOURCE)?.setData(
+    pinFeatures(
+      places.filter(({ id }) => id === selected),
+      true,
+    ),
+  )
+}
+
+function addLayers(map: MapLibreMap, icons: PinIcons, onSelect: (id: string) => void) {
   // Each look's image is drawn when MapLibre first needs it: 28 looks, most never shown. Through the resolver, not the
   // styleimagemissing event: an image added from the event comes too late for the tile that asked, whose pins stay
   // missing until the next zoom level.
@@ -114,6 +162,8 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
       'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 50, 22],
       'circle-stroke-color': PLACE_ICON_COLOR,
       'circle-stroke-width': 2,
+      'circle-opacity-transition': DIM_TRANSITION,
+      'circle-stroke-opacity-transition': DIM_TRANSITION,
     },
   })
   map.addLayer({
@@ -127,7 +177,7 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
       'text-size': 13,
       'text-allow-overlap': true,
     },
-    paint: { 'text-color': PLACE_ICON_COLOR },
+    paint: { 'text-color': PLACE_ICON_COLOR, 'text-opacity-transition': DIM_TRANSITION },
   })
   map.addLayer({
     id: PINS_LAYER,
@@ -143,16 +193,41 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
       'icon-ignore-placement': true,
       'symbol-sort-key': ['get', 'order'],
     },
+    paint: { 'icon-opacity-transition': DIM_TRANSITION },
   })
-  map.on('click', CLUSTERS_LAYER, (event: MapLayerMouseEvent) => void zoomIntoCluster(map, event))
-  // The pin clicked last: clicking it again zooms closer, then back.
+  map.addSource(SELECTED_SOURCE, { type: 'geojson', data: pinFeatures([]) })
+  map.addLayer({
+    id: SELECTED_LAYER,
+    type: 'symbol',
+    source: SELECTED_SOURCE,
+    layout: {
+      'icon-image': ['get', 'image'],
+      'icon-anchor': 'bottom',
+      'icon-offset': [0, PIN_TIP_OFFSET * SELECTED_SCALE],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  })
+  // One click, one target: a pin's image is a box larger than its drop (room for its badges), which may lie over a
+  // round count nearby. A count's circle is hit exactly: it wins, then the selected pin, then the others.
   let lastPin: unknown = null
-  map.on('click', PINS_LAYER, (event: MapLayerMouseEvent) => {
-    const id: unknown = event.features?.[0]?.properties.id
-    zoomOntoPin(map, event, id === lastPin)
+  map.on('click', (event: MapMouseEvent) => {
+    const [cluster] = map.queryRenderedFeatures(event.point, { layers: [CLUSTERS_LAYER] })
+    if (cluster !== undefined) {
+      void zoomIntoCluster(map, cluster)
+      return
+    }
+    const [pin] = map.queryRenderedFeatures(event.point, { layers: [SELECTED_LAYER, PINS_LAYER] })
+    const id: unknown = pin?.properties.id
+    if (pin === undefined || typeof id !== 'string') {
+      return
+    }
+    // The pin clicked last: clicking it again zooms closer, then back.
+    zoomOntoPin(map, pin, id === lastPin)
     lastPin = id
+    onSelect(id)
   })
-  for (const layer of [CLUSTERS_LAYER, PINS_LAYER]) {
+  for (const layer of [CLUSTERS_LAYER, PINS_LAYER, SELECTED_LAYER]) {
     map.on('mouseenter', layer, () => {
       map.getCanvas().style.cursor = 'pointer'
     })
@@ -163,21 +238,19 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
 }
 
 // Centers the map on a clicked pin, close enough to see its streets; clicked `again`, closer or back (pinClickZoom).
-function zoomOntoPin(map: MapLibreMap, event: MapLayerMouseEvent, again: boolean) {
-  const feature = event.features?.[0]
-  if (feature?.geometry.type === 'Point') {
+function zoomOntoPin(map: MapLibreMap, feature: MapGeoJSONFeature, again: boolean) {
+  if (feature.geometry.type === 'Point') {
     map.easeTo({
       center: feature.geometry.coordinates as [number, number],
       zoom: pinClickZoom(map.getZoom(), again, map.getMaxZoom()),
-      offset: freeAreaOffset(map.getContainer()),
+      offset: placeOffset(map.getContainer()),
     })
   }
 }
 
-async function zoomIntoCluster(map: MapLibreMap, event: MapLayerMouseEvent) {
-  const feature = event.features?.[0]
-  const clusterId = feature?.properties.cluster_id as number | undefined
-  if (feature === undefined || clusterId === undefined || feature.geometry.type !== 'Point') {
+async function zoomIntoCluster(map: MapLibreMap, feature: MapGeoJSONFeature) {
+  const clusterId = feature.properties.cluster_id as number | undefined
+  if (clusterId === undefined || feature.geometry.type !== 'Point') {
     return
   }
   const zoom = await map.getSource<GeoJSONSource>(SOURCE)?.getClusterExpansionZoom(clusterId)
@@ -220,14 +293,15 @@ function iconImage(icon: LucideIcon, strokeWidth: number, filledWith?: string): 
 
 // The pin of a look, drawn at `ratio` device pixels per CSS pixel.
 function drawPin(look: PinLook, icons: PinIcons, ratio: number): ImageData {
+  const scale = look.selected ? SELECTED_SCALE : 1
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(PIN.width * ratio)
-  canvas.height = Math.round(PIN.height * ratio)
+  canvas.width = Math.round(PIN.width * ratio * scale)
+  canvas.height = Math.round(PIN.height * ratio * scale)
   const context = canvas.getContext('2d')
   if (context === null) {
     throw new Error('no 2D canvas for the pins')
   }
-  context.scale(ratio, ratio)
+  context.scale(ratio * scale, ratio * scale)
 
   // The drop: a circle and the two lines from it to the tip, tangent to it.
   const { centerX, centerY, radius, tipY } = PIN
@@ -241,7 +315,7 @@ function drawPin(look: PinLook, icons: PinIcons, ratio: number): ImageData {
   context.shadowColor = PIN_SHADOW
   context.shadowBlur = 6
   context.shadowOffsetY = 2
-  context.fillStyle = categoryColor(look.category)
+  context.fillStyle = look.selected ? SELECTION_COLOR : categoryColor(look.category)
   context.fill()
   context.restore()
   context.lineWidth = 2

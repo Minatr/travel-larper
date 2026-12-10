@@ -189,19 +189,20 @@ export function PlacePickingBanner({ onCancel }: { onCancel: () => void }) {
   )
 }
 
-/** A short message once a place is added, at the top of the map. */
-export function PlaceAddedMessage({ name }: { name: string }) {
-  const { t } = useTranslation()
+/** A short message over the map, once a place is added or deleted: under the search bar, or at the bottom. */
+export function FlashMessage({ message }: { message: string }) {
   return (
     <p
       role="status"
       className={cn(
         PAPER_CARD,
-        'absolute top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 z-20 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center gap-2 px-4 py-2.5 text-sm font-semibold',
+        'absolute top-[calc(4.5rem+env(safe-area-inset-top,0px))] left-1/2 z-20 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center gap-2 px-4 py-2.5 text-sm font-semibold',
+        // On a computer, at the bottom: the top holds the panel and the search bar.
+        'sm:top-auto sm:bottom-6',
       )}
     >
       <Check aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">{t('placeDraft.added', { name })}</span>
+      <span className="truncate">{message}</span>
     </p>
   )
 }

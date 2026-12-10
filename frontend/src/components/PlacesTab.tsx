@@ -1,22 +1,25 @@
-import { CircleAlert, Hourglass, MapPinPlus, Star } from 'lucide-react'
+import { ChevronRight, CircleAlert, Hourglass, MapPinPlus, Star } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { useAuth } from '../hooks/useAuth.ts'
 import { placesToName, shownCategory, usedCategories } from '../lib/placeCategories.ts'
 import type { Place } from '../models/place.ts'
 import { PlaceDot } from './PlaceIcon.tsx'
+import { PlaceSheet } from './PlaceSheet.tsx'
 import { SignInInvite } from './SignInInvite.tsx'
 
 /** Places named in the overview's summary: the rest are counted. */
 const SUMMARY_NAMED = 3
 
 /**
- * The "Places" tab of the country's panel: the user's places in the country, those to do absolutely first. A visitor
- * is invited to log in; an account not active is told why it cannot keep places.
+ * The "Places" tab of the country's panel: the user's places in the country, those to do absolutely first, each
+ * opening its sheet; or the selected place's sheet. A visitor is invited to log in; an account not active is told why
+ * it cannot keep places.
  */
-export function PlacesTab({ state }: { state: PlacesState }) {
+export function PlacesTab({ state, sheet }: { state: PlacesState; sheet: PlaceSheetControls }) {
   const { t } = useTranslation()
   const { state: auth } = useAuth()
 
@@ -43,6 +46,10 @@ export function PlacesTab({ state }: { state: PlacesState }) {
   if (state.kind === 'failed') {
     return <Notice icon={CircleAlert}>{t('places.unavailable')}</Notice>
   }
+  if (sheet.selected !== null) {
+    // Keyed: a confirmation left open on one place does not carry over to the next.
+    return <PlaceSheet key={sheet.selected.id} place={sheet.selected} sheet={sheet} />
+  }
   if (state.places.length === 0) {
     return (
       <div className="flex flex-col items-center gap-1.5 px-2 pt-6 pb-3 text-center">
@@ -55,29 +62,36 @@ export function PlacesTab({ state }: { state: PlacesState }) {
   return (
     <ul className="flex flex-col pt-1.5">
       {placesToName(state.places, state.places.length).map((place) => (
-        <PlaceRow key={place.id} place={place} />
+        <PlaceRow key={place.id} place={place} onOpen={() => sheet.select(place.id)} />
       ))}
     </ul>
   )
 }
 
-function PlaceRow({ place }: { place: Place }) {
+function PlaceRow({ place, onOpen }: { place: Place; onOpen: () => void }) {
   const { t } = useTranslation()
   return (
-    <li className="flex items-center gap-3 border-b border-card-foreground/10 py-2.5 last:border-b-0">
-      <PlaceDot category={place.category} />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[0.9375rem] font-semibold">
-          <span className="truncate">{place.name}</span>
-          {place.mustDo && (
-            <Star aria-label={t('places.mustDo')} role="img" className="size-3.5 shrink-0 fill-ink text-ink" />
-          )}
-        </p>
-        <p className="text-xs text-card-muted-foreground">
-          {t(`places.category.${shownCategory(place.category)}`)}
-          {place.visited && ` · ${t('places.visited')}`}
-        </p>
-      </div>
+    <li className="border-b border-card-foreground/10 last:border-b-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-card-foreground/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        <PlaceDot category={place.category} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-[0.9375rem] font-semibold">
+            <span className="truncate">{place.name}</span>
+            {place.mustDo && (
+              <Star aria-label={t('places.mustDo')} role="img" className="size-3.5 shrink-0 fill-ink text-ink" />
+            )}
+          </p>
+          <p className="text-xs text-card-muted-foreground">
+            {t(`places.category.${shownCategory(place.category)}`)}
+            {place.visited && ` · ${t('places.visited')}`}
+          </p>
+        </div>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-card-muted-foreground" />
+      </button>
     </li>
   )
 }

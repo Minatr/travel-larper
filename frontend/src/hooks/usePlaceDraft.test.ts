@@ -44,7 +44,7 @@ describe('usePlaceDraft', () => {
     })
   })
 
-  it('saves a complete place and tells it was added', async () => {
+  it('saves a complete place and passes it on', async () => {
     const saved = { id: 'p1', name: 'Louvre' } as Place
     vi.stubGlobal(
       'fetch',
@@ -58,7 +58,6 @@ describe('usePlaceDraft', () => {
 
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(saved))
     expect(result.current.draft).toBeNull()
-    expect(result.current.added).toBe('Louvre')
     expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({
       country: 'FR',
       name: 'Louvre',

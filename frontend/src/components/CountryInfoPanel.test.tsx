@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
+import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import type { AccountStatus } from '../models/auth.ts'
 import type { Place } from '../models/place.ts'
@@ -28,6 +29,7 @@ function renderPanel(
   territories: { count: number; list: ReactNode } | null = null,
   auth: AuthState = VISITOR,
   places: PlacesState = { kind: 'locked' },
+  sheet: PlaceSheetControls = sheetWith(null),
 ) {
   return render(
     <AuthContext
@@ -40,10 +42,22 @@ function renderPanel(
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>
-        <CountryInfoPanel code="FR" title="France" places={places} territories={territories} />
+        <CountryInfoPanel code="FR" title="France" places={places} territories={territories} sheet={sheet} />
       </MemoryRouter>
     </AuthContext>,
   )
+}
+
+function sheetWith(selected: Place | null): PlaceSheetControls {
+  return {
+    selected,
+    select: vi.fn(),
+    close: vi.fn(),
+    toggle: vi.fn(),
+    remove: vi.fn(),
+    removing: false,
+    error: null,
+  }
 }
 
 function place(name: string, fields: Partial<Place> = {}): Place {
@@ -317,5 +331,28 @@ describe('CountryInfoPanel', () => {
     ])
     expect(within(rows[0]).getByRole('img', { name: 'Must-do' })).toBeInTheDocument()
     expect(within(rows[1]).getByText('Nature · visited')).toBeInTheDocument()
+  })
+
+  it('opens the sheet of a place chosen in the list', async () => {
+    stubNotes()
+    const places = [place('Louvre'), place('Le Comptoir', { category: 'food' })]
+    const sheet = sheetWith(null)
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheet)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 2' }))
+    fireEvent.click(screen.getByRole('button', { name: /Le Comptoir/ }))
+
+    expect(sheet.select).toHaveBeenCalledWith('id-Le Comptoir')
+  })
+
+  it('shows the sheet of the selected place in the places tab', async () => {
+    stubNotes()
+    const louvre = place('Louvre', { mustDo: true })
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [louvre] }, sheetWith(louvre))
+
+    expect(await screen.findByRole('heading', { name: 'Louvre' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Places 1' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Must-do' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

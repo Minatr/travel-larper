@@ -21,15 +21,20 @@ function place(fields: Partial<Place>): Place {
 
 describe('pinImageName and pinLookOf', () => {
   it('name a look and read it back', () => {
-    const look = { category: 'food' as const, mustDo: true, visited: false }
+    const look = { category: 'food' as const, mustDo: true, visited: false, selected: false }
 
     expect(pinImageName(look)).toBe('pin-food-10')
     expect(pinLookOf('pin-food-10')).toEqual(look)
+    expect(pinImageName({ ...look, selected: true })).toBe('pin-food-10-selected')
+    expect(pinLookOf('pin-food-10-selected')).toEqual({ ...look, selected: true })
   })
 
-  it.each(['pin-unknown-00', 'pin-food-2', 'road-pin', 'pin-food-00x'])('ignore the image %s', (name) => {
-    expect(pinLookOf(name)).toBeNull()
-  })
+  it.each(['pin-unknown-00', 'pin-food-2', 'road-pin', 'pin-food-00x', 'pin-food-00-sel'])(
+    'ignore the image %s',
+    (name) => {
+      expect(pinLookOf(name)).toBeNull()
+    },
+  )
 })
 
 describe('pinFeatures', () => {

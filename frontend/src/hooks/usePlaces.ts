@@ -11,11 +11,19 @@ import { useAuth } from './useAuth.ts'
 export type PlacesState =
   { kind: 'loading' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; places: Place[] }
 
-/**
- * The places of the user's library on the map of the country `code` (upper case), and how to show one just added
- * without loading them again.
- */
-export function usePlaces(code: string): { state: PlacesState; addPlace: (place: Place) => void } {
+/** The places of a country's map, and how to show a change to them without loading them again. */
+export type PlacesControls = {
+  state: PlacesState
+  /** Shows a place just added. */
+  addPlace: (place: Place) => void
+  /** Shows a place as changed, in its place in the list. */
+  replacePlace: (place: Place) => void
+  /** Takes a place off the list. */
+  removePlace: (id: string) => void
+}
+
+/** The places of the user's library on the map of the country `code` (upper case). */
+export function usePlaces(code: string): PlacesControls {
   const { state: auth } = useAuth()
   const active = auth.status === 'authenticated' && auth.user.status === 'active'
   const userId = auth.status === 'authenticated' ? auth.user.id : null
@@ -39,18 +47,24 @@ export function usePlaces(code: string): { state: PlacesState; addPlace: (place:
     return () => controller.abort()
   }, [active, code, key])
 
-  const addPlace = (place: Place) =>
+  // Changes the loaded list, if it is still the one shown.
+  const edit = (change: (places: Place[]) => Place[]) =>
     setLoaded((previous) =>
       previous?.key === key && previous.state.kind === 'ready'
-        ? { key, state: { kind: 'ready', places: [...previous.state.places, place] } }
+        ? { key, state: { kind: 'ready', places: change(previous.state.places) } }
         : previous,
     )
+  const controls = {
+    addPlace: (place: Place) => edit((places) => [...places, place]),
+    replacePlace: (place: Place) => edit((places) => places.map((other) => (other.id === place.id ? place : other))),
+    removePlace: (id: string) => edit((places) => places.filter((place) => place.id !== id)),
+  }
 
   if (auth.status === 'loading') {
-    return { state: { kind: 'loading' }, addPlace }
+    return { state: { kind: 'loading' }, ...controls }
   }
   if (!active) {
-    return { state: { kind: 'locked' }, addPlace }
+    return { state: { kind: 'locked' }, ...controls }
   }
-  return { state: loaded?.key === key ? loaded.state : { kind: 'loading' }, addPlace }
+  return { state: loaded?.key === key ? loaded.state : { kind: 'loading' }, ...controls }
 }

@@ -7,19 +7,25 @@ import { useAuth } from '../hooks/useAuth.ts'
 import { useClamped } from '../hooks/useClamped.ts'
 import { useCountryInfo } from '../hooks/useCountryInfo.ts'
 import { useDrawerDrag } from '../hooks/useDrawerDrag.ts'
+import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe.ts'
 import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
+import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
 import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { isPhoneWidth } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
 import type { CountryInfo } from '../models/country.ts'
 import { CountryNoteSection } from './CountryNoteSection.tsx'
 import { Flag } from './Flag.tsx'
+import { PlaceSheetHeader } from './PlaceSheet.tsx'
 import { PlacesSummary, PlacesTab } from './PlacesTab.tsx'
 
 /** Room left between the panel and the drawer below it: the drawer's 16 px from the bottom, then 12 px. */
 const RESERVED_GAP_PX = 28
+/** How far a tab's content follows a finger before it has faded out, in pixels. */
+const SWIPE_FADE_PX = 400
 
 /** Props of {@link CountryInfoPanel}. */
 type CountryInfoPanelProps = {
@@ -35,6 +41,8 @@ type CountryInfoPanelProps = {
   reservedBottom?: number
   /** True while the search bar's list is open: on a phone, the drawer folds out of its way. */
   searching?: boolean
+  /** The selected place's sheet: opening one shows the "Places" tab, and unfolds the drawer on a phone. */
+  sheet: PlaceSheetControls
 }
 
 /**
@@ -51,6 +59,7 @@ export function CountryInfoPanel({
   territories,
   reservedBottom = 0,
   searching = false,
+  sheet,
 }: CountryInfoPanelProps) {
   const { t } = useTranslation()
   const state = useCountryInfo(code)
@@ -66,7 +75,28 @@ export function CountryInfoPanel({
       setOpenFor(null)
     }
   }
-  const [tab, setTab] = useState<'overview' | 'places' | 'territories'>('overview')
+  const [tab, setTabState] = useState<Tab>('overview')
+  // From which side the shown tab came in: its content slides from there.
+  const [tabFrom, setTabFrom] = useState<'next' | 'previous' | null>(null)
+  // The tabs in their order, as a finger swipes through them: the territories' only on a phone, where it shows.
+  const tabs: Tab[] =
+    territories !== null && isPhoneWidth() ? ['overview', 'places', 'territories'] : ['overview', 'places']
+  const setTab = (next: Tab) => {
+    if (next !== tab) {
+      setTabFrom(tabs.indexOf(next) > tabs.indexOf(tab) ? 'next' : 'previous')
+    }
+    setTabState(next)
+  }
+  // A place selected (on the map, in the search): its sheet shows, in the "Places" tab.
+  const selectedId = sheet.selected?.id ?? null
+  const [shownSelection, setShownSelection] = useState<string | null>(null)
+  if (selectedId !== shownSelection) {
+    setShownSelection(selectedId)
+    if (selectedId !== null) {
+      setTab('places')
+      setOpenFor(title)
+    }
+  }
   const showTerritories = open && territories !== null && tab === 'territories'
   // A computer has no territories tab (they have their own drawer there): it shows the overview instead.
   const shownTab = tab === 'territories' ? 'overview' : tab
@@ -74,7 +104,15 @@ export function CountryInfoPanel({
   const sectionRef = useRef<HTMLElement>(null)
   // The drawer spans the phone's width: the map's credit, which must stay visible, goes above it.
   useLiftedCredit(sectionRef, true)
-  const drag = useDrawerDrag(open, setOpen)
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const drag = useDrawerDrag(open, setOpen, scrollAreaRef)
+  // A finger swiping sideways turns the tabs, as in a phone's apps; not over a place's sheet, which has none.
+  const swipe = useHorizontalSwipe(
+    scrollAreaRef,
+    open && sheet.selected === null,
+    (step) => tabs[tabs.indexOf(tab) + step] !== undefined,
+    (step) => setTab(tabs[tabs.indexOf(tab) + step]),
+  )
   const bodyRef = useRef<HTMLDivElement>(null)
   const bodyHeight = useMeasuredHeight(bodyRef)
 
@@ -114,27 +152,39 @@ export function CountryInfoPanel({
             className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-card-foreground/25"
           />
         </button>
-        <div className={cn('flex items-center gap-2.5 px-3.5 sm:pt-3', !open && 'pb-3.5 sm:pb-0')}>
-          <Link
-            to="/"
-            aria-label={t('country.backToGlobe')}
-            className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <ChevronLeft aria-hidden className="size-5" />
-          </Link>
-          <Flag code={code} className="h-[27px] w-9 rounded-[3px]" />
-          <h1 className="tag-title line-clamp-2 min-w-0 flex-1 text-[1.75rem] leading-[0.95]">{title}</h1>
-        </div>
+        {sheet.selected !== null ? (
+          <div className={cn('px-3.5 sm:pt-3', !open && 'pb-3.5 sm:pb-0')}>
+            <PlaceSheetHeader place={sheet.selected} sheet={sheet} />
+          </div>
+        ) : (
+          <div className={cn('flex items-center gap-2.5 px-3.5 sm:pt-3', !open && 'pb-3.5 sm:pb-0')}>
+            <Link
+              to="/"
+              aria-label={t('country.backToGlobe')}
+              className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ChevronLeft aria-hidden className="size-5" />
+            </Link>
+            <Flag code={code} className="h-[27px] w-9 rounded-[3px]" />
+            <h1 className="tag-title line-clamp-2 min-w-0 flex-1 text-[1.75rem] leading-[0.95]">{title}</h1>
+          </div>
+        )}
       </div>
-      {/* Folded on a phone, only the name shows. Too wide for a phone, the tabs scroll, faded at the right edge. */}
+      {/*
+       * Folded on a phone, only the name shows. Too wide for a phone, the tabs scroll, faded at the right edge; they
+       * drag the drawer too, as a finger going down there means it (pan-x: sideways, they scroll).
+       */}
       <div
+        {...drag.handlers}
         role="tablist"
         className={cn(
+          'max-sm:touch-pan-x',
           'mt-3 flex shrink-0 gap-1 overflow-x-auto border-b border-card-foreground/12 px-3.5 [scrollbar-width:none] max-sm:mask-[linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]',
-          !open && 'hidden sm:flex',
+          (!open || sheet.selected !== null) && 'hidden',
+          sheet.selected === null && 'sm:flex',
         )}
       >
-        <TabButton selected={shownTab === 'overview'} controls={bodyId} onSelect={() => setTab('overview')}>
+        <TabButton selected={tab === 'overview'} controls={bodyId} onSelect={() => setTab('overview')}>
           {t('countryInfo.overview')}
         </TabButton>
         <TabButton selected={shownTab === 'places'} controls={bodyId} onSelect={() => setTab('places')}>
@@ -158,27 +208,45 @@ export function CountryInfoPanel({
         a tab is chosen, when the summary unrolls. Folded, it keeps its content but at no height, out of sight.
       */}
       <div
+        ref={scrollAreaRef}
         id={bodyId}
         role="tabpanel"
         style={{ '--body-height': `${open ? bodyHeight : 0}px` } as CSSProperties}
         className={cn(
-          'scrollbar-paper h-(--body-height) min-h-0 overflow-y-auto transition-[height,visibility] duration-300 ease-out motion-reduce:transition-none sm:visible sm:h-auto',
+          'scrollbar-paper h-(--body-height) min-h-0 overflow-x-hidden overflow-y-auto transition-[height,visibility] duration-400 ease-sheet motion-reduce:transition-none sm:visible sm:h-auto',
           !open && 'invisible',
         )}
       >
         <div ref={bodyRef} className="px-3.5 pb-3.5">
-          {shownTab === 'overview' && (
-            <div className={cn(showTerritories && 'hidden sm:block')}>
-              <Body state={state} code={code.toUpperCase()} places={places} onSeePlaces={() => setTab('places')} />
-            </div>
-          )}
-          {shownTab === 'places' && <PlacesTab state={places} />}
-          {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
+          <div
+            key={tab}
+            style={
+              swipe.offset === 0
+                ? undefined
+                : { transform: `translateX(${swipe.offset}px)`, opacity: 1 - Math.abs(swipe.offset) / SWIPE_FADE_PX }
+            }
+            className={cn(
+              !swipe.dragging && 'transition-[transform,opacity] duration-300 ease-sheet',
+              tabFrom === 'next' && 'tab-in-next',
+              tabFrom === 'previous' && 'tab-in-previous',
+            )}
+          >
+            {shownTab === 'overview' && (
+              <div className={cn(showTerritories && 'hidden sm:block')}>
+                <Body state={state} code={code.toUpperCase()} places={places} onSeePlaces={() => setTab('places')} />
+              </div>
+            )}
+            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} />}
+            {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
+          </div>
         </div>
       </div>
     </section>
   )
 }
+
+/** The tabs of the panel. */
+type Tab = 'overview' | 'places' | 'territories'
 
 type TabButtonProps = {
   selected: boolean

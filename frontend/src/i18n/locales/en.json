@@ -166,6 +166,19 @@
     "pickingMouse": "Click the map where the place is",
     "pickingTouch": "Tap the map where the place is"
   },
+  "placeSheet": {
+    "back": "My places",
+    "visited": "Visited",
+    "deletePlace": "Delete the place",
+    "confirmTitle": "Delete “{{name}}”?",
+    "confirmText": "It leaves your library.",
+    "keep": "Keep",
+    "delete": "Delete",
+    "saveFailed": "Not saved. Try again.",
+    "deleteFailed": "Not deleted. Try again.",
+    "deleted": "“{{name}}” deleted",
+    "gone": "This place no longer exists."
+  },
   "signInInvite": {
     "login": "Log in",
     "noAccount": "No account yet?",

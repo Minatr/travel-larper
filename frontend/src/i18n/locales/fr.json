@@ -166,6 +166,19 @@
     "pickingMouse": "Clique sur la carte à l'endroit du lieu",
     "pickingTouch": "Touche la carte à l'endroit du lieu"
   },
+  "placeSheet": {
+    "back": "Mes lieux",
+    "visited": "Visité",
+    "deletePlace": "Supprimer le lieu",
+    "confirmTitle": "Supprimer « {{name}} » ?",
+    "confirmText": "Il disparaît de ta bibliothèque.",
+    "keep": "Garder",
+    "delete": "Supprimer",
+    "saveFailed": "Pas enregistré, réessaie.",
+    "deleteFailed": "Pas supprimé, réessaie.",
+    "deleted": "« {{name}} » supprimé",
+    "gone": "Ce lieu n'existe plus."
+  },
   "signInInvite": {
     "login": "Se connecter",
     "noAccount": "Pas encore de compte ?",

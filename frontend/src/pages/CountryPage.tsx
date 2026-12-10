@@ -6,23 +6,25 @@ import type { Place } from '../models/place.ts'
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
-import { PlaceAddedMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import { FlashMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
 import { PlaceSearchBar } from '../components/PlaceSearchBar.tsx'
 import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
 import { useCountry } from '../hooks/useCountry.ts'
+import { useFlashMessage } from '../hooks/useFlashMessage.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
+import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
 import { placedDraft } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
 import { type CountryOutletContext, FADE_MS } from '../lib/countryTransition.ts'
-import { findInset } from '../lib/territories.ts'
+import { findInset, insetArea } from '../lib/territories.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 /**
@@ -34,8 +36,21 @@ export function CountryPage() {
   const { t, i18n } = useTranslation()
   const { code = '' } = useParams()
   const country = useCountry(code)
-  const { state: places, addPlace } = usePlaces(code.toUpperCase())
-  const draft = usePlaceDraft(code.toUpperCase(), addPlace)
+  const placesControls = usePlaces(code.toUpperCase())
+  const places = placesControls.state
+  const [flash, showFlash] = useFlashMessage()
+  const sheet = usePlaceSheet(
+    code.toUpperCase(),
+    placesControls,
+    (place) => showFlash(t('placeSheet.deleted', { name: place.name })),
+    () => showFlash(t('placeSheet.gone')),
+  )
+  // Once added, a place is selected: its pin turns turquoise and its sheet opens.
+  const draft = usePlaceDraft(code.toUpperCase(), (place) => {
+    placesControls.addPlace(place)
+    sheet.select(place.id)
+    showFlash(t('placeDraft.added', { name: place.name }))
+  })
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
   const [searching, setSearching] = useState(false)
@@ -58,9 +73,17 @@ export function CountryPage() {
     }
   }, [visible, onCountryShown])
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country. While
-  // a place is added, it drops that place instead.
+  // a place is added, it drops that place instead; while a place's sheet is open, it closes it.
   const navigate = useNavigate()
-  useKeyPress('Escape', () => (draft.draft === null ? void navigate('/') : draft.cancel()))
+  useKeyPress('Escape', () => {
+    if (draft.draft !== null) {
+      draft.cancel()
+    } else if (sheet.selected !== null) {
+      sheet.close()
+    } else {
+      void navigate('/')
+    }
+  })
   // Height of the territories' drawer, on a computer: the panel stops above it.
   const [insetsHeight, setInsetsHeight] = useState(0)
 
@@ -91,11 +114,21 @@ export function CountryPage() {
 
   // A place in another part of the country (a distant territory, or the mainland from one): that part opens first.
   const choosePlace = (place: Place) => {
-    const area = areaOf(map?.insets.map(({ inset, bounds }) => ({ id: inset.id, bounds })) ?? [], place)
+    // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
+    const area = areaOf(map?.insets.map(({ inset }) => ({ id: inset.id, bounds: insetArea(inset) })) ?? [], place)
     if (area !== (inset?.id ?? null)) {
       void navigate({ search: area === null ? '' : `?territory=${area}` })
     }
     setFocus({ position: place, area, key: Date.now() })
+    sheet.select(place.id)
+  }
+
+  // Opened from the list: the map glides to it too.
+  const openPlace = (id: string) => {
+    const place = places.kind === 'ready' ? places.places.find((other) => other.id === id) : undefined
+    if (place !== undefined) {
+      choosePlace(place)
+    }
   }
 
   const name = countryName(code, i18n.language)
@@ -125,6 +158,8 @@ export function CountryPage() {
             places={places.kind === 'ready' ? places.places : null}
             draft={draft}
             focus={focus}
+            selectedId={sheet.selected?.id ?? null}
+            onSelectPlace={sheet.select}
             area={inset?.id ?? null}
           />
           {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
@@ -136,6 +171,7 @@ export function CountryPage() {
               places={places}
               reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
               searching={searching}
+              sheet={{ ...sheet, select: openPlace }}
               territories={
                 map.insets.length === 0
                   ? null
@@ -152,7 +188,7 @@ export function CountryPage() {
           {adding?.step === 'position' && (
             <PlacePositionCard onCancel={draft.cancel} onConfirm={() => draft.goTo('form')} />
           )}
-          {draft.added !== null && <PlaceAddedMessage name={draft.added} />}
+          {flash !== null && <FlashMessage message={flash} />}
         </>
       )}
       {loading && (
