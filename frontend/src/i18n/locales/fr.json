@@ -112,6 +112,47 @@
       "other": "Autre"
     }
   },
+  "placeDraft": {
+    "pin": "Nouveau lieu, à glisser",
+    "newPlace": "Nouveau lieu",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "ask": {
+      "title": "Ajouter un lieu ici ?",
+      "yes": "Ajouter",
+      "no": "Non",
+      "north": "N",
+      "south": "S",
+      "east": "E",
+      "west": "O"
+    },
+    "position": {
+      "title": "Position",
+      "hint": "Glisse le pin si besoin",
+      "confirm": "Valider la position"
+    },
+    "form": {
+      "title": "Infos du lieu",
+      "name": "Nom",
+      "namePlaceholder": "Ex. : Bouchon chez Paul",
+      "category": "Catégorie",
+      "priority": "Priorité",
+      "optional": "facultatif",
+      "add": "Ajouter le lieu",
+      "saving": "Ajout…",
+      "missing": {
+        "both": "Il manque le nom et la catégorie.",
+        "name": "Il manque le nom.",
+        "category": "Choisis une catégorie."
+      }
+    },
+    "error": {
+      "invalid": "Vérifie le nom et la catégorie.",
+      "failed": "Pas enregistré, réessaie."
+    },
+    "added": "« {{name}} » ajouté"
+  },
   "signInInvite": {
     "login": "Se connecter",
     "noAccount": "Pas encore de compte ?",

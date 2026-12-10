@@ -11,8 +11,11 @@ import { useAuth } from './useAuth.ts'
 export type PlacesState =
   { kind: 'loading' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; places: Place[] }
 
-/** The places of the user's library on the map of the country `code` (upper case). */
-export function usePlaces(code: string): PlacesState {
+/**
+ * The places of the user's library on the map of the country `code` (upper case), and how to show one just added
+ * without loading them again.
+ */
+export function usePlaces(code: string): { state: PlacesState; addPlace: (place: Place) => void } {
   const { state: auth } = useAuth()
   const active = auth.status === 'authenticated' && auth.user.status === 'active'
   const userId = auth.status === 'authenticated' ? auth.user.id : null
@@ -36,11 +39,18 @@ export function usePlaces(code: string): PlacesState {
     return () => controller.abort()
   }, [active, code, key])
 
+  const addPlace = (place: Place) =>
+    setLoaded((previous) =>
+      previous?.key === key && previous.state.kind === 'ready'
+        ? { key, state: { kind: 'ready', places: [...previous.state.places, place] } }
+        : previous,
+    )
+
   if (auth.status === 'loading') {
-    return { kind: 'loading' }
+    return { state: { kind: 'loading' }, addPlace }
   }
   if (!active) {
-    return { kind: 'locked' }
+    return { state: { kind: 'locked' }, addPlace }
   }
-  return loaded?.key === key ? loaded.state : { kind: 'loading' }
+  return { state: loaded?.key === key ? loaded.state : { kind: 'loading' }, addPlace }
 }

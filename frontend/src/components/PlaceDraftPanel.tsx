@@ -1,0 +1,159 @@
+import { ChevronLeft, CircleAlert, Star, X } from 'lucide-react'
+import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
+import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { PLACE_CATEGORIES } from '../lib/placeCategories.ts'
+import { missingFields, PLACE_NAME_MAX_LENGTH, type PlaceDraft } from '../lib/placeDraft.ts'
+import { cn } from '../lib/utils.ts'
+import { PlaceDot } from './PlaceIcon.tsx'
+import { Button } from './ui/button.tsx'
+
+/** A choice on paper, turquoise once chosen (the selection's color). */
+const CHOICE =
+  'flex min-h-10 items-center gap-2 rounded-full border border-card-foreground/20 py-1 pr-3.5 pl-1 text-sm font-semibold aria-pressed:border-selection aria-pressed:bg-selection aria-pressed:text-selection-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
+/**
+ * The paper panel while a place is added, in place of the country's: at its "Position" step, only its title on a
+ * computer (nothing on a phone, where the map needs the whole screen); then the form naming it.
+ */
+export function PlaceDraftPanel({
+  draft,
+  controls,
+}: {
+  draft: Extract<PlaceDraft, { step: 'position' | 'form' }>
+  controls: PlaceDraftControls
+}) {
+  const { t } = useTranslation()
+  const titleId = useId()
+  const onForm = draft.step === 'form'
+
+  return (
+    <section
+      data-covers-map
+      aria-labelledby={titleId}
+      className={cn(PAPER_PANEL, 'max-h-[85dvh] sm:max-h-[calc(100dvh-2rem)]', !onForm && 'hidden sm:flex')}
+    >
+      <div className="flex items-center gap-1 px-2 pt-3">
+        <IconButton label={t('placeDraft.back')} onClick={onForm ? () => controls.goTo('position') : controls.cancel}>
+          <ChevronLeft aria-hidden className="size-5" />
+        </IconButton>
+        <p className={cn(PRINTED_LABEL, 'flex-1')}>{t('placeDraft.newPlace')}</p>
+        <IconButton label={t('placeDraft.cancel')} onClick={controls.cancel}>
+          <X aria-hidden className="size-5" />
+        </IconButton>
+      </div>
+      <h2 id={titleId} className="tag-title px-3.5 pb-3.5 text-[1.75rem] leading-[0.95]">
+        {onForm ? t('placeDraft.form.title') : t('placeDraft.position.title')}
+      </h2>
+      {onForm && <PlaceForm draft={draft} controls={controls} />}
+    </section>
+  )
+}
+
+function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; controls: PlaceDraftControls }) {
+  const { t } = useTranslation()
+  const { fields } = draft
+  const missing = missingFields(fields)
+  const nameId = useId()
+  const missingId = useId()
+  const nameRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    nameRef.current?.focus()
+  }, [])
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    controls.save()
+  }
+
+  return (
+    <form onSubmit={submit} className="overflow-y-auto border-t border-card-foreground/12 px-3.5 pt-3.5 pb-4">
+      <label htmlFor={nameId} className={PRINTED_LABEL}>
+        {t('placeDraft.form.name')}
+      </label>
+      <input
+        ref={nameRef}
+        id={nameId}
+        value={fields.name}
+        maxLength={PLACE_NAME_MAX_LENGTH}
+        autoComplete="off"
+        enterKeyHint="done"
+        placeholder={t('placeDraft.form.namePlaceholder')}
+        onChange={(event) => controls.edit({ name: event.target.value })}
+        className="mt-1.5 block min-h-11 w-full rounded-lg bg-field px-3 text-base text-card-foreground pointer-fine:text-sm shadow-[inset_0_0_0_1.5px_rgb(23_25_30/0.18)] placeholder:text-card-muted-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--primary)] focus-visible:outline-none"
+      />
+
+      <fieldset className="mt-4">
+        <legend className={PRINTED_LABEL}>{t('placeDraft.form.category')}</legend>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {PLACE_CATEGORIES.map(({ key }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={fields.category === key}
+              onClick={() => controls.edit({ category: key })}
+              className={CHOICE}
+            >
+              <PlaceDot category={key} small />
+              {t(`places.category.${key}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="mt-4">
+        <legend className={PRINTED_LABEL}>
+          {t('placeDraft.form.priority')}{' '}
+          <span className="tracking-normal text-card-muted-foreground normal-case">
+            · {t('placeDraft.form.optional')}
+          </span>
+        </legend>
+        <button
+          type="button"
+          aria-pressed={fields.mustDo}
+          onClick={() => controls.edit({ mustDo: !fields.mustDo })}
+          className={cn(CHOICE, 'mt-1.5 pl-3')}
+        >
+          <Star aria-hidden className={cn('size-4', fields.mustDo && 'fill-current')} />
+          {t('places.mustDo')}
+        </button>
+      </fieldset>
+
+      {controls.error !== null && (
+        <p role="alert" className="mt-4 flex gap-2 text-[0.8125rem] text-destructive">
+          <CircleAlert aria-hidden className="mt-px size-4 shrink-0" />
+          {t(`placeDraft.error.${controls.error}`)}
+        </p>
+      )}
+      {/* aria-disabled rather than disabled: the button stays reachable, and says what is missing. */}
+      <Button
+        type="submit"
+        aria-disabled={missing !== null || controls.saving}
+        aria-describedby={missing === null ? undefined : missingId}
+        className="mt-4 min-h-11 w-full aria-disabled:opacity-50"
+      >
+        {controls.saving ? t('placeDraft.form.saving') : t('placeDraft.form.add')}
+      </Button>
+      {missing !== null && (
+        <p id={missingId} className="mt-1.5 text-center text-[0.8125rem] text-card-muted-foreground">
+          {t(`placeDraft.form.missing.${missing}`)}
+        </p>
+      )}
+    </form>
+  )
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="grid size-11 place-items-center rounded-[10px] hover:bg-card-foreground/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      {children}
+    </button>
+  )
+}

@@ -11,14 +11,12 @@ import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
+import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { cn } from '../lib/utils.ts'
 import type { CountryInfo } from '../models/country.ts'
 import { CountryNoteSection } from './CountryNoteSection.tsx'
 import { Flag } from './Flag.tsx'
 import { PlacesSummary, PlacesTab } from './PlacesTab.tsx'
-
-/** Small printed labels, in the ink: decoration, never clickable. */
-const PRINTED_LABEL = 'text-[0.625rem] font-semibold tracking-[0.18em] text-ink uppercase'
 
 /** Room left between the panel and the drawer below it: the drawer's 16 px from the bottom, then 12 px. */
 const RESERVED_GAP_PX = 28
@@ -74,8 +72,8 @@ export function CountryInfoPanel({ code, title, places, territories, reservedBot
         } as CSSProperties
       }
       className={cn(
-        'absolute inset-x-0 bottom-0 z-10 flex max-h-[80dvh] flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom,0px)] text-card-foreground shadow-[0_-10px_30px_rgb(0_0_0/0.5)]',
-        'sm:inset-x-auto sm:top-4 sm:bottom-auto sm:left-4 sm:max-h-[calc(100dvh-2rem-var(--reserved-bottom))] sm:w-[300px] sm:rounded-xl sm:pb-0 sm:shadow-2xl 2xl:w-[340px]',
+        PAPER_PANEL,
+        'max-h-[80dvh] sm:max-h-[calc(100dvh-2rem-var(--reserved-bottom))]',
         !drag.dragging && 'transition-transform duration-200 ease-out motion-reduce:transition-none',
       )}
     >

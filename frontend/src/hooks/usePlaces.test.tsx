@@ -43,8 +43,8 @@ describe('usePlaces', () => {
     )
     const { result } = renderWith(userWith('active'))
 
-    expect(result.current).toEqual({ kind: 'loading' })
-    await waitFor(() => expect(result.current).toEqual({ kind: 'ready', places: [] }))
+    expect(result.current.state).toEqual({ kind: 'loading' })
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'ready', places: [] }))
     expect(fetch).toHaveBeenCalledWith('/api/places?country=FR', expect.anything())
   })
 
@@ -56,7 +56,7 @@ describe('usePlaces', () => {
     vi.stubGlobal('fetch', vi.fn())
     const { result } = renderWith(auth)
 
-    expect(result.current).toEqual({ kind: 'locked' })
+    expect(result.current.state).toEqual({ kind: 'locked' })
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -68,6 +68,6 @@ describe('usePlaces', () => {
     )
     const { result } = renderWith(userWith('active'))
 
-    await waitFor(() => expect(result.current).toEqual({ kind: 'failed' }))
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'failed' }))
   })
 })

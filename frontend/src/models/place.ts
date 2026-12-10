@@ -5,3 +5,6 @@ export type Place = components['schemas']['Place']
 
 /** Kind of a place, which sets the color and icon of its pin. */
 export type PlaceCategory = components['schemas']['PlaceCategory']
+
+/** What a new place is created with, before the API gives it an id. */
+export type PlaceInput = components['schemas']['PlaceInput']

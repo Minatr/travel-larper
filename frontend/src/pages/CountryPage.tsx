@@ -4,11 +4,14 @@ import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
+import { PlaceAddedMessage, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
 import { useCountry } from '../hooks/useCountry.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
+import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
@@ -25,7 +28,10 @@ export function CountryPage() {
   const { t, i18n } = useTranslation()
   const { code = '' } = useParams()
   const country = useCountry(code)
-  const places = usePlaces(code.toUpperCase())
+  const { state: places, addPlace } = usePlaces(code.toUpperCase())
+  const draft = usePlaceDraft(code.toUpperCase(), addPlace)
+  // Placed or named, the new place takes the panel's room; offered only, the panel stays.
+  const adding = draft.draft !== null && draft.draft.step !== 'asking' ? draft.draft : null
   const placeName = usePlaceName()
   const [searchParams] = useSearchParams()
   const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
@@ -42,9 +48,10 @@ export function CountryPage() {
       onCountryShown()
     }
   }, [visible, onCountryShown])
-  // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country.
+  // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country. While
+  // a place is added, it drops that place instead.
   const navigate = useNavigate()
-  useKeyPress('Escape', () => void navigate('/'))
+  useKeyPress('Escape', () => (draft.draft === null ? void navigate('/') : draft.cancel()))
   // Height of the territories' drawer, on a computer: the panel stops above it.
   const [insetsHeight, setInsetsHeight] = useState(0)
 
@@ -90,20 +97,29 @@ export function CountryPage() {
             onFailed={onMapFailed}
             onMove={onMapMove}
             places={places.kind === 'ready' ? places.places : null}
+            draft={draft}
           />
-          {/* Before the territories' drawer, and stopping above it on a computer. */}
-          <CountryInfoPanel
-            code={code}
-            title={title}
-            places={places}
-            reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
-            territories={
-              map.insets.length === 0
-                ? null
-                : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
-            }
-          />
-          <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
+          {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
+          <div hidden={adding !== null}>
+            {/* Before the territories' drawer, and stopping above it on a computer. */}
+            <CountryInfoPanel
+              code={code}
+              title={title}
+              places={places}
+              reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
+              territories={
+                map.insets.length === 0
+                  ? null
+                  : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
+              }
+            />
+            <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
+          </div>
+          {adding !== null && <PlaceDraftPanel draft={adding} controls={draft} />}
+          {adding?.step === 'position' && (
+            <PlacePositionCard onCancel={draft.cancel} onConfirm={() => draft.goTo('form')} />
+          )}
+          {draft.added !== null && <PlaceAddedMessage name={draft.added} />}
         </>
       )}
       {loading && (

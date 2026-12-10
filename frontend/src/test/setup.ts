@@ -15,6 +15,7 @@ import i18n from '../i18n/index.ts'
 vi.mock('maplibre-gl', () => ({
   setWorkerUrl: () => {},
   LngLatBounds: class {},
+  Marker: class {},
   MapLibreMap: class {
     on() {}
     once() {}

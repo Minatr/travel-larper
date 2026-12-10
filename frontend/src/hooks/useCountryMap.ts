@@ -54,10 +54,11 @@ const GLIDE_SPEED = 4
 const GLIDE_CURVE = 1.15
 
 /**
- * Closest zoom, with streets still readable. MapLibre's default, 22, shows a few meters across the screen, where the
- * mask's borders (to within 40 m, 10 m in a small country) would stray far from the tiles'.
+ * Closest zoom, about 20 cm a pixel: precise enough to put a pin on a door. Right at a border, the mask (to within
+ * 40 m, 10 m in a small country) may then stray from the tiles' border line by a hundred pixels and more: accepted, as
+ * the neighbours must stay dimmed however close the view.
  */
-const MAX_ZOOM = 17
+const MAX_ZOOM = 19
 
 /** Room to pan around the framed view, as a share of its size. */
 const PAN_MARGIN_SHARE = 0.25

@@ -112,6 +112,47 @@
       "other": "Other"
     }
   },
+  "placeDraft": {
+    "pin": "New place, to drag",
+    "newPlace": "New place",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "ask": {
+      "title": "Add a place here?",
+      "yes": "Add",
+      "no": "No",
+      "north": "N",
+      "south": "S",
+      "east": "E",
+      "west": "W"
+    },
+    "position": {
+      "title": "Position",
+      "hint": "Drag the pin if needed",
+      "confirm": "Confirm the position"
+    },
+    "form": {
+      "title": "Place details",
+      "name": "Name",
+      "namePlaceholder": "E.g. Joe's Diner",
+      "category": "Category",
+      "priority": "Priority",
+      "optional": "optional",
+      "add": "Add the place",
+      "saving": "Adding…",
+      "missing": {
+        "both": "The name and the category are missing.",
+        "name": "The name is missing.",
+        "category": "Choose a category."
+      }
+    },
+    "error": {
+      "invalid": "Check the name and the category.",
+      "failed": "Not saved. Try again."
+    },
+    "added": "“{{name}}” added"
+  },
   "signInInvite": {
     "login": "Log in",
     "noAccount": "No account yet?",

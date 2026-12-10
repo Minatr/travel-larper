@@ -29,4 +29,4 @@ export function lockRotation(map: MapLibreMapType) {
   map.keyboard.disableRotation()
 }
 
-export { MapLibreMap } from 'maplibre-gl'
+export { MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl'
