@@ -23,6 +23,10 @@ export type PlaceDraftControls = {
   cancel: () => void
   /** From the offer to the position: the pin appears, to drag. */
   start: () => void
+  /** Waits for a click on the map, where the pin will appear. */
+  pick: () => void
+  /** Puts the pin at `position`, to drag: from the offer, or from the wait for a click. */
+  placeAt: (position: Position) => void
   /** Moves the pin. */
   move: (position: Position) => void
   /** From the position to the form, or back. */
@@ -69,13 +73,15 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
         update({ step: 'position', position: draft.position, fields: EMPTY_FIELDS })
       }
     },
+    pick: () => update({ step: 'picking' }),
+    placeAt: (position) => update({ step: 'position', position, fields: EMPTY_FIELDS }),
     move: (position) => {
-      if (draft !== null && draft.step !== 'asking') {
+      if (draft?.step === 'position' || draft?.step === 'form') {
         update({ ...draft, position })
       }
     },
     goTo: (step) => {
-      if (draft !== null && draft.step !== 'asking') {
+      if (draft?.step === 'position' || draft?.step === 'form') {
         update({ step, position: draft.position, fields: draft.fields })
       }
     },

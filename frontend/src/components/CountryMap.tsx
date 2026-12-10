@@ -9,8 +9,10 @@ import { useCountryMap } from '../hooks/useCountryMap.ts'
 import { useDraftCamera } from '../hooks/useDraftCamera.ts'
 import { useDraftMarker } from '../hooks/useDraftMarker.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
+import { type PlaceFocus, usePlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlacePins } from '../hooks/usePlacePins.ts'
 import { usePlaceShortcut } from '../hooks/usePlaceShortcut.ts'
+import { placedDraft } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { DraftPin } from './DraftPin.tsx'
 import { PlaceAskCard } from './PlaceDraftCards.tsx'
@@ -33,17 +35,33 @@ type CountryMapProps = {
   places: readonly Place[] | null
   /** The place being added: offered on a right click or a long press, then its pin dragged into place. */
   draft: PlaceDraftControls
+  /** A place to glide to, chosen in the search bar. */
+  focus: PlaceFocus | null
+  /** The distant territory shown, or null for the mainland. */
+  area: string | null
 }
 
 /** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */
-export function CountryMap({ name, data, view, onReady, onFailed, onMove, places, draft }: CountryMapProps) {
+export function CountryMap({
+  name,
+  data,
+  view,
+  onReady,
+  onFailed,
+  onMove,
+  places,
+  draft,
+  focus,
+  area,
+}: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
   usePlacePins(map, places)
   usePlaceShortcut(map, draft)
+  usePlaceFocus(map, focus, area)
   const current = draft.draft
-  const placing = current !== null && current.step !== 'asking' ? current : null
+  const placing = placedDraft(current)
   const step = current?.step ?? null
   useDraftCamera(map, current)
   const pinElement = useDraftMarker(map, placing?.position ?? null, step === 'position', draft.move)

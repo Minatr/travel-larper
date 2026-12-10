@@ -1,16 +1,17 @@
-import { ArrowRight, Check, CircleAlert, Hourglass, MapPin } from 'lucide-react'
+import { ArrowRight, Check, CircleAlert, Hand, Hourglass, MapPin, X } from 'lucide-react'
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { formatDegrees, type Position } from '../lib/placeDraft.ts'
+import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
 import { SignInInvite } from './SignInInvite.tsx'
 import { Button } from './ui/button.tsx'
 
 /** Width of the offer to add a place, in pixels: kept whole on the screen, clear of its edges by 8 px. */
-const ASK_CARD_WIDTH_PX = 248
+const ASK_CARD_WIDTH_PX = 272
 const ASK_CARD_MARGIN_PX = 8
 /** Above that point from the map's top, the offer opens below the point instead of above it. */
 const ASK_BELOW_UNDER_PX = 200
@@ -65,8 +66,9 @@ export function PlaceAskCard({
   const latitude = `${formatDegrees(position.latitude, i18n.language)}° ${t(position.latitude < 0 ? 'placeDraft.ask.south' : 'placeDraft.ask.north')}`
   const longitude = `${formatDegrees(position.longitude, i18n.language)}° ${t(position.longitude < 0 ? 'placeDraft.ask.west' : 'placeDraft.ask.east')}`
 
+  const locked = auth.status !== 'authenticated' || auth.user.status !== 'active'
   let body
-  if (auth.status === 'authenticated' && auth.user.status === 'active') {
+  if (!locked) {
     body = (
       <>
         <p className="font-semibold">{t('placeDraft.ask.title')}</p>
@@ -81,33 +83,7 @@ export function PlaceAskCard({
       </>
     )
   } else {
-    const status = auth.status === 'authenticated' ? auth.user.status : null
-    body = (
-      <>
-        {status === null ? (
-          <SignInInvite message={t('places.invite')} />
-        ) : (
-          <p className="flex gap-2.5 text-[0.8125rem]">
-            {status === 'pending' ? (
-              <Hourglass aria-hidden className="mt-px size-4 shrink-0" />
-            ) : (
-              <CircleAlert aria-hidden className="mt-px size-4 shrink-0" />
-            )}
-            {t(`places.inactive.${status === 'pending' || status === 'refused' ? status : 'suspended'}`)}
-          </p>
-        )}
-        <div className="mt-2 text-right">
-          <button
-            ref={firstButtonRef}
-            type="button"
-            onClick={onClose}
-            className="min-h-9 px-1 text-[0.8125rem] font-semibold underline underline-offset-2"
-          >
-            {t('placeDraft.close')}
-          </button>
-        </div>
-      </>
-    )
+    body = <LockedPlacesNotice />
   }
 
   return (
@@ -134,12 +110,25 @@ export function PlaceAskCard({
             below ? '-top-1.5 rounded-tl-[3px]' : '-bottom-1.5 rounded-br-[3px]',
           )}
         />
-        <p className={cn(PRINTED_LABEL, 'relative mb-1.5 flex items-center gap-1.5 tabular-nums')}>
-          <MapPin aria-hidden className="size-3" />
-          <span>
-            {latitude} · {longitude}
-          </span>
-        </p>
+        <div className="relative mb-1.5 flex items-center gap-2">
+          <p className={cn(PRINTED_LABEL, 'flex flex-1 items-center gap-1.5 tabular-nums')}>
+            <MapPin aria-hidden className="size-3" />
+            <span>
+              {latitude} · {longitude}
+            </span>
+          </p>
+          {locked && (
+            <button
+              ref={firstButtonRef}
+              type="button"
+              aria-label={t('placeDraft.close')}
+              onClick={onClose}
+              className="-my-2 -mr-2 grid size-9 place-items-center rounded-lg hover:bg-card-foreground/8"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          )}
+        </div>
         <div className="relative">{body}</div>
       </div>
     </>
@@ -175,6 +164,31 @@ export function PlacePositionCard({ onCancel, onConfirm }: { onCancel: () => voi
   )
 }
 
+/** While waiting for a point: where to click, and how to give up. Under the search bar. */
+export function PlacePickingBanner({ onCancel }: { onCancel: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      className={cn(
+        PAPER_CARD,
+        'absolute inset-x-2.5 top-[calc(4.5rem+env(safe-area-inset-top,0px))] z-20 flex items-center gap-2.5 py-1.5 pr-1.5 text-sm font-semibold',
+        'sm:inset-x-auto sm:top-[4.75rem] sm:left-[328px] 2xl:left-[368px]',
+      )}
+    >
+      <Hand aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{t(isTouchScreen() ? 'placeSearch.pickingTouch' : 'placeSearch.pickingMouse')}</span>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="min-h-10 rounded-lg px-2.5 underline underline-offset-2 hover:bg-card-foreground/8"
+      >
+        {t('placeDraft.cancel')}
+      </button>
+    </div>
+  )
+}
+
 /** A short message once a place is added, at the top of the map. */
 export function PlaceAddedMessage({ name }: { name: string }) {
   const { t } = useTranslation()
@@ -188,6 +202,31 @@ export function PlaceAddedMessage({ name }: { name: string }) {
     >
       <Check aria-hidden className="size-4 shrink-0" />
       <span className="truncate">{t('placeDraft.added', { name })}</span>
+    </p>
+  )
+}
+
+/**
+ * Why places cannot be kept here, in a few lines for the small cards over the map: a visitor is invited to log in, an
+ * account not active is told why. Nothing for an active account.
+ */
+export function LockedPlacesNotice() {
+  const { t } = useTranslation()
+  const { state: auth } = useAuth()
+  if (auth.status !== 'authenticated') {
+    return <SignInInvite message={t('places.invite')} compact />
+  }
+  const { status } = auth.user
+  if (status === 'active') {
+    return null
+  }
+  const Icon = status === 'pending' ? Hourglass : CircleAlert
+  return (
+    <p className="flex items-center gap-2.5 text-[0.8125rem]">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card-foreground/8">
+        <Icon aria-hidden className="size-4" />
+      </span>
+      {t(`places.inactive.${status === 'pending' || status === 'refused' ? status : 'suspended'}`)}
     </p>
   )
 }

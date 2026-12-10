@@ -11,12 +11,22 @@ export type DraftFields = { name: string; category: PlaceCategory | null; mustDo
 
 /**
  * A new place on its way: offered where the user right-clicked or long-pressed (`asking`, at `point` on the map, in
- * pixels), then its pin dragged into place (`position`), then named (`form`).
+ * pixels), or waiting for a click on the map (`picking`, chosen from the search bar); then its pin dragged into place
+ * (`position`), then named (`form`).
  */
 export type PlaceDraft =
   | { step: 'asking'; position: Position; point: { x: number; y: number } }
+  | { step: 'picking' }
   | { step: 'position'; position: Position; fields: DraftFields }
   | { step: 'form'; position: Position; fields: DraftFields }
+
+/** A new place whose pin is on the map: being placed or named. */
+export type PlacedDraft = Extract<PlaceDraft, { step: 'position' | 'form' }>
+
+/** `draft` once its pin is on the map; null before (offered, waiting for a click) or without any. */
+export function placedDraft(draft: PlaceDraft | null): PlacedDraft | null {
+  return draft?.step === 'position' || draft?.step === 'form' ? draft : null
+}
 
 /** The form of a new place before anything is typed. */
 export const EMPTY_FIELDS: DraftFields = { name: '', category: null, mustDo: false }

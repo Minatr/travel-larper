@@ -1,3 +1,4 @@
+import { freeAreaOffset } from './useDraftCamera.ts'
 import { Check, type LucideIcon, Star } from 'lucide-react'
 import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl'
 import { createElement, useEffect, useState } from 'react'
@@ -7,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { type MapLibreMap, mapPixelRatio } from '../lib/maplibre.ts'
 import { categoryColor, PLACE_CATEGORIES, PLACE_ICON_COLOR } from '../lib/placeCategories.ts'
 import { PLACE_ICONS } from '../lib/placeIcons.ts'
-import { type PinLook, pinFeatures, pinLookOf } from '../lib/placePins.ts'
+import { type PinLook, pinClickZoom, pinFeatures, pinLookOf } from '../lib/placePins.ts'
 import type { Place, PlaceCategory } from '../models/place.ts'
 
 const SOURCE = 'places'
@@ -24,8 +25,6 @@ const CLUSTER_MAX_ZOOM = 14
 const CLUSTER_RADIUS_PX = 24
 /** One of OpenFreeMap's fonts: the map can only draw text in the fonts its style serves. */
 const CLUSTER_FONT = 'Noto Sans Bold'
-/** Zoom a clicked pin is shown at: its street and the ones around. */
-const PLACE_ZOOM = 15
 
 /** The pin's image, in CSS pixels: a drop, with room for its badges above and its shadow below. */
 const PIN = {
@@ -146,7 +145,13 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
     },
   })
   map.on('click', CLUSTERS_LAYER, (event: MapLayerMouseEvent) => void zoomIntoCluster(map, event))
-  map.on('click', PINS_LAYER, (event: MapLayerMouseEvent) => zoomOntoPin(map, event))
+  // The pin clicked last: clicking it again zooms closer, then back.
+  let lastPin: unknown = null
+  map.on('click', PINS_LAYER, (event: MapLayerMouseEvent) => {
+    const id: unknown = event.features?.[0]?.properties.id
+    zoomOntoPin(map, event, id === lastPin)
+    lastPin = id
+  })
   for (const layer of [CLUSTERS_LAYER, PINS_LAYER]) {
     map.on('mouseenter', layer, () => {
       map.getCanvas().style.cursor = 'pointer'
@@ -157,13 +162,14 @@ function addLayers(map: MapLibreMap, icons: PinIcons) {
   }
 }
 
-// Centers the map on a clicked pin, close enough to see its street; never zooms out.
-function zoomOntoPin(map: MapLibreMap, event: MapLayerMouseEvent) {
+// Centers the map on a clicked pin, close enough to see its streets; clicked `again`, closer or back (pinClickZoom).
+function zoomOntoPin(map: MapLibreMap, event: MapLayerMouseEvent, again: boolean) {
   const feature = event.features?.[0]
   if (feature?.geometry.type === 'Point') {
     map.easeTo({
       center: feature.geometry.coordinates as [number, number],
-      zoom: Math.max(map.getZoom(), PLACE_ZOOM),
+      zoom: pinClickZoom(map.getZoom(), again, map.getMaxZoom()),
+      offset: freeAreaOffset(map.getContainer()),
     })
   }
 }

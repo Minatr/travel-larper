@@ -153,10 +153,24 @@
     },
     "added": "“{{name}}” added"
   },
+  "placeSearch": {
+    "label": "Search my places",
+    "placeholder": "Search my places",
+    "clear": "Clear",
+    "hint": "Type the name of one of your places.",
+    "none": "None of your places matches.",
+    "mine": "In my places",
+    "pick": "Place a point on the map myself",
+    "tipMouse": "Tip: right-click on the map",
+    "tipTouch": "Tip: long-press the map",
+    "pickingMouse": "Click the map where the place is",
+    "pickingTouch": "Tap the map where the place is"
+  },
   "signInInvite": {
     "login": "Log in",
     "noAccount": "No account yet?",
-    "register": "Create one"
+    "register": "Create one",
+    "createAccount": "Create an account"
   },
   "nav": {
     "login": "Log in",

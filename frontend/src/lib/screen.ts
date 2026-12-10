@@ -13,3 +13,11 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 export function prefersReducedMotion(): boolean {
   return window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
+
+/** Screens without a mouse to hover with: phones and tablets, where a long press stands for a right click. */
+const TOUCH_SCREEN_QUERY = '(hover: none)'
+
+/** Whether the screen is touched rather than pointed at with a mouse. */
+export function isTouchScreen(): boolean {
+  return window.matchMedia(TOUCH_SCREEN_QUERY).matches
+}

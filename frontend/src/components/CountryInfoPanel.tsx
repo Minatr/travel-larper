@@ -33,6 +33,8 @@ type CountryInfoPanelProps = {
   territories: { count: number; list: ReactNode } | null
   /** On a computer, the height of what lies at the bottom of the map (the territories' drawer), in pixels. */
   reservedBottom?: number
+  /** True while the search bar's list is open: on a phone, the drawer folds out of its way. */
+  searching?: boolean
 }
 
 /**
@@ -42,13 +44,28 @@ type CountryInfoPanelProps = {
  * pulled up (dragged, or its handle tapped), with a third tab for its distant territories; choosing a territory folds
  * it again.
  */
-export function CountryInfoPanel({ code, title, places, territories, reservedBottom = 0 }: CountryInfoPanelProps) {
+export function CountryInfoPanel({
+  code,
+  title,
+  places,
+  territories,
+  reservedBottom = 0,
+  searching = false,
+}: CountryInfoPanelProps) {
   const { t } = useTranslation()
   const state = useCountryInfo(code)
   // Open for one place: the page of another (a territory chosen in the drawer) starts folded.
   const [openFor, setOpenFor] = useState<string | null>(null)
   const open = openFor === title
   const setOpen = (next: boolean) => setOpenFor(next ? title : null)
+  // Folded when a search starts; reopened by hand only.
+  const [wasSearching, setWasSearching] = useState(searching)
+  if (searching !== wasSearching) {
+    setWasSearching(searching)
+    if (searching) {
+      setOpenFor(null)
+    }
+  }
   const [tab, setTab] = useState<'overview' | 'places' | 'territories'>('overview')
   const showTerritories = open && territories !== null && tab === 'territories'
   // A computer has no territories tab (they have their own drawer there): it shows the overview instead.
@@ -64,6 +81,7 @@ export function CountryInfoPanel({ code, title, places, territories, reservedBot
   return (
     <section
       ref={sectionRef}
+      data-covers-map
       aria-label={title}
       style={
         {

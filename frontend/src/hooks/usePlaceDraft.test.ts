@@ -105,3 +105,19 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toBeNull()
   })
 })
+
+describe('usePlaceDraft, waiting for a point', () => {
+  it('puts the pin where the map is clicked, with an empty form', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.pick())
+    expect(result.current.draft).toEqual({ step: 'picking' })
+    act(() => result.current.placeAt(LOUVRE))
+
+    expect(result.current.draft).toEqual({
+      step: 'position',
+      position: LOUVRE,
+      fields: { name: '', category: null, mustDo: false },
+    })
+  })
+})

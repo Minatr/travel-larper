@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react'
 
 import type { MapLibreMap } from '../lib/maplibre.ts'
-import type { PlaceDraft } from '../lib/placeDraft.ts'
+import { type PlaceDraft, placedDraft } from '../lib/placeDraft.ts'
+import { PLACE_ZOOM } from '../lib/placePins.ts'
 
-/** Zoom the map comes to, at least, for a new pin to be placed: its neighborhood, the streets around readable. */
-const PLACING_ZOOM = 15
 /** A cover at least this share of the map's width lies across it (a phone's drawer): the map is free above it. */
 const ACROSS_SHARE = 0.6
 /** A cover starting this close to the left edge (a computer's panel), in pixels: the map is free right of it. */
@@ -18,9 +17,10 @@ const LEFT_EDGE_PX = 40
 export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null) {
   const step = draft?.step ?? null
   const previousStepRef = useRef(step)
-  const positionRef = useRef(draft?.position ?? null)
+  const position = placedDraft(draft)?.position ?? null
+  const positionRef = useRef(position)
   useEffect(() => {
-    positionRef.current = draft?.position ?? null
+    positionRef.current = position
   })
 
   useEffect(() => {
@@ -32,14 +32,17 @@ export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null
     }
     map.easeTo({
       center: [position.longitude, position.latitude],
-      zoom: previous === 'asking' ? Math.max(map.getZoom(), PLACING_ZOOM) : map.getZoom(),
+      zoom: previous === 'asking' || previous === 'picking' ? Math.max(map.getZoom(), PLACE_ZOOM) : map.getZoom(),
       offset: freeAreaOffset(map.getContainer()),
     })
   }, [map, step])
 }
 
-// How far the middle of the map's free area lies from the map's middle, in pixels.
-function freeAreaOffset(container: HTMLElement): [number, number] {
+/**
+ * How far the middle of the map's free area lies from the map's middle, in pixels: the part of the map that nothing
+ * marked `data-covers-map` hides.
+ */
+export function freeAreaOffset(container: HTMLElement): [number, number] {
   const map = container.getBoundingClientRect()
   const freeTop = map.top
   let freeBottom = map.bottom

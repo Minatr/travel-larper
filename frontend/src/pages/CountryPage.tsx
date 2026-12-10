@@ -2,9 +2,12 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 
+import type { Place } from '../models/place.ts'
+
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
-import { PlaceAddedMessage, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import { PlaceAddedMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import { PlaceSearchBar } from '../components/PlaceSearchBar.tsx'
 import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
@@ -12,9 +15,12 @@ import { useCountry } from '../hooks/useCountry.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
+import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
+import { placedDraft } from '../lib/placeDraft.ts'
+import { areaOf } from '../lib/placeSearch.ts'
 import { type CountryOutletContext, FADE_MS } from '../lib/countryTransition.ts'
 import { findInset } from '../lib/territories.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
@@ -31,7 +37,10 @@ export function CountryPage() {
   const { state: places, addPlace } = usePlaces(code.toUpperCase())
   const draft = usePlaceDraft(code.toUpperCase(), addPlace)
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
-  const adding = draft.draft !== null && draft.draft.step !== 'asking' ? draft.draft : null
+  const adding = placedDraft(draft.draft)
+  const [searching, setSearching] = useState(false)
+  // The place chosen in the search bar, for the map to glide to.
+  const [focus, setFocus] = useState<PlaceFocus | null>(null)
   const placeName = usePlaceName()
   const [searchParams] = useSearchParams()
   const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
@@ -72,6 +81,23 @@ export function CountryPage() {
     )
   }
 
+  // One question at a time: opening the search closes the offer to add a place.
+  const onSearchOpen = (open: boolean) => {
+    setSearching(open)
+    if (open && draft.draft?.step === 'asking') {
+      draft.cancel()
+    }
+  }
+
+  // A place in another part of the country (a distant territory, or the mainland from one): that part opens first.
+  const choosePlace = (place: Place) => {
+    const area = areaOf(map?.insets.map(({ inset, bounds }) => ({ id: inset.id, bounds })) ?? [], place)
+    if (area !== (inset?.id ?? null)) {
+      void navigate({ search: area === null ? '' : `?territory=${area}` })
+    }
+    setFocus({ position: place, area, key: Date.now() })
+  }
+
   const name = countryName(code, i18n.language)
   const title = placeName(code, inset?.id ?? null)
   const territoryProps =
@@ -98,6 +124,8 @@ export function CountryPage() {
             onMove={onMapMove}
             places={places.kind === 'ready' ? places.places : null}
             draft={draft}
+            focus={focus}
+            area={inset?.id ?? null}
           />
           {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
           <div hidden={adding !== null}>
@@ -107,6 +135,7 @@ export function CountryPage() {
               title={title}
               places={places}
               reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
+              searching={searching}
               territories={
                 map.insets.length === 0
                   ? null
@@ -115,6 +144,10 @@ export function CountryPage() {
             />
             <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
           </div>
+          {adding === null && (
+            <PlaceSearchBar places={places} onChoose={choosePlace} onPick={draft.pick} onOpenChange={onSearchOpen} />
+          )}
+          {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
           {adding !== null && <PlaceDraftPanel draft={adding} controls={draft} />}
           {adding?.step === 'position' && (
             <PlacePositionCard onCancel={draft.cancel} onConfirm={() => draft.goTo('form')} />

@@ -2,6 +2,7 @@ import type { MapMouseEvent, MapTouchEvent, Point } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { MapLibreMap } from '../lib/maplibre.ts'
+import type { Position } from '../lib/placeDraft.ts'
 import type { PlaceDraftControls } from './usePlaceDraft.ts'
 
 /** How long a finger rests on the map before it offers to add a place there, in milliseconds. */
@@ -13,13 +14,26 @@ const SAME_GESTURE_MS = 800
 
 /**
  * The shortcut to add a place on `map`: a right click (computer) or a long press (phone) offers to add one there,
- * through `controls`. The offer closes when the map is clicked or moved. Off while a place is being placed or named.
+ * through `controls`. The offer closes when the map is clicked or moved. While waiting for a point (chosen from the
+ * search bar), a click puts the pin there at once. Off while a place is being placed or named.
  */
 export function usePlaceShortcut(map: MapLibreMap | null, controls: PlaceDraftControls) {
   const controlsRef = useRef(controls)
   useEffect(() => {
     controlsRef.current = controls
   })
+
+  // A crosshair while waiting for a point: the next click puts the pin.
+  const picking = controls.draft?.step === 'picking'
+  useEffect(() => {
+    if (map === null || !picking) {
+      return
+    }
+    map.getCanvas().style.cursor = 'crosshair'
+    return () => {
+      map.getCanvas().style.cursor = ''
+    }
+  }, [map, picking])
 
   useEffect(() => {
     if (map === null) {
@@ -63,9 +77,11 @@ export function usePlaceShortcut(map: MapLibreMap | null, controls: PlaceDraftCo
       event.originalEvent.preventDefault()
       offer(event)
     }
-    const onClick = () => {
+    const onClick = (event: MapMouseEvent) => {
       if (ignoreNextClick) {
         ignoreNextClick = false
+      } else if (controlsRef.current.draft?.step === 'picking') {
+        controlsRef.current.placeAt(positionOf(event))
       } else {
         closeOffer()
       }
@@ -104,4 +120,10 @@ export function usePlaceShortcut(map: MapLibreMap | null, controls: PlaceDraftCo
       map.off('movestart', closeOffer)
     }
   }, [map])
+}
+
+// Wrapped: past the antimeridian, MapLibre counts on beyond 180°.
+function positionOf(event: MapMouseEvent | MapTouchEvent): Position {
+  const { lng, lat } = event.lngLat.wrap()
+  return { longitude: lng, latitude: lat }
 }

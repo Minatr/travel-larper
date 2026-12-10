@@ -9,6 +9,23 @@ import { shownCategory } from './placeCategories.ts'
  */
 export type PinProperties = { id: string; image: string; order: number }
 
+/** Zoom a place is shown at, when chosen or being placed: its neighborhood, the streets around readable. */
+export const PLACE_ZOOM = 15
+
+/** Zooms closer than this apart count as the same, in levels: an animation rarely ends exactly on its target. */
+const SAME_ZOOM_LEVELS = 0.05
+
+/**
+ * Zoom to show a clicked pin at, from the `current` one. A first click comes to `PLACE_ZOOM` (never zooming out);
+ * clicking the same pin again (`again`) goes closest, to `maxZoom`, and once there back to `PLACE_ZOOM`.
+ */
+export function pinClickZoom(current: number, again: boolean, maxZoom: number): number {
+  if (!again || current < PLACE_ZOOM - SAME_ZOOM_LEVELS) {
+    return Math.max(current, PLACE_ZOOM)
+  }
+  return current < maxZoom - SAME_ZOOM_LEVELS ? maxZoom : PLACE_ZOOM
+}
+
 /** Prefix of the pins' images in the map's style: one image per look (category, star, visited). */
 export const PIN_IMAGE_PREFIX = 'pin'
 

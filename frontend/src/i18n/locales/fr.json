@@ -153,10 +153,24 @@
     },
     "added": "« {{name}} » ajouté"
   },
+  "placeSearch": {
+    "label": "Rechercher dans mes lieux",
+    "placeholder": "Rechercher dans mes lieux",
+    "clear": "Effacer",
+    "hint": "Tape le nom d'un de tes lieux.",
+    "none": "Aucun de tes lieux ne correspond.",
+    "mine": "Dans mes lieux",
+    "pick": "Placer moi-même un point sur la carte",
+    "tipMouse": "Astuce : clic droit sur la carte",
+    "tipTouch": "Astuce : appui long sur la carte",
+    "pickingMouse": "Clique sur la carte à l'endroit du lieu",
+    "pickingTouch": "Touche la carte à l'endroit du lieu"
+  },
   "signInInvite": {
     "login": "Se connecter",
     "noAccount": "Pas encore de compte ?",
-    "register": "En créer un"
+    "register": "En créer un",
+    "createAccount": "Créer un compte"
   },
   "nav": {
     "login": "Se connecter",

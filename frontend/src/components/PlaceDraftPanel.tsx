@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { PLACE_CATEGORIES } from '../lib/placeCategories.ts'
-import { missingFields, PLACE_NAME_MAX_LENGTH, type PlaceDraft } from '../lib/placeDraft.ts'
+import { missingFields, PLACE_NAME_MAX_LENGTH, type PlacedDraft, type PlaceDraft } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { Button } from './ui/button.tsx'
@@ -18,13 +18,7 @@ const CHOICE =
  * The paper panel while a place is added, in place of the country's: at its "Position" step, only its title on a
  * computer (nothing on a phone, where the map needs the whole screen); then the form naming it.
  */
-export function PlaceDraftPanel({
-  draft,
-  controls,
-}: {
-  draft: Extract<PlaceDraft, { step: 'position' | 'form' }>
-  controls: PlaceDraftControls
-}) {
+export function PlaceDraftPanel({ draft, controls }: { draft: PlacedDraft; controls: PlaceDraftControls }) {
   const { t } = useTranslation()
   const titleId = useId()
   const onForm = draft.step === 'form'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Place } from '../models/place.ts'
-import { pinFeatures, pinImageName, pinLookOf } from './placePins.ts'
+import { PLACE_ZOOM, pinClickZoom, pinFeatures, pinImageName, pinLookOf } from './placePins.ts'
 
 function place(fields: Partial<Place>): Place {
   return {
@@ -51,5 +51,17 @@ describe('pinFeatures', () => {
     const [feature] = pinFeatures([place({ category: 'spa' as Place['category'] })]).features
 
     expect(feature.properties.image).toBe('pin-other-00')
+  })
+})
+
+describe('pinClickZoom', () => {
+  it.each([
+    ['comes close on a first click', 8, false, PLACE_ZOOM],
+    ['never zooms out on a first click', 17, false, 17],
+    ['goes closest when the same pin is clicked again', PLACE_ZOOM, true, 19],
+    ['goes back once at the closest', 19, true, PLACE_ZOOM],
+    ['comes close first when zoomed out since', 9, true, PLACE_ZOOM],
+  ])('%s', (_, current, again, zoom) => {
+    expect(pinClickZoom(current, again, 19)).toBe(zoom)
   })
 })

@@ -44,6 +44,8 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     ask: vi.fn(),
     cancel: vi.fn(),
     start: vi.fn(),
+    pick: vi.fn(),
+    placeAt: vi.fn(),
     move: vi.fn(),
     goTo: vi.fn(),
     edit: vi.fn(),
