@@ -130,7 +130,11 @@
     "position": {
       "title": "Position",
       "hint": "Glisse le pin si besoin",
-      "confirm": "Valider la position"
+      "confirm": "Valider la position",
+      "otherCountry": "Ce point est dans un autre pays : {{name}}",
+      "openNeighbor": "Ouvrir sa carte",
+      "neighborSoon": "Bientôt : ouvrir un pays voisin depuis sa carte.",
+      "tooFar": "Ce point est trop loin du pays"
     },
     "form": {
       "title": "Infos du lieu",
@@ -155,7 +159,21 @@
     },
     "added": "« {{name}} » ajouté",
     "editPlace": "Modifier le lieu",
-    "edited": "Modifications enregistrées"
+    "edited": "Modifications enregistrées",
+    "discard": {
+      "title": "Abandonner ce lieu ?",
+      "editTitle": "Abandonner les modifications ?",
+      "text": "Ce que tu as saisi sera perdu.",
+      "keep": "Continuer",
+      "confirm": "Abandonner"
+    },
+    "duplicate": {
+      "title": "Tu as déjà « {{name}} » ici",
+      "text": "Même nom, à moins d'un kilomètre.",
+      "open": "Ouvrir",
+      "add": "Ajouter quand même",
+      "save": "Enregistrer quand même"
+    }
   },
   "placeSearch": {
     "label": "Rechercher dans mes lieux",

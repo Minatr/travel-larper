@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
-import { PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { OUTLINE_BUTTON, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { shownCategory } from '../lib/placeCategories.ts'
 import { formatDegrees } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
@@ -13,9 +13,6 @@ import { Button } from './ui/button.tsx'
 
 /** Characters of the place's id in its decorative barcode: enough to tell two tags apart at a glance. */
 const BARCODE_ID_CHARACTERS = 3
-
-/** A secondary button on paper: outlined in the action's black. */
-const OUTLINE_BUTTON = 'min-h-11 flex-1 border-primary bg-transparent text-card-foreground hover:bg-card-foreground/8'
 
 /**
  * The top of a place's sheet, in place of the country's in the panel: the way back to "My places", where the big black

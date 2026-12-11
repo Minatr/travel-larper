@@ -130,7 +130,11 @@
     "position": {
       "title": "Position",
       "hint": "Drag the pin if needed",
-      "confirm": "Confirm the position"
+      "confirm": "Confirm the position",
+      "otherCountry": "This point is in another country: {{name}}",
+      "openNeighbor": "Open its map",
+      "neighborSoon": "Coming soon: opening a neighboring country from its map.",
+      "tooFar": "This point is too far from the country"
     },
     "form": {
       "title": "Place details",
@@ -155,7 +159,21 @@
     },
     "added": "“{{name}}” added",
     "editPlace": "Edit the place",
-    "edited": "Changes saved"
+    "edited": "Changes saved",
+    "discard": {
+      "title": "Discard this place?",
+      "editTitle": "Discard your changes?",
+      "text": "What you typed will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    },
+    "duplicate": {
+      "title": "You already have “{{name}}” here",
+      "text": "Same name, less than 1 km away.",
+      "open": "Open it",
+      "add": "Add anyway",
+      "save": "Save anyway"
+    }
   },
   "placeSearch": {
     "label": "Search my places",

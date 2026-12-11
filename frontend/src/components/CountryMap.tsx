@@ -41,8 +41,8 @@ type CountryMapProps = {
   area: string | null
   /** The place whose sheet is open: its pin stands out. */
   selectedId: string | null
-  /** Called with the id of a clicked pin. */
-  onSelectPlace: (id: string) => void
+  /** Called with the id of a clicked pin, or null for a click elsewhere on the map. */
+  onSelectPlace: (id: string | null) => void
 }
 
 /** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */

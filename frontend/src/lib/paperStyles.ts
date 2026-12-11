@@ -12,3 +12,7 @@ export const PAPER_PANEL = [
 
 /** A small paper card floating over the map, with a question or a message. */
 export const PAPER_CARD = 'rounded-xl bg-card p-3.5 text-card-foreground shadow-2xl'
+
+/** A secondary button on paper: outlined in the action's black. */
+export const OUTLINE_BUTTON =
+  'min-h-11 flex-1 border-primary bg-transparent text-card-foreground hover:bg-card-foreground/8'

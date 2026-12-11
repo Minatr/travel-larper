@@ -107,6 +107,40 @@ describe('usePlaceDraft', () => {
 
     expect(result.current.draft).toBeNull()
   })
+
+  it('drops an empty form at once', () => {
+    const { result } = renderDraft()
+    openForm(result)
+
+    act(() => result.current.cancel())
+
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('asks before dropping what is typed, on the form, even from the position', () => {
+    const { result } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: 'Louvre' }))
+    act(() => result.current.goTo('position'))
+
+    act(() => result.current.cancel())
+    expect(result.current.discarding).toBe(true)
+    expect(result.current.draft?.step).toBe('form')
+
+    // Escape, asked: the question closes, the place stays.
+    act(() => result.current.cancel())
+    expect(result.current.discarding).toBe(false)
+
+    act(() => result.current.cancel())
+    act(() => result.current.keepEditing())
+    expect(result.current.discarding).toBe(false)
+    expect(result.current.draft).not.toBeNull()
+
+    act(() => result.current.cancel())
+    act(() => result.current.discard())
+    expect(result.current.draft).toBeNull()
+    expect(result.current.discarding).toBe(false)
+  })
 })
 
 describe('usePlaceDraft, waiting for a point', () => {
@@ -187,6 +221,20 @@ describe('usePlaceDraft, changing a place', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(onEdited).not.toHaveBeenCalled()
     expect(result.current.draft).toBeNull()
+  })
+
+  it('closes at once while nothing changed, and asks once something did', () => {
+    const { result } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.cancel())
+    expect(result.current.draft).toBeNull()
+
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.goTo('position'))
+    act(() => result.current.move(PARIS))
+    act(() => result.current.cancel())
+
+    expect(result.current.discarding).toBe(true)
   })
 
   it('says when the place was deleted elsewhere meanwhile', async () => {

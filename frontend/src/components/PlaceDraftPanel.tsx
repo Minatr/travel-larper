@@ -1,12 +1,19 @@
 import { ChevronLeft, CircleAlert, Move, Star, X } from 'lucide-react'
-import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
-import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { OUTLINE_BUTTON, PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { PLACE_CATEGORIES } from '../lib/placeCategories.ts'
-import { missingFields, PLACE_NAME_MAX_LENGTH, type PlacedDraft, type PlaceDraft } from '../lib/placeDraft.ts'
+import {
+  duplicateOf,
+  missingFields,
+  PLACE_NAME_MAX_LENGTH,
+  type PlacedDraft,
+  type PlaceDraft,
+} from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
+import type { Place } from '../models/place.ts'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -16,9 +23,20 @@ const CHOICE =
 
 /**
  * The paper panel while a place is added, in place of the country's: at its "Position" step, only its title on a
- * computer (nothing on a phone, where the map needs the whole screen); then the form naming it.
+ * computer (nothing on a phone, where the map needs the whole screen); then the form naming it. Among `places`, one it
+ * seems to repeat is offered instead, opened by `onOpenPlace`.
  */
-export function PlaceDraftPanel({ draft, controls }: { draft: PlacedDraft; controls: PlaceDraftControls }) {
+export function PlaceDraftPanel({
+  draft,
+  controls,
+  places,
+  onOpenPlace,
+}: {
+  draft: PlacedDraft
+  controls: PlaceDraftControls
+  places: readonly Place[]
+  onOpenPlace: (place: Place) => void
+}) {
   const { t } = useTranslation()
   const titleId = useId()
   const onForm = draft.step === 'form'
@@ -45,15 +63,29 @@ export function PlaceDraftPanel({ draft, controls }: { draft: PlacedDraft; contr
       <h2 id={titleId} className="tag-title px-3.5 pb-3.5 text-[1.75rem] leading-[0.95]">
         {onForm ? t('placeDraft.form.title') : t('placeDraft.position.title')}
       </h2>
-      {onForm && <PlaceForm draft={draft} controls={controls} />}
+      {onForm && <PlaceForm draft={draft} controls={controls} places={places} onOpenPlace={onOpenPlace} />}
     </section>
   )
 }
 
-function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; controls: PlaceDraftControls }) {
+function PlaceForm({
+  draft,
+  controls,
+  places,
+  onOpenPlace,
+}: {
+  draft: PlaceDraft & { step: 'form' }
+  controls: PlaceDraftControls
+  places: readonly Place[]
+  onOpenPlace: (place: Place) => void
+}) {
   const { t } = useTranslation()
-  const { fields } = draft
+  const { fields, editing } = draft
   const missing = missingFields(fields)
+  const duplicate = duplicateOf(places, fields.name, draft.position, editing?.id ?? null)
+  // The name it was told about: saved again as is, the place goes; renamed, it is checked again.
+  const [warnedName, setWarnedName] = useState<string | null>(null)
+  const warned = duplicate !== null && warnedName === fields.name
   const nameId = useId()
   const missingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
@@ -63,7 +95,16 @@ function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; 
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (duplicate !== null && !warned && missing === null) {
+      setWarnedName(fields.name)
+      return
+    }
     controls.save()
+  }
+
+  const openDuplicate = (place: Place) => {
+    controls.discard()
+    onOpenPlace(place)
   }
 
   return (
@@ -136,21 +177,42 @@ function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; 
           {t(`placeDraft.error.${controls.error}`)}
         </p>
       )}
-      {/* aria-disabled rather than disabled: the button stays reachable, and says what is missing. */}
-      <Button
-        type="submit"
-        aria-disabled={missing !== null || controls.saving}
-        aria-describedby={missing === null ? undefined : missingId}
-        className="mt-4 min-h-11 w-full aria-disabled:opacity-50"
-      >
-        {controls.saving
-          ? t('placeDraft.form.saving')
-          : t(draft.editing === undefined ? 'placeDraft.form.add' : 'placeDraft.form.save')}
-      </Button>
-      {missing !== null && (
-        <p id={missingId} className="mt-1.5 text-center text-[0.8125rem] text-card-muted-foreground">
-          {t(`placeDraft.form.missing.${missing}`)}
-        </p>
+      {controls.discarding ? (
+        <Question
+          title={t(editing === undefined ? 'placeDraft.discard.title' : 'placeDraft.discard.editTitle')}
+          text={t('placeDraft.discard.text')}
+          no={{ label: t('placeDraft.discard.keep'), onClick: controls.keepEditing }}
+          yes={{ label: t('placeDraft.discard.confirm'), onClick: controls.discard, destructive: true }}
+        />
+      ) : warned ? (
+        <Question
+          title={t('placeDraft.duplicate.title', { name: duplicate.name })}
+          text={t('placeDraft.duplicate.text')}
+          no={{ label: t('placeDraft.duplicate.open'), onClick: () => openDuplicate(duplicate) }}
+          yes={{
+            label: t(editing === undefined ? 'placeDraft.duplicate.add' : 'placeDraft.duplicate.save'),
+            onClick: controls.save,
+          }}
+        />
+      ) : (
+        <>
+          {/* aria-disabled rather than disabled: the button stays reachable, and says what is missing. */}
+          <Button
+            type="submit"
+            aria-disabled={missing !== null || controls.saving}
+            aria-describedby={missing === null ? undefined : missingId}
+            className="mt-4 min-h-11 w-full aria-disabled:opacity-50"
+          >
+            {controls.saving
+              ? t('placeDraft.form.saving')
+              : t(draft.editing === undefined ? 'placeDraft.form.add' : 'placeDraft.form.save')}
+          </Button>
+          {missing !== null && (
+            <p id={missingId} className="mt-1.5 text-center text-[0.8125rem] text-card-muted-foreground">
+              {t(`placeDraft.form.missing.${missing}`)}
+            </p>
+          )}
+        </>
       )}
     </form>
   )
@@ -166,5 +228,45 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * A question at the bottom of the form, in place of its button: `yes` black (red when `destructive`), `no` outlined.
+ * Scrolled into sight, on a phone's drawer as on a long form.
+ */
+function Question({
+  title,
+  text,
+  no,
+  yes,
+}: {
+  title: string
+  text: string
+  no: { label: string; onClick: () => void }
+  yes: { label: string; onClick: () => void; destructive?: boolean }
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  return (
+    <div ref={ref} role="group" aria-label={title} className="mt-4 rounded-lg bg-card-foreground/6 p-3">
+      <p className="text-sm font-semibold">{title}</p>
+      <p className="mt-0.5 text-[0.8125rem] text-card-muted-foreground">{text}</p>
+      <div className="mt-3 flex gap-2">
+        <Button type="button" variant="outline" className={OUTLINE_BUTTON} onClick={no.onClick}>
+          {no.label}
+        </Button>
+        <Button
+          type="button"
+          variant={yes.destructive === true ? 'destructive' : 'default'}
+          className={cn('min-h-11 flex-1', yes.destructive === true && 'bg-destructive dark:bg-destructive')}
+          onClick={yes.onClick}
+        >
+          {yes.label}
+        </Button>
+      </div>
+    </div>
   )
 }

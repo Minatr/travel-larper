@@ -12,9 +12,9 @@ const LEFT_EDGE_PX = 40
 
 /**
  * Keeps the pin of a place being added in sight: when it appears, the map glides to it and zooms in (if further out)
- * for it to be placed precisely; at each later step, it glides it back into the part of the map left free by what
- * covers it (elements marked `data-covers-map`: the panel, the drawer, the position's card). A place being changed is
- * already in view where its sheet showed it: the map only moves if what covers it now hides its pin.
+ * for it to be placed precisely; at each later step, it glides it back to the middle of the screen, as a chosen place
+ * (above what covers the bottom of a phone: the drawer, the position's card). A place being changed is already in
+ * view where its sheet showed it: the map only moves if what covers it now (`data-covers-map`) hides its pin.
  */
 export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null) {
   const step = draft?.step ?? null
@@ -43,7 +43,7 @@ export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null
     map.easeTo({
       center: [position.longitude, position.latitude],
       zoom: previous === 'asking' || previous === 'picking' ? Math.max(map.getZoom(), PLACE_ZOOM) : map.getZoom(),
-      offset: freeAreaOffset(container),
+      offset: draftOffset(container),
     })
   }, [map, step])
 }
@@ -56,10 +56,11 @@ interface FreeArea {
   bottom: number
 }
 
-/** How far the middle of the map's free area lies from the map's middle, in pixels. */
-export function freeAreaOffset(container: HTMLElement): [number, number] {
+// Where the pin shows, from the map's middle in pixels: in the middle of the screen, never shifted beside the panel
+// (decided); only raised above what lies across the bottom of a phone.
+function draftOffset(container: HTMLElement): [number, number] {
   const free = freeArea(container)
-  return [(free.left + free.right - container.clientWidth) / 2, (free.top + free.bottom - container.clientHeight) / 2]
+  return [0, (free.top + free.bottom - container.clientHeight) / 2]
 }
 
 // Whether a point of the map, in pixels from its top left corner, shows in its free area.

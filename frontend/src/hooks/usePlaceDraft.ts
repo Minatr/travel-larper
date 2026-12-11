@@ -4,8 +4,10 @@ import {
   type DraftFields,
   EMPTY_FIELDS,
   fieldsOf,
+  hasInput,
   placeChanges,
   type PlaceDraft,
+  placedDraft,
   type Position,
 } from '../lib/placeDraft.ts'
 import type { Place, PlaceUpdate } from '../models/place.ts'
@@ -21,8 +23,17 @@ export type PlaceDraftControls = {
   error: PlaceSaveError | null
   /** Offers to add a place at `position`, shown at `point` on the map. */
   ask: (position: Position, point: { x: number; y: number }) => void
-  /** Drops the place on its way, at any step. */
+  /**
+   * Drops the place on its way, at any step; once something is typed, asks first, on its form (`discarding`). Asked,
+   * keeps it instead, as Escape closes a question.
+   */
   cancel: () => void
+  /** True while asking whether to drop what is typed. */
+  discarding: boolean
+  /** Drops the place on its way, without asking. */
+  discard: () => void
+  /** Keeps the place on its way, once asked. */
+  keepEditing: () => void
   /** From the offer to the position: the pin appears, to drag. */
   start: () => void
   /** Waits for a click on the map, where the pin will appear. */
@@ -61,10 +72,25 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
   const draft = current?.country === country ? current.draft : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<PlaceSaveError | null>(null)
+  const [discarding, setDiscarding] = useState(false)
 
   const update = (next: PlaceDraft | null) => {
     setCurrent(next === null ? null : { country, draft: next })
     setError(null)
+    setDiscarding(false)
+  }
+
+  const cancel = () => {
+    const placed = placedDraft(draft)
+    if (discarding) {
+      setDiscarding(false)
+    } else if (placed === null || !hasInput(placed)) {
+      update(null)
+    } else {
+      // Asked on the form, which shows what would be lost.
+      update({ ...placed, step: 'form' })
+      setDiscarding(true)
+    }
   }
 
   // Nothing changed: the form just closes.
@@ -93,7 +119,10 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
     saving,
     error,
     ask: (position, point) => update({ step: 'asking', position, point }),
-    cancel: () => update(null),
+    cancel,
+    discarding,
+    discard: () => update(null),
+    keepEditing: () => setDiscarding(false),
     start: () => {
       if (draft?.step === 'asking') {
         update({ step: 'position', position: draft.position, fields: EMPTY_FIELDS })

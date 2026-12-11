@@ -52,6 +52,9 @@ window.ResizeObserver = class {
   disconnect() {}
 }
 
+// jsdom lays nothing out, so scrolls nothing (the form's questions scroll into sight): the call does nothing.
+Element.prototype.scrollIntoView = () => {}
+
 // The tests check the default language, whatever the machine's settings.
 await i18n.changeLanguage('en')
 

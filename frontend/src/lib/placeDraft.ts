@@ -1,4 +1,6 @@
 import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
+import { distanceKm } from './geo.ts'
+import { searchable } from './placeSearch.ts'
 
 /** Longest name of a place, in characters: the API's limit. */
 export const PLACE_NAME_MAX_LENGTH = 200
@@ -58,6 +60,49 @@ export function placeChanges(place: Place, fields: DraftFields, position: Positi
     changes.longitude = position.longitude
   }
   return changes
+}
+
+/**
+ * Whether closing `draft` would lose something typed: for a new place, a name, a category or its star; for a place
+ * being changed, any change, its pin's included. A pin placed alone is quick to place again.
+ */
+export function hasInput(draft: PlacedDraft): boolean {
+  if (draft.editing !== undefined) {
+    return Object.keys(placeChanges(draft.editing, draft.fields, draft.position)).length > 0
+  }
+  const { name, category, mustDo } = draft.fields
+  return name.trim() !== '' || category !== null || mustDo
+}
+
+/**
+ * Two places this close with the same name are likely one, entered twice, even pinned roughly the second time: 1 km.
+ * Places with other names are not, however close (a bar next to a club); a chain's two shops nearby only ask once.
+ */
+const DUPLICATE_DISTANCE_KM = 1
+
+/**
+ * A place of `places` that `name` at `position` seems to repeat: the same name, whatever the case, the accents and the
+ * spaces, within 1 km. Not `exceptId`, the place being changed. Null when none.
+ */
+export function duplicateOf(
+  places: readonly Place[],
+  name: string,
+  position: Position,
+  exceptId: string | null,
+): Place | null {
+  const key = comparableName(name)
+  return (
+    places.find(
+      (place) =>
+        place.id !== exceptId &&
+        comparableName(place.name) === key &&
+        distanceKm([place.longitude, place.latitude], [position.longitude, position.latitude]) <= DUPLICATE_DISTANCE_KM,
+    ) ?? null
+  )
+}
+
+function comparableName(name: string): string {
+  return searchable(name).replace(/\s+/g, ' ').trim()
 }
 
 /** What the form still needs before the place can be added; null once complete. */

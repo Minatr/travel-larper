@@ -7,10 +7,23 @@ import { AuthContext, type AuthState } from '../hooks/authContext.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { EMPTY_FIELDS, type DraftFields } from '../lib/placeDraft.ts'
 import type { AccountStatus } from '../models/auth.ts'
-import { PlaceAskCard } from './PlaceDraftCards.tsx'
+import type { Place } from '../models/place.ts'
+import { PlaceAskCard, PlacePositionCard } from './PlaceDraftCards.tsx'
 import { PlaceDraftPanel } from './PlaceDraftPanel.tsx'
 
 const PARIS = { longitude: 2.3376, latitude: 48.8606 }
+const LOUVRE: Place = {
+  id: 'p1',
+  country: 'FR',
+  name: 'Louvre',
+  category: 'visit',
+  mustDo: false,
+  visited: false,
+  longitude: 2.34,
+  latitude: 48.86,
+  createdAt: '',
+  updatedAt: '',
+}
 
 function userWith(status: AccountStatus): AuthState {
   return {
@@ -42,6 +55,9 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     error: null,
     ask: vi.fn(),
     cancel: vi.fn(),
+    discarding: false,
+    discard: vi.fn(),
+    keepEditing: vi.fn(),
     start: vi.fn(),
     pick: vi.fn(),
     placeAt: vi.fn(),
@@ -54,14 +70,22 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
   }
 }
 
-function renderForm(fields: Partial<DraftFields>, overrides: Partial<PlaceDraftControls> = {}) {
+function renderForm(
+  fields: Partial<DraftFields>,
+  overrides: Partial<PlaceDraftControls> = {},
+  places: Place[] = [],
+  onOpenPlace = vi.fn(),
+) {
   const draftControls = controls(overrides)
   const draft = {
     step: 'form' as const,
     position: { longitude: 2.34, latitude: 48.86 },
     fields: { ...EMPTY_FIELDS, ...fields },
   }
-  renderWith(userWith('active'), <PlaceDraftPanel draft={draft} controls={draftControls} />)
+  renderWith(
+    userWith('active'),
+    <PlaceDraftPanel draft={draft} controls={draftControls} places={places} onOpenPlace={onOpenPlace} />,
+  )
   return draftControls
 }
 
@@ -146,25 +170,16 @@ describe('PlaceDraftPanel', () => {
 
   it('changes a place: its form says so, and offers to move its pin', () => {
     const draftControls = controls()
-    const louvre = {
-      id: 'p1',
-      country: 'FR',
-      name: 'Louvre',
-      category: 'visit' as const,
-      mustDo: false,
-      visited: false,
-      longitude: 2.34,
-      latitude: 48.86,
-      createdAt: '',
-      updatedAt: '',
-    }
     const draft = {
       step: 'form' as const,
       position: { longitude: 2.34, latitude: 48.86 },
       fields: { name: 'Louvre', category: 'visit' as const, mustDo: false },
-      editing: louvre,
+      editing: LOUVRE,
     }
-    renderWith(userWith('active'), <PlaceDraftPanel draft={draft} controls={draftControls} />)
+    renderWith(
+      userWith('active'),
+      <PlaceDraftPanel draft={draft} controls={draftControls} places={[LOUVRE]} onOpenPlace={vi.fn()} />,
+    )
 
     expect(screen.getByText('Edit the place')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Louvre')
@@ -175,5 +190,74 @@ describe('PlaceDraftPanel', () => {
     expect(draftControls.goTo).toHaveBeenCalledWith('position')
     expect(draftControls.cancel).toHaveBeenCalledOnce()
     expect(draftControls.save).toHaveBeenCalledOnce()
+  })
+
+  it('asks before dropping what is typed', () => {
+    const draftControls = renderForm({ name: 'Louvre' }, { discarding: true })
+
+    expect(screen.getByRole('group', { name: 'Discard this place?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add the place' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+
+    expect(draftControls.keepEditing).toHaveBeenCalledOnce()
+    expect(draftControls.discard).toHaveBeenCalledOnce()
+  })
+
+  it('warns about a place of the same name nearby, then adds it anyway or opens the other', () => {
+    const onOpenPlace = vi.fn()
+    const draftControls = renderForm({ name: 'louvre ', category: 'visit' }, {}, [LOUVRE], onOpenPlace)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add the place' }))
+    expect(draftControls.save).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'You already have “Louvre” here' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }))
+    expect(draftControls.save).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Open it' }))
+    expect(draftControls.discard).toHaveBeenCalledOnce()
+    expect(onOpenPlace).toHaveBeenCalledWith(LOUVRE)
+  })
+})
+
+describe('PlacePositionCard', () => {
+  it('lets a point in the country be confirmed', () => {
+    const onConfirm = vi.fn()
+    renderWith(
+      userWith('active'),
+      <PlacePositionCard area={{ kind: 'inside' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
+
+    expect(onConfirm).toHaveBeenCalledOnce()
+  })
+
+  it('refuses a point in another country, and says its map is coming', () => {
+    const onConfirm = vi.fn()
+    renderWith(
+      userWith('active'),
+      <PlacePositionCard area={{ kind: 'otherCountry', code: 'CH' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This point is in another country: Switzerland')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open its map' }))
+
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(screen.getByText('Coming soon: opening a neighboring country from its map.')).toBeInTheDocument()
+  })
+
+  it('refuses a point at sea too far from the country', () => {
+    const onConfirm = vi.fn()
+    renderWith(
+      userWith('active'),
+      <PlacePositionCard area={{ kind: 'tooFar' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This point is too far from the country')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
+
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })

@@ -3,7 +3,10 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { useTranslation } from 'react-i18next'
 
 import { useAuth } from '../hooks/useAuth.ts'
-import { PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { hasMap } from '../lib/countryCode.ts'
+import { countryName } from '../lib/countryName.ts'
+import { OUTLINE_BUTTON, PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import type { PlaceArea } from '../lib/placeArea.ts'
 import { formatDegrees, type Position } from '../lib/placeDraft.ts'
 import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
@@ -135,12 +138,23 @@ export function PlaceAskCard({
   )
 }
 
-/** A secondary button on paper: outlined in the action's black. */
-const OUTLINE_BUTTON = 'min-h-11 flex-1 border-primary bg-transparent text-card-foreground hover:bg-card-foreground/8'
-
-/** The "Position" step's card, at the bottom of the map: drag the pin if needed, then confirm. */
-export function PlacePositionCard({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
-  const { t } = useTranslation()
+/**
+ * The "Position" step's card, at the bottom of the map: drag the pin if needed, then confirm. Not where the pin cannot
+ * go (`area`, null while checked): on another country's land, which offers that country's map, or at sea too far out.
+ */
+export function PlacePositionCard({
+  area,
+  onCancel,
+  onConfirm,
+}: {
+  area: PlaceArea | null
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const blocked = area?.kind !== 'inside'
+  // The neighbor's map is for TL-89: meanwhile, its button says it is coming.
+  const [neighborSoon, setNeighborSoon] = useState(false)
   return (
     <div
       data-covers-map
@@ -150,12 +164,49 @@ export function PlacePositionCard({ onCancel, onConfirm }: { onCancel: () => voi
         'sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[440px] sm:-translate-x-1/2',
       )}
     >
-      <p className="font-semibold">{t('placeDraft.position.hint')}</p>
+      {area?.kind === 'otherCountry' ? (
+        <div role="alert">
+          <p className="flex gap-2 font-semibold text-destructive">
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {t('placeDraft.position.otherCountry', { name: countryName(area.code, i18n.language) })}
+          </p>
+          {hasMap(area.code) &&
+            (neighborSoon ? (
+              <p className="mt-1 text-[0.8125rem] text-card-muted-foreground">
+                {t('placeDraft.position.neighborSoon')}
+              </p>
+            ) : (
+              <button
+                type="button"
+                // TODO(TL-89): open the neighbor's map, the pin following if possible.
+                onClick={() => setNeighborSoon(true)}
+                className="mt-1 min-h-10 text-[0.8125rem] font-semibold underline underline-offset-2"
+              >
+                {t('placeDraft.position.openNeighbor')}
+              </button>
+            ))}
+        </div>
+      ) : area?.kind === 'tooFar' ? (
+        <p role="alert" className="flex gap-2 font-semibold text-destructive">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {t('placeDraft.position.tooFar')}
+        </p>
+      ) : (
+        <p className="font-semibold">{t('placeDraft.position.hint')}</p>
+      )}
       <div className="mt-3 flex gap-2">
         <Button variant="outline" className={OUTLINE_BUTTON} onClick={onCancel}>
           {t('placeDraft.cancel')}
         </Button>
-        <Button className="min-h-11 flex-[1.6]" onClick={onConfirm}>
+        <Button
+          aria-disabled={blocked}
+          className="min-h-11 flex-[1.6] aria-disabled:opacity-50"
+          onClick={() => {
+            if (!blocked) {
+              onConfirm()
+            }
+          }}
+        >
           {t('placeDraft.position.confirm')}
           <ArrowRight aria-hidden className="text-ink" />
         </Button>

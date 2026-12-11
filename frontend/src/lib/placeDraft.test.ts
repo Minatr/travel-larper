@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Place } from '../models/place.ts'
-import { formatDegrees, missingFields, placeChanges } from './placeDraft.ts'
+import { duplicateOf, EMPTY_FIELDS, formatDegrees, hasInput, missingFields, placeChanges } from './placeDraft.ts'
 
 describe('missingFields', () => {
   it.each([
@@ -49,5 +49,49 @@ describe('placeChanges', () => {
       latitude: 48.861,
       longitude: 2.34,
     })
+  })
+})
+
+describe('hasInput', () => {
+  const position = { latitude: 48.86, longitude: 2.34 }
+
+  it.each([
+    [EMPTY_FIELDS, false],
+    [{ ...EMPTY_FIELDS, name: '  ' }, false],
+    [{ ...EMPTY_FIELDS, name: 'Louvre' }, true],
+    [{ ...EMPTY_FIELDS, category: 'food' as const }, true],
+    [{ ...EMPTY_FIELDS, mustDo: true }, true],
+  ])('finds something typed in a new place %o: %s', (fields, expected) => {
+    expect(hasInput({ step: 'form', position, fields })).toBe(expected)
+  })
+})
+
+describe('duplicateOf', () => {
+  const louvre: Place = {
+    id: 'p1',
+    country: 'FR',
+    name: 'Musée du Louvre',
+    category: 'visit',
+    latitude: 48.8606,
+    longitude: 2.3376,
+    mustDo: false,
+    visited: false,
+    createdAt: '',
+    updatedAt: '',
+  }
+  // About 700 m east, and about 1.5 km.
+  const near = { latitude: 48.8606, longitude: 2.3476 }
+  const far = { latitude: 48.8606, longitude: 2.3576 }
+
+  it('finds a place of the same name nearby, whatever the case, the accents and the spaces', () => {
+    expect(duplicateOf([louvre], '  musee   du LOUVRE', near, null)).toBe(louvre)
+  })
+
+  it.each([
+    ['another name', 'Le Baron', near, null],
+    ['further away', 'Musée du Louvre', far, null],
+    ['the place being changed', 'Musée du Louvre', near, 'p1'],
+  ])('finds none for %s', (_, name, position, exceptId) => {
+    expect(duplicateOf([louvre], name, position, exceptId)).toBeNull()
   })
 })

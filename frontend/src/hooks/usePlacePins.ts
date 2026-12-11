@@ -69,14 +69,14 @@ type PinIcons = Record<PlaceCategory | 'star' | 'check', HTMLImageElement>
  * Draws `places` on `map` as pins in MapLibre layers: a drop of its category's color and icon, a star for those to do
  * absolutely, a check once visited. Zoomed out, near pins gather in a round count, which zooms in when clicked. The
  * place `selectedId` stands out: turquoise, bigger, above the others, which fade. Clicking a pin gives its id to
- * `onSelect` and zooms onto it (closer, then back, when clicked again). Nothing until the map is set up; the pins
- * follow `places`.
+ * `onSelect` and zooms onto it (closer, then back, when clicked again); clicking elsewhere on the map gives null.
+ * Nothing until the map is set up; the pins follow `places`.
  */
 export function usePlacePins(
   map: MapLibreMap | null,
   places: readonly Place[] | null,
   selectedId: string | null,
-  onSelect: (id: string) => void,
+  onSelect: (id: string | null) => void,
 ): void {
   // Set once the icons are loaded and the layers added, for the map it was done on.
   const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
@@ -133,7 +133,7 @@ function showPins(map: MapLibreMap, places: readonly Place[], selected: string |
   )
 }
 
-function addLayers(map: MapLibreMap, icons: PinIcons, onSelect: (id: string) => void) {
+function addLayers(map: MapLibreMap, icons: PinIcons, onSelect: (id: string | null) => void) {
   // Each look's image is drawn when MapLibre first needs it: 28 looks, most never shown. Through the resolver, not the
   // styleimagemissing event: an image added from the event comes too late for the tile that asked, whose pins stay
   // missing until the next zoom level.
@@ -220,6 +220,8 @@ function addLayers(map: MapLibreMap, icons: PinIcons, onSelect: (id: string) => 
     const [pin] = map.queryRenderedFeatures(event.point, { layers: [SELECTED_LAYER, PINS_LAYER] })
     const id: unknown = pin?.properties.id
     if (pin === undefined || typeof id !== 'string') {
+      lastPin = null
+      onSelect(null)
       return
     }
     // The pin clicked last: clicking it again zooms closer, then back.

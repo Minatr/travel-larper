@@ -14,6 +14,7 @@ import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInset
 import { useCountry } from '../hooks/useCountry.ts'
 import { useFlashMessage } from '../hooks/useFlashMessage.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
+import { usePlaceArea } from '../hooks/usePlaceArea.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
@@ -63,6 +64,27 @@ export function CountryPage() {
       showFlash(t('placeSheet.gone'))
     },
   })
+  // A new place's pin leaves the place selected: its sheet closes, and the panel with it. Not on the offer: the panel,
+  // shrunk to a sheet, would grow back over the point offered.
+  const placeDraft = {
+    ...draft,
+    start: () => {
+      sheet.close()
+      draft.start()
+    },
+    placeAt: (...position: Parameters<typeof draft.placeAt>) => {
+      sheet.close()
+      draft.placeAt(...position)
+    },
+  }
+  // A click on the map, off the pins, closes the sheet; not while a place is added or changed, its sheet underneath.
+  const selectPlace = (id: string | null) => {
+    if (id !== null) {
+      sheet.select(id)
+    } else if (draft.draft === null) {
+      sheet.close()
+    }
+  }
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
   const [searching, setSearching] = useState(false)
@@ -72,6 +94,7 @@ export function CountryPage() {
   const [searchParams] = useSearchParams()
   const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
   const map = country.kind === 'found' ? country.map : null
+  const pinArea = usePlaceArea(code.toUpperCase(), map, adding?.step === 'position' ? adding.position : null)
   // A new array only when the area changes: the map glides on each new one.
   const view = useMemo(
     () => (map === null ? null : (map.insets.find((entry) => entry.inset.id === inset?.id)?.bounds ?? map.bounds)),
@@ -168,10 +191,10 @@ export function CountryPage() {
             onFailed={onMapFailed}
             onMove={onMapMove}
             places={places.kind === 'ready' ? places.places : null}
-            draft={draft}
+            draft={placeDraft}
             focus={focus}
             selectedId={sheet.selected?.id ?? null}
-            onSelectPlace={sheet.select}
+            onSelectPlace={selectPlace}
             area={inset?.id ?? null}
           />
           {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
@@ -197,9 +220,17 @@ export function CountryPage() {
             <PlaceSearchBar places={places} onChoose={choosePlace} onPick={draft.pick} onOpenChange={onSearchOpen} />
           )}
           {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
-          {adding !== null && <PlaceDraftPanel draft={adding} controls={draft} />}
+          {adding !== null && (
+            <PlaceDraftPanel
+              draft={adding}
+              controls={draft}
+              places={places.kind === 'ready' ? places.places : []}
+              onOpenPlace={choosePlace}
+            />
+          )}
           {adding?.step === 'position' && (
             <PlacePositionCard
+              area={pinArea}
               // Moving the pin of a place being changed: going back keeps its form.
               onCancel={adding.editing === undefined ? draft.cancel : () => draft.goTo('form')}
               onConfirm={() => draft.goTo('form')}
