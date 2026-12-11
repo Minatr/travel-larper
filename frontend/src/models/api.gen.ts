@@ -408,6 +408,10 @@ export interface components {
             latitude: number;
             /** Format: double */
             longitude: number;
+            /** @description Full address, found from its position; missing when none is known. */
+            address?: string;
+            /** @description Town of the address, for the lists; missing when none is known. */
+            city?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -430,6 +434,8 @@ export interface components {
         PlaceAddress: {
             /** @description Street and town, as far as known (« rue Mercière, Lyon »). */
             label?: string;
+            /** @description The town alone (« Lyon »), when known. */
+            city?: string;
         };
         PlaceInput: {
             /** @description ISO 3166-1 alpha-2 code of the map the place is added on. */
@@ -443,8 +449,12 @@ export interface components {
             latitude: number;
             /** Format: double */
             longitude: number;
+            /** @description Full address, found from the position (PlaceAddress); trimmed, in characters. */
+            address?: string;
+            /** @description Town of the address, for the lists; trimmed, in characters. */
+            city?: string;
         };
-        /** @description Only the fields sent change. latitude and longitude go together. */
+        /** @description Only the fields sent change. latitude and longitude go together, address and city too. */
         PlaceUpdate: {
             /** @description Trimmed; in characters, not bytes. */
             name?: string;
@@ -455,6 +465,10 @@ export interface components {
             latitude?: number;
             /** Format: double */
             longitude?: number;
+            /** @description Full address, sent again when the place moves; empty clears it (nothing known there). */
+            address?: string;
+            /** @description Town of the address, sent with it; empty clears it. */
+            city?: string;
         };
         CurrentUser: {
             /** Format: uuid */

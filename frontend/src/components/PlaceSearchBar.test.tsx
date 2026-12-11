@@ -1,12 +1,29 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { Polygon } from 'geojson'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import type { AccountStatus } from '../models/auth.ts'
-import type { Place } from '../models/place.ts'
+import type { FoundPlace, Place } from '../models/place.ts'
+import { stubFetch } from '../test/fetch.ts'
 import { PlaceSearchBar } from './PlaceSearchBar.tsx'
+
+// France, roughly: Geneva lies outside.
+const FRANCE: Polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [-5, 42],
+      [6, 42],
+      [6, 51],
+      [-5, 51],
+      [-5, 42],
+    ],
+  ],
+}
+const PARIS = { longitude: 2.35, latitude: 48.86 }
 
 function userWith(status: AccountStatus): AuthState {
   return {
@@ -37,7 +54,7 @@ const READY: PlacesState = {
 }
 
 function renderBar(places: PlacesState = READY, auth: AuthState = userWith('active')) {
-  const handlers = { onChoose: vi.fn(), onPick: vi.fn(), onOpenChange: vi.fn() }
+  const handlers = { onChoose: vi.fn(), onChooseFound: vi.fn(), onPick: vi.fn(), onOpenChange: vi.fn() }
   render(
     <AuthContext
       value={{
@@ -49,21 +66,27 @@ function renderBar(places: PlacesState = READY, auth: AuthState = userWith('acti
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>
-        <PlaceSearchBar places={places} {...handlers} />
+        <PlaceSearchBar places={places} borders={FRANCE} center={() => PARIS} {...handlers} />
       </MemoryRouter>
     </AuthContext>,
   )
-  return { ...handlers, field: screen.getByRole('combobox', { name: 'Search my places' }) }
+  return { ...handlers, field: screen.getByRole('combobox', { name: 'Search for a place' }) }
 }
 
 describe('PlaceSearchBar', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
   it('says how to search, and always offers to place a point', () => {
     const { field, onOpenChange } = renderBar()
 
     fireEvent.focus(field)
 
     expect(onOpenChange).toHaveBeenCalledWith(true)
-    expect(screen.getByText('Type the name of one of your places.')).toBeInTheDocument()
+    expect(screen.getByText('Type the name of a place or an address.')).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(1)
     expect(screen.getByRole('option')).toHaveTextContent('Place a point on the map myself')
   })
@@ -79,11 +102,11 @@ describe('PlaceSearchBar', () => {
     expect(field).toHaveValue('')
   })
 
-  it('says when none of the places matches', () => {
+  it('says when none of the places matches, too short a query to search online', () => {
     const { field } = renderBar()
     fireEvent.focus(field)
 
-    fireEvent.change(field, { target: { value: 'tour eiffel' } })
+    fireEvent.change(field, { target: { value: 'zz' } })
 
     expect(screen.getByText('None of your places matches.')).toBeInTheDocument()
   })
@@ -124,5 +147,59 @@ describe('PlaceSearchBar', () => {
     fireEvent.focus(field)
 
     expect(screen.getByText('An admin must approve your account before you can keep places.')).toBeInTheDocument()
+  })
+
+  it('searches new places online once typing pauses, and offers those of the country', async () => {
+    vi.useFakeTimers()
+    const louvre: FoundPlace = {
+      name: 'Louvre Lens',
+      address: 'Rue Paul Bert, Lens',
+      category: 'visit',
+      country: 'FR',
+      longitude: 2.8,
+      latitude: 50.43,
+    }
+    const geneva: FoundPlace = { name: 'Louvre Café', country: 'CH', longitude: 6.14, latitude: 46.2 }
+    const fetchMock = stubFetch(Response.json([louvre, geneva]))
+    const { field, onChooseFound } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'louvr' } })
+    fireEvent.change(field, { target: { value: 'louvre' } })
+    expect(screen.getByText('Searching…')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    // One search, for the last letter, near the map's center.
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/places/search?q=louvre&lat=48.86&lon=2.35&lang=en')
+    expect(screen.getByText('Add a new place')).toBeInTheDocument()
+    expect(screen.getByText('In other countries')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Louvre Café/ })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('option', { name: /Louvre Lens/ }))
+    expect(onChooseFound).toHaveBeenCalledWith(louvre)
+  })
+
+  it('says when the search is not answering, and still offers to place a point', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubFetch(Response.json({ code: 'search_unavailable', message: '' }, { status: 503 }))
+    const { field } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'louvre' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    expect(screen.getByText(/The place search is not answering for now/)).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Place a point on the map myself/ })).toBeInTheDocument()
+  })
+
+  it('does not search online for a visitor', () => {
+    const fetchMock = stubFetch(Response.json([]))
+    const { field } = renderBar({ kind: 'locked' }, { status: 'anonymous' })
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'louvre' } })
+
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

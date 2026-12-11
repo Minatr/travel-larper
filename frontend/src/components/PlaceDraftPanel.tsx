@@ -2,6 +2,7 @@ import { ChevronLeft, CircleAlert, Move, Star, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { PinAddress } from '../hooks/usePlaceAddress.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { OUTLINE_BUTTON, PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { PLACE_CATEGORIES } from '../lib/placeCategories.ts'
@@ -14,6 +15,7 @@ import {
 } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
+import { PinAddressLine } from './PlaceDraftCards.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -30,11 +32,14 @@ export function PlaceDraftPanel({
   draft,
   controls,
   places,
+  address,
   onOpenPlace,
 }: {
   draft: PlacedDraft
   controls: PlaceDraftControls
   places: readonly Place[]
+  /** The address under the pin, recalled on the form. */
+  address: PinAddress
   onOpenPlace: (place: Place) => void
 }) {
   const { t } = useTranslation()
@@ -60,10 +65,15 @@ export function PlaceDraftPanel({
           <X aria-hidden className="size-5" />
         </IconButton>
       </div>
-      <h2 id={titleId} className="tag-title px-3.5 pb-3.5 text-[1.75rem] leading-[0.95]">
-        {onForm ? t('placeDraft.form.title') : t('placeDraft.position.title')}
-      </h2>
-      {onForm && <PlaceForm draft={draft} controls={controls} places={places} onOpenPlace={onOpenPlace} />}
+      <div className="px-3.5 pb-3.5">
+        <h2 id={titleId} className="tag-title text-[1.75rem] leading-[0.95]">
+          {onForm ? t('placeDraft.form.title') : t('placeDraft.position.title')}
+        </h2>
+        {onForm && <PinAddressLine address={address} />}
+      </div>
+      {onForm && (
+        <PlaceForm draft={draft} controls={controls} places={places} address={address} onOpenPlace={onOpenPlace} />
+      )}
     </section>
   )
 }
@@ -72,11 +82,13 @@ function PlaceForm({
   draft,
   controls,
   places,
+  address,
   onOpenPlace,
 }: {
   draft: PlaceDraft & { step: 'form' }
   controls: PlaceDraftControls
   places: readonly Place[]
+  address: PinAddress
   onOpenPlace: (place: Place) => void
 }) {
   const { t } = useTranslation()
@@ -86,6 +98,8 @@ function PlaceForm({
   // The name it was told about: saved again as is, the place goes; renamed, it is checked again.
   const [warnedName, setWarnedName] = useState<string | null>(null)
   const warned = duplicate !== null && warnedName === fields.name
+  // Saved with the place when known by then: the pin's address is asked as soon as it is placed.
+  const save = () => controls.save(address.kind === 'found' ? { label: address.label, city: address.city } : null)
   const nameId = useId()
   const missingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
@@ -99,7 +113,7 @@ function PlaceForm({
       setWarnedName(fields.name)
       return
     }
-    controls.save()
+    save()
   }
 
   const openDuplicate = (place: Place) => {
@@ -125,7 +139,15 @@ function PlaceForm({
       />
 
       <fieldset className="mt-4">
-        <legend className={PRINTED_LABEL}>{t('placeDraft.form.category')}</legend>
+        <legend className={PRINTED_LABEL}>
+          {t('placeDraft.form.category')}
+          {draft.found?.category != null && fields.category === draft.found.category && (
+            <span className="tracking-normal text-card-muted-foreground normal-case">
+              {' '}
+              · {t('placeDraft.form.guessed')}
+            </span>
+          )}
+        </legend>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {PLACE_CATEGORIES.map(({ key }) => (
             <button
@@ -191,7 +213,7 @@ function PlaceForm({
           no={{ label: t('placeDraft.duplicate.open'), onClick: () => openDuplicate(duplicate) }}
           yes={{
             label: t(editing === undefined ? 'placeDraft.duplicate.add' : 'placeDraft.duplicate.save'),
-            onClick: controls.save,
+            onClick: save,
           }}
         />
       ) : (

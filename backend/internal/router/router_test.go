@@ -348,8 +348,8 @@ func (emptyPlaceFinder) Search(
 	return nil, nil
 }
 
-func (emptyPlaceFinder) Address(context.Context, uuid.UUID, external.Position, string) (string, error) {
-	return "", nil
+func (emptyPlaceFinder) Address(context.Context, uuid.UUID, external.Position, string) (services.FoundAddress, error) {
+	return services.FoundAddress{}, nil
 }
 
 // The search and the address share one limit per account: past it, they answer 429.

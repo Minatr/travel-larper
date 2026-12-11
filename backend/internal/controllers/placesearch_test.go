@@ -23,7 +23,7 @@ import (
 // fakePlaceFinder answers places and label, or err, and keeps what it was asked.
 type fakePlaceFinder struct {
 	places      []services.FoundPlace
-	label       string
+	address     services.FoundAddress
 	err         error
 	gotUserID   uuid.UUID
 	gotQuery    string
@@ -40,9 +40,9 @@ func (f *fakePlaceFinder) Search(
 
 func (f *fakePlaceFinder) Address(
 	_ context.Context, userID uuid.UUID, at external.Position, language string,
-) (string, error) {
+) (services.FoundAddress, error) {
 	f.gotUserID, f.gotPosition, f.gotLanguage = userID, at, language
-	return f.label, f.err
+	return f.address, f.err
 }
 
 func sendPlaceSearch(finder *fakePlaceFinder, path string) *httptest.ResponseRecorder {
@@ -92,19 +92,23 @@ func TestPlaceSearchControllerSearch(t *testing.T) {
 }
 
 func TestPlaceSearchControllerAddress(t *testing.T) {
-	for _, label := range []string{"Rue Mercière, Lyon", ""} {
-		finder := &fakePlaceFinder{label: label}
+	finder := &fakePlaceFinder{address: services.FoundAddress{Label: "Rue Mercière, Lyon", City: "Lyon"}}
 
-		recorder := sendPlaceSearch(finder, "/places/address")
+	recorder := sendPlaceSearch(finder, "/places/address")
 
-		var body api.PlaceAddress
-		if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
-		if recorder.Code != http.StatusOK || (label == "") != (body.Label == nil) ||
-			(body.Label != nil && *body.Label != label) {
-			t.Fatalf("label %q: status %d, body %+v", label, recorder.Code, body)
-		}
+	var body api.PlaceAddress
+	if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if recorder.Code != http.StatusOK || body.Label == nil || *body.Label != "Rue Mercière, Lyon" ||
+		body.City == nil || *body.City != "Lyon" {
+		t.Fatalf("status %d, body %+v; want the label and the town", recorder.Code, body)
+	}
+
+	// At sea: neither.
+	recorder = sendPlaceSearch(&fakePlaceFinder{}, "/places/address")
+	if body := recorder.Body.String(); recorder.Code != http.StatusOK || strings.TrimSpace(body) != "{}" {
+		t.Fatalf("at sea: status %d, body %s; want an empty address", recorder.Code, body)
 	}
 }
 

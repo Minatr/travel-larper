@@ -21,7 +21,10 @@ type PlaceFinder interface {
 		[]services.FoundPlace,
 		error,
 	)
-	Address(ctx context.Context, userID uuid.UUID, at external.Position, language string) (string, error)
+	Address(ctx context.Context, userID uuid.UUID, at external.Position, language string) (
+		services.FoundAddress,
+		error,
+	)
 }
 
 // PlaceSearchController serves the search for new places and the address under a pin. RequireSession and
@@ -62,12 +65,12 @@ func (c *PlaceSearchController) GetPlaceAddress(
 		return
 	}
 	at := external.Position{Latitude: params.Lat, Longitude: params.Lon}
-	label, err := c.finder.Address(r.Context(), user.ID, at, string(params.Lang))
+	address, err := c.finder.Address(r.Context(), user.ID, at, string(params.Lang))
 	if err != nil {
 		c.writeError(w, "find place address", err)
 		return
 	}
-	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlaceAddress(label))
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlaceAddress(address))
 }
 
 func (c *PlaceSearchController) sessionUser(w http.ResponseWriter, r *http.Request) (services.SessionUser, bool) {

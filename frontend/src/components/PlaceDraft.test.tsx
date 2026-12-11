@@ -12,6 +12,7 @@ import { PlaceAskCard, PlacePositionCard } from './PlaceDraftCards.tsx'
 import { PlaceDraftPanel } from './PlaceDraftPanel.tsx'
 
 const PARIS = { longitude: 2.3376, latitude: 48.8606 }
+const NO_ADDRESS = { kind: 'none' } as const
 const LOUVRE: Place = {
   id: 'p1',
   country: 'FR',
@@ -62,6 +63,7 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     pick: vi.fn(),
     placeAt: vi.fn(),
     startEdit: vi.fn(),
+    startFound: vi.fn(),
     move: vi.fn(),
     goTo: vi.fn(),
     edit: vi.fn(),
@@ -84,7 +86,13 @@ function renderForm(
   }
   renderWith(
     userWith('active'),
-    <PlaceDraftPanel draft={draft} controls={draftControls} places={places} onOpenPlace={onOpenPlace} />,
+    <PlaceDraftPanel
+      draft={draft}
+      controls={draftControls}
+      places={places}
+      address={NO_ADDRESS}
+      onOpenPlace={onOpenPlace}
+    />,
   )
   return draftControls
 }
@@ -178,7 +186,13 @@ describe('PlaceDraftPanel', () => {
     }
     renderWith(
       userWith('active'),
-      <PlaceDraftPanel draft={draft} controls={draftControls} places={[LOUVRE]} onOpenPlace={vi.fn()} />,
+      <PlaceDraftPanel
+        draft={draft}
+        controls={draftControls}
+        places={[LOUVRE]}
+        address={NO_ADDRESS}
+        onOpenPlace={vi.fn()}
+      />,
     )
 
     expect(screen.getByText('Edit the place')).toBeInTheDocument()
@@ -225,7 +239,7 @@ describe('PlacePositionCard', () => {
     const onConfirm = vi.fn()
     renderWith(
       userWith('active'),
-      <PlacePositionCard area={{ kind: 'inside' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+      <PlacePositionCard address={NO_ADDRESS} area={{ kind: 'inside' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
@@ -237,7 +251,12 @@ describe('PlacePositionCard', () => {
     const onConfirm = vi.fn()
     renderWith(
       userWith('active'),
-      <PlacePositionCard area={{ kind: 'otherCountry', code: 'CH' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+      <PlacePositionCard
+        address={NO_ADDRESS}
+        area={{ kind: 'otherCountry', code: 'CH' }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent('This point is in another country: Switzerland')
@@ -252,12 +271,49 @@ describe('PlacePositionCard', () => {
     const onConfirm = vi.fn()
     renderWith(
       userWith('active'),
-      <PlacePositionCard area={{ kind: 'tooFar' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+      <PlacePositionCard address={NO_ADDRESS} area={{ kind: 'tooFar' }} onCancel={vi.fn()} onConfirm={onConfirm} />,
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent('This point is too far from the country')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
 
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('recalls the address under the pin', () => {
+    renderWith(
+      userWith('active'),
+      <PlacePositionCard
+        address={{ kind: 'found', label: 'Rue de Rivoli, Paris', city: 'Paris' }}
+        area={{ kind: 'inside' }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Near: Rue de Rivoli, Paris')).toBeInTheDocument()
+  })
+})
+
+describe('PlaceDraftPanel, a place found by the search', () => {
+  it('says the category is guessed, until another one is chosen', () => {
+    const found = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
+    const draft = { step: 'form' as const, position: PARIS, fields: found, found }
+    const { rerender } = renderWith(
+      userWith('active'),
+      <PlaceDraftPanel draft={draft} controls={controls()} places={[]} address={NO_ADDRESS} onOpenPlace={vi.fn()} />,
+    )
+    expect(screen.getByText(/guessed from OpenStreetMap/)).toBeInTheDocument()
+
+    rerender(
+      <PlaceDraftPanel
+        draft={{ ...draft, fields: { ...found, category: 'food' } }}
+        controls={controls()}
+        places={[]}
+        address={NO_ADDRESS}
+        onOpenPlace={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText(/guessed from OpenStreetMap/)).not.toBeInTheDocument()
   })
 })

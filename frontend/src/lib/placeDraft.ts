@@ -1,4 +1,5 @@
 import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
+import type { KnownAddress } from '../services/placeFinder.ts'
 import { distanceKm } from './geo.ts'
 import { searchable } from './placeSearch.ts'
 
@@ -14,14 +15,23 @@ export type DraftFields = { name: string; category: PlaceCategory | null; mustDo
 /**
  * A new place on its way: offered where the user right-clicked or long-pressed (`asking`, at `point` on the map, in
  * pixels), or waiting for a click on the map (`picking`, chosen from the search bar); then its pin dragged into place
- * (`position`), then named (`form`). A place being changed (`editing`, as it was) goes through the same two last steps,
- * starting with its form.
+ * (`position`), then named (`form`). A place found by the search starts at its position, with the fields it was found
+ * with (`found`: its name, its category guessed from OpenStreetMap when known). A place being changed (`editing`, as it
+ * was) goes through the same two last steps, starting with its form.
  */
 export type PlaceDraft =
   | { step: 'asking'; position: Position; point: { x: number; y: number } }
   | { step: 'picking' }
-  | { step: 'position'; position: Position; fields: DraftFields; editing?: Place }
-  | { step: 'form'; position: Position; fields: DraftFields; editing?: Place }
+  | ({ step: 'position' } & PlacedFields)
+  | ({ step: 'form' } & PlacedFields)
+
+/** What a place has once its pin is on the map. */
+type PlacedFields = {
+  position: Position
+  fields: DraftFields
+  editing?: Place
+  found?: DraftFields
+}
 
 /** A new place whose pin is on the map: being placed or named. */
 export type PlacedDraft = Extract<PlaceDraft, { step: 'position' | 'form' }>
@@ -40,10 +50,16 @@ export function fieldsOf(place: Place): DraftFields {
 }
 
 /**
- * What changed between `place` and its form and position: only those fields, for the API to change them alone (the
- * position as a pair, only if the pin moved). Empty when nothing changed.
+ * What changed between `place` and its form and position: only those fields, for the API to change them alone. The
+ * position as a pair, only if the pin moved, with the address found under it (`address`; empty, which clears it, when
+ * none is known). Empty when nothing changed.
  */
-export function placeChanges(place: Place, fields: DraftFields, position: Position): PlaceUpdate {
+export function placeChanges(
+  place: Place,
+  fields: DraftFields,
+  position: Position,
+  address: KnownAddress | null = null,
+): PlaceUpdate {
   const changes: PlaceUpdate = {}
   const name = fields.name.trim()
   if (name !== place.name) {
@@ -58,20 +74,24 @@ export function placeChanges(place: Place, fields: DraftFields, position: Positi
   if (position.latitude !== place.latitude || position.longitude !== place.longitude) {
     changes.latitude = position.latitude
     changes.longitude = position.longitude
+    changes.address = address?.label ?? ''
+    changes.city = address?.city ?? ''
   }
   return changes
 }
 
 /**
- * Whether closing `draft` would lose something typed: for a new place, a name, a category or its star; for a place
- * being changed, any change, its pin's included. A pin placed alone is quick to place again.
+ * Whether closing `draft` would lose something typed: for a new place, a name, a category or its star, beyond what
+ * the search found; for a place being changed, any change, its pin's included. A pin placed alone is quick to place
+ * again.
  */
 export function hasInput(draft: PlacedDraft): boolean {
   if (draft.editing !== undefined) {
     return Object.keys(placeChanges(draft.editing, draft.fields, draft.position)).length > 0
   }
   const { name, category, mustDo } = draft.fields
-  return name.trim() !== '' || category !== null || mustDo
+  const start = draft.found ?? EMPTY_FIELDS
+  return name.trim() !== start.name.trim() || category !== start.category || mustDo !== start.mustDo
 }
 
 /**

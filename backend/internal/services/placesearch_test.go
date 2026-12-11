@@ -225,29 +225,29 @@ func TestPlaceAddress(t *testing.T) {
 	tests := []struct {
 		name   string
 		places []external.PhotonPlace
-		want   string
+		want   FoundAddress
 	}{
 		{
 			name:   "street",
 			places: []external.PhotonPlace{{HouseNumber: "12", Street: "Rue Mercière", City: "Lyon"}},
-			want:   "12 Rue Mercière, Lyon",
+			want:   FoundAddress{Label: "12 Rue Mercière, Lyon", City: "Lyon"},
 		},
 		{
 			name:   "a place without a street",
 			places: []external.PhotonPlace{{Name: "Pic du Midi", County: "Hautes-Pyrénées"}},
-			want:   "Pic du Midi, Hautes-Pyrénées",
+			want:   FoundAddress{Label: "Pic du Midi, Hautes-Pyrénées", City: "Hautes-Pyrénées"},
 		},
-		{name: "at sea", want: ""},
+		{name: "at sea", want: FoundAddress{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			photon := &fakePhoton{places: tt.places}
 			service := newTestPlaceSearch(photon, &fakeCallCounter{}, &fakeAPICalls{})
 
-			label, err := service.Address(context.Background(), testSearcher, paris, "fr")
+			address, err := service.Address(context.Background(), testSearcher, paris, "fr")
 
-			if err != nil || label != tt.want {
-				t.Fatalf("Address() = %q, %v; want %q", label, err, tt.want)
+			if err != nil || address != tt.want {
+				t.Fatalf("Address() = %+v, %v; want %+v", address, err, tt.want)
 			}
 		})
 	}

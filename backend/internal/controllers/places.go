@@ -67,6 +67,8 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		MustDo:    body.MustDo != nil && *body.MustDo,
 		Latitude:  body.Latitude,
 		Longitude: body.Longitude,
+		Address:   orEmpty(body.Address),
+		City:      orEmpty(body.City),
 	})
 	if err != nil {
 		c.writeError(w, "create place", err)
@@ -92,6 +94,8 @@ func (c *PlaceController) UpdatePlace(w http.ResponseWriter, r *http.Request, id
 		Visited:   body.Visited,
 		Latitude:  body.Latitude,
 		Longitude: body.Longitude,
+		Address:   body.Address,
+		City:      body.City,
 	}
 	if body.Category != nil {
 		category := string(*body.Category)
@@ -137,4 +141,12 @@ func (c *PlaceController) writeError(w http.ResponseWriter, action string, err e
 		c.logger.Error(action, "error", err)
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
 	}
+}
+
+// orEmpty is the text of an optional field, empty when it is missing.
+func orEmpty(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }

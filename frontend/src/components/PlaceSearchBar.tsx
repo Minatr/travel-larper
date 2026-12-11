@@ -1,14 +1,19 @@
-import { Hand, Search, Star, X } from 'lucide-react'
+import type { MultiPolygon, Polygon } from 'geojson'
+import { Hand, LoaderCircle, MapPin, Search, Star, X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { type OnlineSearch, useOnlineSearch } from '../hooks/useOnlineSearch.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import { countryName } from '../lib/countryName.ts'
+import { sortFoundPlaces } from '../lib/foundPlaces.ts'
 import { PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { shownCategory } from '../lib/placeCategories.ts'
-import { placesMatching } from '../lib/placeSearch.ts'
+import type { Position } from '../lib/placeDraft.ts'
+import { placesMatching, whereIs } from '../lib/placeSearch.ts'
 import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
-import type { Place } from '../models/place.ts'
+import type { FoundPlace, Place } from '../models/place.ts'
 import { LockedPlacesNotice } from './PlaceDraftCards.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 
@@ -18,6 +23,12 @@ type PlaceSearchBarProps = {
   places: PlacesState
   /** Called with the place chosen in the list. */
   onChoose: (place: Place) => void
+  /** The borders of the map's country: the places found online within them are offered, the others only shown. */
+  borders: Polygon | MultiPolygon
+  /** The map's center, which the online search favors; null before the map is set up. */
+  center: () => Position | null
+  /** Called with a new place found online, chosen in the list. */
+  onChooseFound: (place: FoundPlace) => void
   /** Called when the user chooses to place a point on the map themselves. */
   onPick: () => void
   /** Called when the list opens or closes: on a phone, the country's drawer folds out of its way. */
@@ -25,11 +36,20 @@ type PlaceSearchBarProps = {
 }
 
 /**
- * The search bar over a country's map: it finds the user's places by name, from the first letter, and always ends on
- * "Place a point on the map myself". Arrow keys move through the list, Enter chooses, Escape closes it. A visitor, or
- * an account not active, is told why instead.
+ * The search bar over a country's map: it finds the user's places by name, from the first letter; new places online
+ * (OpenStreetMap), from the third, those of other countries only shown; and always ends on "Place a point on the map
+ * myself". Arrow keys move through the list, Enter chooses, Escape closes it. A visitor, or an account not active, is
+ * told why instead.
  */
-export function PlaceSearchBar({ places, onChoose, onPick, onOpenChange }: PlaceSearchBarProps) {
+export function PlaceSearchBar({
+  places,
+  onChoose,
+  borders,
+  center,
+  onChooseFound,
+  onPick,
+  onOpenChange,
+}: PlaceSearchBarProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [open, setOpenState] = useState(false)
@@ -39,21 +59,26 @@ export function PlaceSearchBar({ places, onChoose, onPick, onOpenChange }: Place
   const optionId = (index: number) => `${listId}-${index}`
 
   const locked = places.kind === 'locked'
-  const found = places.kind === 'ready' ? placesMatching(places.places, query) : []
-  // The places found, then "Place a point myself": what the arrow keys go through.
-  const choices: (Place | 'pick')[] = locked ? [] : [...found, 'pick']
+  const saved = places.kind === 'ready' ? places.places : []
+  const found = placesMatching(saved, query)
+  const online = useOnlineSearch(query, !locked, center)
+  const { here, abroad } = online.kind === 'ready' ? sortFoundPlaces(online.places, borders, saved) : NOTHING_FOUND
+  // The user's places, the new ones, then "Place a point myself": what the arrow keys go through.
+  const choices: Choice[] = locked ? [] : [...found, ...here.map((place) => ({ found: place })), 'pick']
 
   const setOpen = (next: boolean) => {
     setOpenState(next)
     setActive(-1)
     onOpenChange(next)
   }
-  const choose = (choice: Place | 'pick') => {
+  const choose = (choice: Choice) => {
     setOpen(false)
     setQuery('')
     inputRef.current?.blur()
     if (choice === 'pick') {
       onPick()
+    } else if ('found' in choice) {
+      onChooseFound(choice.found)
     } else {
       onChoose(choice)
     }
@@ -141,9 +166,9 @@ export function PlaceSearchBar({ places, onChoose, onPick, onOpenChange }: Place
             </div>
           ) : (
             <>
-              <Message places={places} query={query} found={found.length} />
-              {found.length > 0 && <p className={cn(PRINTED_LABEL, 'px-2 pt-1.5 pb-1')}>{t('placeSearch.mine')}</p>}
+              <Message places={places} query={query} found={found.length} online={online} />
               <ul id={listId} role="listbox" aria-label={t('placeSearch.label')}>
+                {found.length > 0 && <GroupLabel>{t('placeSearch.mine')}</GroupLabel>}
                 {found.map((place, index) => (
                   <Option key={place.id} id={optionId(index)} active={active === index} onChoose={() => choose(place)}>
                     <PlaceDot category={place.category} small />
@@ -158,15 +183,33 @@ export function PlaceSearchBar({ places, onChoose, onPick, onOpenChange }: Place
                           />
                         )}
                       </span>
-                      <span className="block text-xs text-card-muted-foreground">
-                        {t(`places.category.${shownCategory(place.category)}`)}
+                      <span className="block truncate text-xs text-card-muted-foreground">
+                        {[t(`places.category.${shownCategory(place.category)}`), whereIs(place, query)]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </span>
                   </Option>
                 ))}
+                <OnlineGroup online={online} here={here} abroad={abroad}>
+                  {here.map((place, index) => {
+                    const position = found.length + index
+                    return (
+                      <Option
+                        key={`${place.name}|${place.latitude}|${place.longitude}`}
+                        id={optionId(position)}
+                        active={active === position}
+                        onChoose={() => choose({ found: place })}
+                      >
+                        <FoundPlaceLine place={place} />
+                      </Option>
+                    )
+                  })}
+                </OnlineGroup>
+                {abroad.length > 0 && <AbroadGroup places={abroad} />}
                 <Option
-                  id={optionId(found.length)}
-                  active={active === found.length}
+                  id={optionId(found.length + here.length)}
+                  active={active === found.length + here.length}
                   onChoose={() => choose('pick')}
                   separated
                 >
@@ -187,8 +230,24 @@ export function PlaceSearchBar({ places, onChoose, onPick, onOpenChange }: Place
   )
 }
 
-// What the list says above its options: how to search, that nothing matches, or that the places are not there.
-function Message({ places, query, found }: { places: PlacesState; query: string; found: number }) {
+/** What the list holds: one of the user's places, a new place found online, or "Place a point myself". */
+type Choice = Place | { found: FoundPlace } | 'pick'
+
+const NOTHING_FOUND = { here: [], abroad: [] }
+
+// What the list says above its options: how to search, that none of the user's places matches (while the query is too
+// short to search online, which then speaks for itself), or that the places are not there.
+function Message({
+  places,
+  query,
+  found,
+  online,
+}: {
+  places: PlacesState
+  query: string
+  found: number
+  online: OnlineSearch
+}) {
   const { t } = useTranslation()
   let text = null
   if (places.kind === 'loading') {
@@ -197,7 +256,7 @@ function Message({ places, query, found }: { places: PlacesState; query: string;
     text = t('places.unavailable')
   } else if (query.trim() === '') {
     text = t('placeSearch.hint')
-  } else if (found === 0) {
+  } else if (found === 0 && online.kind === 'idle') {
     text = t('placeSearch.none')
   }
   return text === null ? null : <p className="px-2 py-2 text-[0.8125rem] text-card-muted-foreground">{text}</p>
@@ -226,5 +285,113 @@ function Option({ id, active, onChoose, separated = false, children }: OptionPro
     >
       {children}
     </li>
+  )
+}
+
+function GroupLabel({ children }: { children: ReactNode }) {
+  return (
+    <li role="presentation" className={cn(PRINTED_LABEL, 'px-2 pt-1.5 pb-1')}>
+      {children}
+    </li>
+  )
+}
+
+// The new places found online in the map's country (`children`), or what keeps them from showing: the search on its
+// way, nothing found, the search not answering.
+function OnlineGroup({
+  online,
+  here,
+  abroad,
+  children,
+}: {
+  online: OnlineSearch
+  here: FoundPlace[]
+  abroad: FoundPlace[]
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  if (online.kind === 'idle') {
+    return null
+  }
+  let status: ReactNode = null
+  if (online.kind === 'loading') {
+    status = (
+      <span className="flex items-center gap-2">
+        <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+        {t('placeSearch.searching')}
+      </span>
+    )
+  } else if (online.kind === 'failed') {
+    status = t(online.error === 'dailyLimit' ? 'placeSearch.dailyLimit' : 'placeSearch.unavailable')
+  } else if (here.length === 0) {
+    status = t(abroad.length === 0 ? 'placeSearch.nothingFound' : 'placeSearch.nothingHere')
+  }
+  return (
+    <>
+      <GroupLabel>{t('placeSearch.new')}</GroupLabel>
+      {status !== null && (
+        <li role="presentation" aria-live="polite" className="px-2 py-2 text-[0.8125rem] text-card-muted-foreground">
+          {status}
+        </li>
+      )}
+      {children}
+    </>
+  )
+}
+
+// A new place: its guessed category's dot (a pin when none), its name and address.
+function FoundPlaceLine({ place, muted = false }: { place: FoundPlace; muted?: boolean }) {
+  return (
+    <>
+      {place.category === undefined ? (
+        <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-card-foreground/10">
+          <MapPin className="size-3" />
+        </span>
+      ) : (
+        <PlaceDot category={place.category} small />
+      )}
+      <span className={cn('min-w-0', muted && 'opacity-60')}>
+        <span className="block truncate font-semibold">{place.name}</span>
+        {place.address !== undefined && (
+          <span className="block truncate text-xs text-card-muted-foreground">{place.address}</span>
+        )}
+      </span>
+    </>
+  )
+}
+
+// The places found in other countries: shown greyed with their country, not offered. Opening a neighbor's map is
+// TL-89's: meanwhile, choosing one says it is coming.
+function AbroadGroup({ places }: { places: FoundPlace[] }) {
+  const { t, i18n } = useTranslation()
+  const [soon, setSoon] = useState(false)
+  return (
+    <>
+      <GroupLabel>{t('placeSearch.abroad')}</GroupLabel>
+      {places.map((place) => (
+        <li
+          key={`${place.name}|${place.latitude}|${place.longitude}`}
+          role="option"
+          aria-selected={false}
+          aria-disabled
+          // TODO(TL-89): offer to open its country's map.
+          onClick={() => setSoon(true)}
+          className="flex min-h-12 cursor-default items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm"
+        >
+          <FoundPlaceLine
+            place={{
+              ...place,
+              address: [countryName(place.country, i18n.language), place.address].filter(Boolean).join(' · '),
+            }}
+            muted
+          />
+        </li>
+      ))}
+      {soon && (
+        <li role="presentation" className="px-2 pb-2 text-[0.8125rem] text-card-muted-foreground">
+          {t('placeSearch.abroadSoon')}
+        </li>
+      )}
+    </>
   )
 }

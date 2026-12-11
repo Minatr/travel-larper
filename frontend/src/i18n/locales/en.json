@@ -151,7 +151,8 @@
         "category": "Choose a category."
       },
       "save": "Save",
-      "movePin": "Move the pin"
+      "movePin": "Move the pin",
+      "guessed": "guessed from OpenStreetMap"
     },
     "error": {
       "invalid": "Check the name and the category.",
@@ -173,20 +174,30 @@
       "open": "Open it",
       "add": "Add anyway",
       "save": "Save anyway"
-    }
+    },
+    "address": "Near: {{address}}",
+    "addressLoading": "Finding the address…"
   },
   "placeSearch": {
-    "label": "Search my places",
-    "placeholder": "Search my places",
+    "label": "Search for a place",
+    "placeholder": "Search for a place or an address",
     "clear": "Clear",
-    "hint": "Type the name of one of your places.",
+    "hint": "Type the name of a place or an address.",
     "none": "None of your places matches.",
     "mine": "In my places",
     "pick": "Place a point on the map myself",
     "tipMouse": "Tip: right-click on the map",
     "tipTouch": "Tip: long-press the map",
     "pickingMouse": "Click the map where the place is",
-    "pickingTouch": "Tap the map where the place is"
+    "pickingTouch": "Tap the map where the place is",
+    "new": "Add a new place",
+    "searching": "Searching…",
+    "nothingFound": "Nothing found.",
+    "nothingHere": "Nothing found in this country.",
+    "unavailable": "The place search is not answering for now. Try again in a few minutes; if it lasts, tell the admin.",
+    "dailyLimit": "You made a lot of searches today, try again tomorrow.",
+    "abroad": "In other countries",
+    "abroadSoon": "Coming soon: opening a neighboring country from its map."
   },
   "placeSheet": {
     "back": "My places",
@@ -200,7 +211,9 @@
     "deleteFailed": "Not deleted. Try again.",
     "deleted": "“{{name}}” deleted",
     "gone": "This place no longer exists.",
-    "edit": "Edit"
+    "edit": "Edit",
+    "copyAddress": "Copy the address",
+    "copied": "Copied"
   },
   "signInInvite": {
     "login": "Log in",

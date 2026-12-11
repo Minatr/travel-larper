@@ -151,7 +151,8 @@
         "category": "Choisis une catégorie."
       },
       "save": "Enregistrer",
-      "movePin": "Déplacer le pin"
+      "movePin": "Déplacer le pin",
+      "guessed": "devinée d'après OpenStreetMap"
     },
     "error": {
       "invalid": "Vérifie le nom et la catégorie.",
@@ -173,20 +174,30 @@
       "open": "Ouvrir",
       "add": "Ajouter quand même",
       "save": "Enregistrer quand même"
-    }
+    },
+    "address": "Près de : {{address}}",
+    "addressLoading": "Recherche de l'adresse…"
   },
   "placeSearch": {
-    "label": "Rechercher dans mes lieux",
-    "placeholder": "Rechercher dans mes lieux",
+    "label": "Rechercher un lieu",
+    "placeholder": "Rechercher un lieu ou une adresse",
     "clear": "Effacer",
-    "hint": "Tape le nom d'un de tes lieux.",
+    "hint": "Tape le nom d'un lieu ou une adresse.",
     "none": "Aucun de tes lieux ne correspond.",
     "mine": "Dans mes lieux",
     "pick": "Placer moi-même un point sur la carte",
     "tipMouse": "Astuce : clic droit sur la carte",
     "tipTouch": "Astuce : appui long sur la carte",
     "pickingMouse": "Clique sur la carte à l'endroit du lieu",
-    "pickingTouch": "Touche la carte à l'endroit du lieu"
+    "pickingTouch": "Touche la carte à l'endroit du lieu",
+    "new": "Ajouter un nouveau lieu",
+    "searching": "Recherche…",
+    "nothingFound": "Rien trouvé.",
+    "nothingHere": "Rien trouvé dans ce pays.",
+    "unavailable": "La recherche de lieux ne répond pas pour le moment. Réessaie dans quelques minutes ; si ça dure, préviens l'admin.",
+    "dailyLimit": "Tu as fait beaucoup de recherches aujourd'hui, réessaie demain.",
+    "abroad": "Dans d'autres pays",
+    "abroadSoon": "Bientôt : ouvrir un pays voisin depuis sa carte."
   },
   "placeSheet": {
     "back": "Mes lieux",
@@ -200,7 +211,9 @@
     "deleteFailed": "Pas supprimé, réessaie.",
     "deleted": "« {{name}} » supprimé",
     "gone": "Ce lieu n'existe plus.",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "copyAddress": "Copier l'adresse",
+    "copied": "Copiée"
   },
   "signInInvite": {
     "login": "Se connecter",

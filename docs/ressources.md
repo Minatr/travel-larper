@@ -26,7 +26,7 @@ Tout est perdu au redémarrage : ce sont des caches et des compteurs, jamais des
 | --- | --- | --- |
 | `users`, `sessions` | par compte, par connexion | quelques Ko par compte |
 | `country_notes` | une note par compte et par pays, 5 000 caractères au plus | ~5 Ko par note au pire |
-| `places` | par lieu ajouté | ~0,3 Ko par lieu, index compris |
+| `places` | par lieu ajouté | ~0,4 Ko par lieu avec son adresse, index compris |
 | `api_calls` | **une ligne par appel à un service externe ou par réponse du cache** | ~0,15 Ko par ligne, index compris |
 
 **À surveiller : `api_calls`**, la seule table qui grossit toute seule avec l'usage. Avec le plafond de 500 appels à Photon par compte et par jour, 10 comptes très actifs feraient au plus ~5 000 lignes par jour (réponses du cache en plus), soit ~1 Mo par jour. `CLAUDE.md` prévoit de l'agréger par jour après 30 jours : à faire avant que la base dépasse quelques centaines de Mo.

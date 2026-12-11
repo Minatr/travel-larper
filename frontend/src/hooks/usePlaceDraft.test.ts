@@ -58,7 +58,7 @@ describe('usePlaceDraft', () => {
     openForm(result)
     act(() => result.current.edit({ name: '  Louvre ', category: 'visit', mustDo: true }))
 
-    act(() => result.current.save())
+    act(() => result.current.save({ label: 'Rue de Rivoli, Paris', city: 'Paris' }))
 
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(saved))
     expect(result.current.draft).toBeNull()
@@ -68,6 +68,8 @@ describe('usePlaceDraft', () => {
       category: 'visit',
       mustDo: true,
       ...LOUVRE,
+      address: 'Rue de Rivoli, Paris',
+      city: 'Paris',
     })
   })
 
@@ -77,7 +79,7 @@ describe('usePlaceDraft', () => {
     openForm(result)
     act(() => result.current.edit({ name: 'Louvre' }))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -92,7 +94,7 @@ describe('usePlaceDraft', () => {
     openForm(result)
     act(() => result.current.edit({ name: 'Louvre', category: 'visit' }))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     await waitFor(() => expect(result.current.error).toBe('failed'))
     expect(result.current.draft?.step).toBe('form')
@@ -140,6 +142,20 @@ describe('usePlaceDraft', () => {
     act(() => result.current.discard())
     expect(result.current.draft).toBeNull()
     expect(result.current.discarding).toBe(false)
+  })
+})
+
+describe('usePlaceDraft, a place found by the search', () => {
+  it('puts its pin at its position, named and its category guessed', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit'))
+
+    const fields = { name: 'Musée du Louvre', category: 'visit', mustDo: false }
+    expect(result.current.draft).toEqual({ step: 'position', position: LOUVRE, fields, found: fields })
+    // Nothing typed yet: dropped at once.
+    act(() => result.current.cancel())
+    expect(result.current.draft).toBeNull()
   })
 })
 
@@ -204,7 +220,7 @@ describe('usePlaceDraft, changing a place', () => {
     act(() => result.current.startEdit(LOUVRE_PLACE))
     act(() => result.current.edit({ mustDo: true }))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     await waitFor(() => expect(onEdited).toHaveBeenCalledWith(saved))
     expect(fetch).toHaveBeenCalledWith('/api/places/p1', expect.objectContaining({ body: '{"mustDo":true}' }))
@@ -216,7 +232,7 @@ describe('usePlaceDraft, changing a place', () => {
     const { result, onEdited } = renderDraft()
     act(() => result.current.startEdit(LOUVRE_PLACE))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     expect(fetch).not.toHaveBeenCalled()
     expect(onEdited).not.toHaveBeenCalled()
@@ -247,7 +263,7 @@ describe('usePlaceDraft, changing a place', () => {
     act(() => result.current.startEdit(LOUVRE_PLACE))
     act(() => result.current.edit({ name: 'Musée du Louvre' }))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     await waitFor(() => expect(onGone).toHaveBeenCalledWith('p1'))
     expect(result.current.draft).toBeNull()
@@ -263,7 +279,7 @@ describe('usePlaceDraft, changing a place', () => {
     act(() => result.current.startEdit(LOUVRE_PLACE))
     act(() => result.current.edit({ name: 'Musée du Louvre' }))
 
-    act(() => result.current.save())
+    act(() => result.current.save(null))
 
     await waitFor(() => expect(result.current.error).toBe('invalid'))
     expect(result.current.draft?.step).toBe('form')

@@ -13,14 +13,15 @@ import (
 )
 
 const createPlace = `-- name: CreatePlace :one
-INSERT INTO places (user_id, country_code, name, category, must_do, location)
+INSERT INTO places (user_id, country_code, name, category, must_do, location, address, city)
 VALUES (
   $1, $2, $3, $4, $5,
-  ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography
+  ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography,
+  $8, $9
 )
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  created_at, updated_at
+  address, city, created_at, updated_at
 `
 
 type CreatePlaceParams struct {
@@ -31,6 +32,8 @@ type CreatePlaceParams struct {
 	MustDo      bool
 	Longitude   float64
 	Latitude    float64
+	Address     *string
+	City        *string
 }
 
 type CreatePlaceRow struct {
@@ -42,6 +45,8 @@ type CreatePlaceRow struct {
 	Visited     bool
 	Latitude    float64
 	Longitude   float64
+	Address     *string
+	City        *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -55,6 +60,8 @@ func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (Creat
 		arg.MustDo,
 		arg.Longitude,
 		arg.Latitude,
+		arg.Address,
+		arg.City,
 	)
 	var i CreatePlaceRow
 	err := row.Scan(
@@ -66,6 +73,8 @@ func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (Creat
 		&i.Visited,
 		&i.Latitude,
 		&i.Longitude,
+		&i.Address,
+		&i.City,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -93,7 +102,7 @@ func (q *Queries) DeletePlace(ctx context.Context, arg DeletePlaceParams) (int64
 const listPlaces = `-- name: ListPlaces :many
 SELECT id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  created_at, updated_at
+  address, city, created_at, updated_at
 FROM places
 WHERE user_id = $1 AND country_code = $2
 ORDER BY created_at, id
@@ -113,6 +122,8 @@ type ListPlacesRow struct {
 	Visited     bool
 	Latitude    float64
 	Longitude   float64
+	Address     *string
+	City        *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -137,6 +148,8 @@ func (q *Queries) ListPlaces(ctx context.Context, arg ListPlacesParams) ([]ListP
 			&i.Visited,
 			&i.Latitude,
 			&i.Longitude,
+			&i.Address,
+			&i.City,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -160,11 +173,13 @@ UPDATE places SET
     WHEN $5::float8 IS NULL THEN location
     ELSE ST_SetSRID(ST_MakePoint($6::float8, $5::float8), 4326)::geography
   END,
+  address = CASE WHEN $7::text IS NULL THEN address ELSE NULLIF($7::text, '') END,
+  city = CASE WHEN $8::text IS NULL THEN city ELSE NULLIF($8::text, '') END,
   updated_at = now()
-WHERE id = $7 AND user_id = $8
+WHERE id = $9 AND user_id = $10
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  created_at, updated_at
+  address, city, created_at, updated_at
 `
 
 type UpdatePlaceParams struct {
@@ -174,6 +189,8 @@ type UpdatePlaceParams struct {
 	Visited   *bool
 	Latitude  *float64
 	Longitude *float64
+	Address   *string
+	City      *string
 	ID        uuid.UUID
 	UserID    uuid.UUID
 }
@@ -187,12 +204,14 @@ type UpdatePlaceRow struct {
 	Visited     bool
 	Latitude    float64
 	Longitude   float64
+	Address     *string
+	City        *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
 // A null argument leaves its column as it is; the position changes when a latitude is given, the service sending the
-// longitude with it.
+// longitude with it. An empty address or city clears it: the place moved where none is known.
 func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (UpdatePlaceRow, error) {
 	row := q.db.QueryRow(ctx, updatePlace,
 		arg.Name,
@@ -201,6 +220,8 @@ func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (Updat
 		arg.Visited,
 		arg.Latitude,
 		arg.Longitude,
+		arg.Address,
+		arg.City,
 		arg.ID,
 		arg.UserID,
 	)
@@ -214,6 +235,8 @@ func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (Updat
 		&i.Visited,
 		&i.Latitude,
 		&i.Longitude,
+		&i.Address,
+		&i.City,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

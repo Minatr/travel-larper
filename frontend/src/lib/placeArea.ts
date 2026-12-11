@@ -42,10 +42,10 @@ export function countriesAround(position: Position, countries: Countries, except
  * number of their points, some tens of thousands at most.
  */
 export function placeArea(position: Position, country: PlaceCountry, neighbors: readonly NeighborBorders[]): PlaceArea {
-  if (inShape(position, country.borders)) {
+  if (inBorders(position, country.borders)) {
     return { kind: 'inside' }
   }
-  const other = neighbors.find((neighbor) => neighbor.code !== country.code && inShape(position, neighbor.borders))
+  const other = neighbors.find((neighbor) => neighbor.code !== country.code && inBorders(position, neighbor.borders))
   if (other !== undefined) {
     return { kind: 'otherCountry', code: other.code }
   }
@@ -82,8 +82,11 @@ function inFrame(position: Position, [west, south, east, north]: Bounds): boolea
   )
 }
 
-// Inside one of its polygons: in its outer ring and in none of its holes (an enclave, like the Vatican in Italy).
-function inShape(position: Position, shape: Polygon | MultiPolygon): boolean {
+/**
+ * Whether `position` lies within `shape`: in one of its polygons' outer ring and in none of its holes (an enclave,
+ * like the Vatican in Italy).
+ */
+export function inBorders(position: Position, shape: Polygon | MultiPolygon): boolean {
   return longitudesOf(position).some((longitude) =>
     polygonsOf(shape).some(
       ([outer, ...holes]) =>

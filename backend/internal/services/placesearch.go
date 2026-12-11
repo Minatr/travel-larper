@@ -52,6 +52,13 @@ type FoundPlace struct {
 	Category string
 }
 
+// FoundAddress is the approximate address of a point: Label for its sheet ("12 Rue Mercière, Lyon"), City alone for
+// the lists. Both empty when nothing is known there (at sea); City may be empty alone (a peak).
+type FoundAddress struct {
+	Label string
+	City  string
+}
+
 // PlaceSearchLimits are the bounds of the search (internal/config).
 type PlaceSearchLimits struct {
 	MinQueryLength, MaxQueryLength int
@@ -80,7 +87,7 @@ type PlaceSearchService struct {
 	limits    PlaceSearchLimits
 	logger    *slog.Logger
 	searches  *sourceCache[[]FoundPlace]
-	addresses *sourceCache[string]
+	addresses *sourceCache[FoundAddress]
 	now       func() time.Time
 }
 
@@ -101,7 +108,7 @@ func NewPlaceSearchService(
 		logger:  logger,
 		searches: newSourceCache[[]FoundPlace](caching.SearchTTL, caching.StaleTTL, time.Now).
 			withMaxEntries(caching.MaxEntries),
-		addresses: newSourceCache[string](caching.AddressTTL, caching.StaleTTL, time.Now).
+		addresses: newSourceCache[FoundAddress](caching.AddressTTL, caching.StaleTTL, time.Now).
 			withMaxEntries(caching.MaxEntries),
 		now: time.Now,
 	}
@@ -136,17 +143,17 @@ func (s *PlaceSearchService) Address(
 	userID uuid.UUID,
 	at external.Position,
 	language string,
-) (string, error) {
+) (FoundAddress, error) {
 	if !validPosition(at.Latitude, at.Longitude) || !supportedLanguages[language] {
-		return "", ErrInvalidSearch
+		return FoundAddress{}, ErrInvalidSearch
 	}
 	key := language + "|" + roundedPosition(at, s.limits.AddressDecimals)
-	return callPhoton(ctx, s, s.addresses, key, userID, func(ctx context.Context) (string, error) {
+	return callPhoton(ctx, s, s.addresses, key, userID, func(ctx context.Context) (FoundAddress, error) {
 		places, err := s.photon.Reverse(ctx, at, language, 1)
 		if err != nil || len(places) == 0 {
-			return "", err
+			return FoundAddress{}, err
 		}
-		return addressLabel(places[0]), nil
+		return FoundAddress{Label: addressLabel(places[0]), City: townOf(places[0])}, nil
 	})
 }
 

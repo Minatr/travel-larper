@@ -27,10 +27,14 @@ func NewFoundPlaces(places []services.FoundPlace) []api.FoundPlace {
 	return views
 }
 
-// NewPlaceAddress builds the view of the address of a point, without a label when nothing is known there.
-func NewPlaceAddress(label string) api.PlaceAddress {
-	if label == "" {
-		return api.PlaceAddress{}
+// NewPlaceAddress builds the view of the address of a point, without a label or a town when none is known.
+func NewPlaceAddress(address services.FoundAddress) api.PlaceAddress {
+	var view api.PlaceAddress
+	if address.Label != "" {
+		view.Label = &address.Label
 	}
-	return api.PlaceAddress{Label: &label}
+	if address.City != "" {
+		view.City = &address.City
+	}
+	return view
 }

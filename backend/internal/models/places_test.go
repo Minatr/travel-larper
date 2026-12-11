@@ -27,9 +27,15 @@ func TestPlaces(t *testing.T) {
 		MustDo:      true,
 		Latitude:    45.7623,
 		Longitude:   4.8227,
+		Address:     ptr("8 Place de Fourvière, Lyon"),
+		City:        ptr("Lyon"),
 	})
 	if err != nil {
 		t.Fatalf("create place: %v", err)
+	}
+	if created.Address == nil || *created.Address != "8 Place de Fourvière, Lyon" || created.City == nil ||
+		*created.City != "Lyon" {
+		t.Fatalf("created address %v, town %v; want them saved", created.Address, created.City)
 	}
 	if created.Visited || !created.MustDo || !near(created.Latitude, 45.7623) || !near(created.Longitude, 4.8227) {
 		t.Fatalf("created = %+v, want the place not visited, a must-do, at its position", created)
@@ -63,8 +69,17 @@ func TestPlaces(t *testing.T) {
 		t.Fatalf("UpdateOwnPlace() = %v, %v; want the place updated", found, err)
 	}
 	if !updated.Visited || updated.Name != "Fourvière" || !updated.MustDo || !near(updated.Latitude, latitude) ||
-		!near(updated.Longitude, longitude) || updated.UpdatedAt.Before(created.UpdatedAt) {
+		!near(updated.Longitude, longitude) || updated.UpdatedAt.Before(created.UpdatedAt) ||
+		updated.Address == nil || updated.City == nil {
 		t.Fatalf("updated = %+v, want visited and moved, the other fields unchanged", updated)
+	}
+
+	// Moved where nothing is known: an empty address and town clear them.
+	cleared, found, err := queries.UpdateOwnPlace(ctx, models.UpdatePlaceParams{
+		ID: created.ID, UserID: bob, Address: ptr(""), City: ptr(""),
+	})
+	if err != nil || !found || cleared.Address != nil || cleared.City != nil {
+		t.Fatalf("UpdateOwnPlace() clearing the address = %+v, %v, %v; want none", cleared, found, err)
 	}
 
 	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: alice}); err != nil ||

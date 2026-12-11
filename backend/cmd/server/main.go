@@ -126,7 +126,11 @@ func buildHandler(
 	countryController := buildCountryController(catalog, apiCallRecorder, logger)
 	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
 	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
-	placeService := services.NewPlaceService(queries, catalog, config.PlaceNameMaxLength)
+	placeService := services.NewPlaceService(queries, catalog, services.PlaceLimits{
+		Name:    config.PlaceNameMaxLength,
+		Address: config.PlaceAddressMaxLength,
+		City:    config.PlaceCityMaxLength,
+	})
 	placeController := controllers.NewPlaceController(placeService, logger)
 	placeSearchController := buildPlaceSearchController(queries, apiCallRecorder, logger)
 

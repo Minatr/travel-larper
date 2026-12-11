@@ -36,6 +36,11 @@ export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null
     if (map === null || position === null || (step !== 'position' && step !== 'form') || previous === step) {
       return
     }
+    // Straight to its position: a place found by the search, which the map glides to as a chosen place
+    // (usePlaceFocus), across to a distant territory if need be.
+    if (previous === null && step === 'position') {
+      return
+    }
     const container = map.getContainer()
     if (editingRef.current && isInFreeArea(container, map.project([position.longitude, position.latitude]))) {
       return

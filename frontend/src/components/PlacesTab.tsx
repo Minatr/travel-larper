@@ -95,6 +95,7 @@ function PlaceRow({ place, onOpen }: { place: Place; onOpen: () => void }) {
           </p>
           <p className="text-xs text-card-muted-foreground">
             {t(`places.category.${shownCategory(place.category)}`)}
+            {place.city !== undefined && ` · ${place.city}`}
             {place.visited && ` · ${t('places.visited')}`}
           </p>
         </div>

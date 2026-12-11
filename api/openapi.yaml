@@ -731,6 +731,12 @@ components:
         longitude:
           type: number
           format: double
+        address:
+          description: Full address, found from its position; missing when none is known.
+          type: string
+        city:
+          description: Town of the address, for the lists; missing when none is known.
+          type: string
         createdAt:
           type: string
           format: date-time
@@ -767,6 +773,9 @@ components:
         label:
           description: Street and town, as far as known (« rue Mercière, Lyon »).
           type: string
+        city:
+          description: The town alone (« Lyon »), when known.
+          type: string
     PlaceInput:
       type: object
       required: [country, name, category, latitude, longitude]
@@ -795,8 +804,16 @@ components:
           format: double
           minimum: -180
           maximum: 180
+        address:
+          description: Full address, found from the position (PlaceAddress); trimmed, in characters.
+          type: string
+          maxLength: 300
+        city:
+          description: Town of the address, for the lists; trimmed, in characters.
+          type: string
+          maxLength: 100
     PlaceUpdate:
-      description: Only the fields sent change. latitude and longitude go together.
+      description: Only the fields sent change. latitude and longitude go together, address and city too.
       type: object
       properties:
         name:
@@ -820,6 +837,14 @@ components:
           format: double
           minimum: -180
           maximum: 180
+        address:
+          description: Full address, sent again when the place moves; empty clears it (nothing known there).
+          type: string
+          maxLength: 300
+        city:
+          description: Town of the address, sent with it; empty clears it.
+          type: string
+          maxLength: 100
     CurrentUser:
       type: object
       required: [id, displayName, email, status, role]

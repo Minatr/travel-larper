@@ -538,8 +538,14 @@ type LoginRequest struct {
 
 // Place A place of the user's library.
 type Place struct {
+	// Address Full address, found from its position; missing when none is known.
+	Address *string `json:"address,omitempty"`
+
 	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
 	Category PlaceCategory `json:"category"`
+
+	// City Town of the address, for the lists; missing when none is known.
+	City *string `json:"city,omitempty"`
 
 	// Country ISO 3166-1 alpha-2 code of the map it is on; a distant territory keeps its country's (FR).
 	Country   string    `json:"country"`
@@ -557,6 +563,9 @@ type Place struct {
 
 // PlaceAddress defines model for PlaceAddress.
 type PlaceAddress struct {
+	// City The town alone (« Lyon »), when known.
+	City *string `json:"city,omitempty"`
+
 	// Label Street and town, as far as known (« rue Mercière, Lyon »).
 	Label *string `json:"label,omitempty"`
 }
@@ -566,8 +575,14 @@ type PlaceCategory string
 
 // PlaceInput defines model for PlaceInput.
 type PlaceInput struct {
+	// Address Full address, found from the position (PlaceAddress); trimmed, in characters.
+	Address *string `json:"address,omitempty"`
+
 	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
 	Category PlaceCategory `json:"category"`
+
+	// City Town of the address, for the lists; trimmed, in characters.
+	City *string `json:"city,omitempty"`
 
 	// Country ISO 3166-1 alpha-2 code of the map the place is added on.
 	Country   string  `json:"country"`
@@ -579,13 +594,19 @@ type PlaceInput struct {
 	Name string `json:"name"`
 }
 
-// PlaceUpdate Only the fields sent change. latitude and longitude go together.
+// PlaceUpdate Only the fields sent change. latitude and longitude go together, address and city too.
 type PlaceUpdate struct {
+	// Address Full address, sent again when the place moves; empty clears it (nothing known there).
+	Address *string `json:"address,omitempty"`
+
 	// Category Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
-	Category  *PlaceCategory `json:"category,omitempty"`
-	Latitude  *float64       `json:"latitude,omitempty"`
-	Longitude *float64       `json:"longitude,omitempty"`
-	MustDo    *bool          `json:"mustDo,omitempty"`
+	Category *PlaceCategory `json:"category,omitempty"`
+
+	// City Town of the address, sent with it; empty clears it.
+	City      *string  `json:"city,omitempty"`
+	Latitude  *float64 `json:"latitude,omitempty"`
+	Longitude *float64 `json:"longitude,omitempty"`
+	MustDo    *bool    `json:"mustDo,omitempty"`
 
 	// Name Trimmed; in characters, not bytes.
 	Name    *string `json:"name,omitempty"`
