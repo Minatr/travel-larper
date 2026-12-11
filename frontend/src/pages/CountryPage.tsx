@@ -45,11 +45,23 @@ export function CountryPage() {
     (place) => showFlash(t('placeSheet.deleted', { name: place.name })),
     () => showFlash(t('placeSheet.gone')),
   )
-  // Once added, a place is selected: its pin turns turquoise and its sheet opens.
-  const draft = usePlaceDraft(code.toUpperCase(), (place) => {
-    placesControls.addPlace(place)
-    sheet.select(place.id)
-    showFlash(t('placeDraft.added', { name: place.name }))
+  const draft = usePlaceDraft(code.toUpperCase(), {
+    // Once added, a place is selected: its pin turns turquoise and its sheet opens.
+    onAdded: (place) => {
+      placesControls.addPlace(place)
+      sheet.select(place.id)
+      showFlash(t('placeDraft.added', { name: place.name }))
+    },
+    // Once changed, its sheet shows it again, as saved.
+    onEdited: (place) => {
+      placesControls.replacePlace(place)
+      showFlash(t('placeDraft.edited'))
+    },
+    onGone: (id) => {
+      placesControls.removePlace(id)
+      sheet.close()
+      showFlash(t('placeSheet.gone'))
+    },
   })
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
@@ -172,6 +184,7 @@ export function CountryPage() {
               reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
               searching={searching}
               sheet={{ ...sheet, select: openPlace }}
+              onEditPlace={draft.startEdit}
               territories={
                 map.insets.length === 0
                   ? null
@@ -186,7 +199,11 @@ export function CountryPage() {
           {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
           {adding !== null && <PlaceDraftPanel draft={adding} controls={draft} />}
           {adding?.step === 'position' && (
-            <PlacePositionCard onCancel={draft.cancel} onConfirm={() => draft.goTo('form')} />
+            <PlacePositionCard
+              // Moving the pin of a place being changed: going back keeps its form.
+              onCancel={adding.editing === undefined ? draft.cancel : () => draft.goTo('form')}
+              onConfirm={() => draft.goTo('form')}
+            />
           )}
           {flash !== null && <FlashMessage message={flash} />}
         </>

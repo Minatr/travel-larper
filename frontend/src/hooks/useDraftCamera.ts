@@ -13,15 +13,20 @@ const LEFT_EDGE_PX = 40
 /**
  * Keeps the pin of a place being added in sight: when it appears, the map glides to it and zooms in (if further out)
  * for it to be placed precisely; at each later step, it glides it back into the part of the map left free by what
- * covers it (elements marked `data-covers-map`: the panel, the drawer, the position's card).
+ * covers it (elements marked `data-covers-map`: the panel, the drawer, the position's card). A place being changed is
+ * already in view where its sheet showed it: the map only moves if what covers it now hides its pin.
  */
 export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null) {
   const step = draft?.step ?? null
   const previousStepRef = useRef(step)
-  const position = placedDraft(draft)?.position ?? null
+  const placed = placedDraft(draft)
+  const position = placed?.position ?? null
   const positionRef = useRef(position)
+  const editing = placed?.editing !== undefined
+  const editingRef = useRef(editing)
   useEffect(() => {
     positionRef.current = position
+    editingRef.current = editing
   })
 
   useEffect(() => {
@@ -31,19 +36,39 @@ export function useDraftCamera(map: MapLibreMap | null, draft: PlaceDraft | null
     if (map === null || position === null || (step !== 'position' && step !== 'form') || previous === step) {
       return
     }
+    const container = map.getContainer()
+    if (editingRef.current && isInFreeArea(container, map.project([position.longitude, position.latitude]))) {
+      return
+    }
     map.easeTo({
       center: [position.longitude, position.latitude],
       zoom: previous === 'asking' || previous === 'picking' ? Math.max(map.getZoom(), PLACE_ZOOM) : map.getZoom(),
-      offset: freeAreaOffset(map.getContainer()),
+      offset: freeAreaOffset(container),
     })
   }, [map, step])
 }
 
-/**
- * How far the middle of the map's free area lies from the map's middle, in pixels: the part of the map that nothing
- * marked `data-covers-map` hides.
- */
+/** The part of the map that nothing marked `data-covers-map` hides, in pixels from the map's top left corner. */
+interface FreeArea {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** How far the middle of the map's free area lies from the map's middle, in pixels. */
 export function freeAreaOffset(container: HTMLElement): [number, number] {
+  const free = freeArea(container)
+  return [(free.left + free.right - container.clientWidth) / 2, (free.top + free.bottom - container.clientHeight) / 2]
+}
+
+// Whether a point of the map, in pixels from its top left corner, shows in its free area.
+function isInFreeArea(container: HTMLElement, point: { x: number; y: number }): boolean {
+  const free = freeArea(container)
+  return point.x >= free.left && point.x <= free.right && point.y >= free.top && point.y <= free.bottom
+}
+
+function freeArea(container: HTMLElement): FreeArea {
   const map = container.getBoundingClientRect()
   const freeTop = map.top
   let freeBottom = map.bottom
@@ -59,10 +84,7 @@ export function freeAreaOffset(container: HTMLElement): [number, number] {
       freeLeft = Math.max(freeLeft, rect.right)
     }
   }
-  return [
-    (freeLeft + map.right) / 2 - (map.left + map.right) / 2,
-    (freeTop + freeBottom) / 2 - (map.top + map.bottom) / 2,
-  ]
+  return { left: freeLeft - map.left, right: map.width, top: freeTop - map.top, bottom: freeBottom - map.top }
 }
 
 /** On a phone, a chosen place shows this share of the screen's height above its middle: clear of the drawer. */

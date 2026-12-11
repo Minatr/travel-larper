@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, CircleAlert, Star } from 'lucide-react'
+import { Check, ChevronLeft, CircleAlert, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -74,10 +74,19 @@ export function PlaceSheetHeader({ place, sheet }: { place: Place; sheet: PlaceS
 }
 
 /**
- * The rest of a place's sheet, in the panel's body: "visited" saved at once, and its deletion after a confirmation.
+ * The rest of a place's sheet, in the panel's body: "visited" saved at once, the way to change it (`onEdit`), and its
+ * deletion after a confirmation.
  * Only what is filled in shows.
  */
-export function PlaceSheet({ place, sheet }: { place: Place; sheet: PlaceSheetControls }) {
+export function PlaceSheet({
+  place,
+  sheet,
+  onEdit,
+}: {
+  place: Place
+  sheet: PlaceSheetControls
+  onEdit: (place: Place) => void
+}) {
   const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
 
@@ -98,6 +107,11 @@ export function PlaceSheet({ place, sheet }: { place: Place; sheet: PlaceSheetCo
         </span>
         {t('placeSheet.visited')}
       </label>
+
+      <Button className="mt-3 min-h-11 w-full" onClick={() => onEdit(place)}>
+        <Pencil aria-hidden />
+        {t('placeSheet.edit')}
+      </Button>
 
       {sheet.error !== null && (
         <p role="alert" className="mt-2 flex gap-2 text-[0.8125rem] text-destructive">
@@ -129,7 +143,7 @@ export function PlaceSheet({ place, sheet }: { place: Place; sheet: PlaceSheetCo
           </div>
         </div>
       ) : (
-        <div className="mt-4 text-center">
+        <div className="mt-1 text-center">
           <button
             type="button"
             onClick={() => setConfirming(true)}

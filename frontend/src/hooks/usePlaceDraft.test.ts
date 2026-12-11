@@ -8,9 +8,13 @@ const PARIS = { longitude: 2.34, latitude: 48.86 }
 const LOUVRE = { longitude: 2.3376, latitude: 48.8606 }
 
 function renderDraft(country = 'FR') {
-  const onAdded = vi.fn<(place: Place) => void>()
-  const hook = renderHook(({ code }) => usePlaceDraft(code, onAdded), { initialProps: { code: country } })
-  return { ...hook, onAdded }
+  const outcomes = {
+    onAdded: vi.fn<(place: Place) => void>(),
+    onEdited: vi.fn<(place: Place) => void>(),
+    onGone: vi.fn<(id: string) => void>(),
+  }
+  const hook = renderHook(({ code }) => usePlaceDraft(code, outcomes), { initialProps: { code: country } })
+  return { ...hook, ...outcomes }
 }
 
 // Offers a place at PARIS, then goes through to its form.
@@ -118,5 +122,102 @@ describe('usePlaceDraft, waiting for a point', () => {
       position: LOUVRE,
       fields: { name: '', category: null, mustDo: false },
     })
+  })
+})
+
+describe('usePlaceDraft, changing a place', () => {
+  const LOUVRE_PLACE: Place = {
+    id: 'p1',
+    country: 'FR',
+    name: 'Louvre',
+    category: 'visit',
+    mustDo: false,
+    visited: false,
+    ...LOUVRE,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('opens its form filled in, and goes from it to its position and back', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    expect(result.current.draft).toEqual({
+      step: 'form',
+      position: LOUVRE,
+      fields: { name: 'Louvre', category: 'visit', mustDo: false },
+      editing: LOUVRE_PLACE,
+    })
+    act(() => result.current.goTo('position'))
+    act(() => result.current.move(PARIS))
+    act(() => result.current.goTo('form'))
+
+    expect(result.current.draft).toMatchObject({ step: 'form', position: PARIS, editing: LOUVRE_PLACE })
+  })
+
+  it('saves only what changed', async () => {
+    const saved = { ...LOUVRE_PLACE, mustDo: true }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(saved))),
+    )
+    const { result, onEdited } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ mustDo: true }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(onEdited).toHaveBeenCalledWith(saved))
+    expect(fetch).toHaveBeenCalledWith('/api/places/p1', expect.objectContaining({ body: '{"mustDo":true}' }))
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('just closes an untouched form', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    const { result, onEdited } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+
+    act(() => result.current.save())
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(onEdited).not.toHaveBeenCalled()
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('says when the place was deleted elsewhere meanwhile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    const { result, onGone } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ name: 'Musée du Louvre' }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(onGone).toHaveBeenCalledWith('p1'))
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('keeps the form and says why when the changes are refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ code: 'invalid_place', message: '' }, { status: 400 }))),
+    )
+    const { result } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ name: 'Musée du Louvre' }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(result.current.error).toBe('invalid'))
+    expect(result.current.draft?.step).toBe('form')
   })
 })

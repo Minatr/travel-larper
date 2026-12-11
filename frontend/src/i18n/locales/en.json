@@ -145,13 +145,17 @@
         "both": "The name and the category are missing.",
         "name": "The name is missing.",
         "category": "Choose a category."
-      }
+      },
+      "save": "Save",
+      "movePin": "Move the pin"
     },
     "error": {
       "invalid": "Check the name and the category.",
       "failed": "Not saved. Try again."
     },
-    "added": "“{{name}}” added"
+    "added": "“{{name}}” added",
+    "editPlace": "Edit the place",
+    "edited": "Changes saved"
   },
   "placeSearch": {
     "label": "Search my places",
@@ -177,7 +181,8 @@
     "saveFailed": "Not saved. Try again.",
     "deleteFailed": "Not deleted. Try again.",
     "deleted": "“{{name}}” deleted",
-    "gone": "This place no longer exists."
+    "gone": "This place no longer exists.",
+    "edit": "Edit"
   },
   "signInInvite": {
     "login": "Log in",

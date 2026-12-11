@@ -12,10 +12,12 @@ import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import { useScrollbarGutter } from '../hooks/useScrollbarGutter.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
 import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { isPhoneWidth } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
+import type { Place } from '../models/place.ts'
 import type { CountryInfo } from '../models/country.ts'
 import { CountryNoteSection } from './CountryNoteSection.tsx'
 import { Flag } from './Flag.tsx'
@@ -43,6 +45,8 @@ type CountryInfoPanelProps = {
   searching?: boolean
   /** The selected place's sheet: opening one shows the "Places" tab, and unfolds the drawer on a phone. */
   sheet: PlaceSheetControls
+  /** Opens the form of a place, to change it. */
+  onEditPlace: (place: Place) => void
 }
 
 /**
@@ -60,6 +64,7 @@ export function CountryInfoPanel({
   reservedBottom = 0,
   searching = false,
   sheet,
+  onEditPlace,
 }: CountryInfoPanelProps) {
   const { t } = useTranslation()
   const state = useCountryInfo(code)
@@ -105,6 +110,7 @@ export function CountryInfoPanel({
   // The drawer spans the phone's width: the map's credit, which must stay visible, goes above it.
   useLiftedCredit(sectionRef, true)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
+  useScrollbarGutter(scrollAreaRef)
   const drag = useDrawerDrag(open, setOpen, scrollAreaRef)
   // A finger swiping sideways turns the tabs, as in a phone's apps; not over a place's sheet, which has none.
   const swipe = useHorizontalSwipe(
@@ -217,7 +223,7 @@ export function CountryInfoPanel({
           !open && 'invisible',
         )}
       >
-        <div ref={bodyRef} className="px-3.5 pb-3.5">
+        <div ref={bodyRef} className="pr-[max(0px,calc(0.875rem-var(--scrollbar-gutter,0px)))] pb-3.5 pl-3.5">
           <div
             key={tab}
             style={
@@ -236,7 +242,7 @@ export function CountryInfoPanel({
                 <Body state={state} code={code.toUpperCase()} places={places} onSeePlaces={() => setTab('places')} />
               </div>
             )}
-            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} />}
+            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} onEdit={onEditPlace} />}
             {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
           </div>
         </div>

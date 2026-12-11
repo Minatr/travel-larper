@@ -211,9 +211,11 @@
 
   /*
    * A thin scrollbar of the paper's ink, on a paper panel: the dark theme's (color-scheme) stood out on the cream.
-   * Standard properties first; ::-webkit-scrollbar for Safari, which ignores them.
+   * Its room is kept even while nothing scrolls, for the content not to shift when it shows (a scrollbar drawn over
+   * the content, as on phones and some Macs, takes none). Standard properties first; ::-webkit-scrollbar for Safari.
    */
   .scrollbar-paper {
+    scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--card-foreground) 50%, transparent) transparent;
   }

@@ -19,7 +19,15 @@ const SUMMARY_NAMED = 3
  * opening its sheet; or the selected place's sheet. A visitor is invited to log in; an account not active is told why
  * it cannot keep places.
  */
-export function PlacesTab({ state, sheet }: { state: PlacesState; sheet: PlaceSheetControls }) {
+export function PlacesTab({
+  state,
+  sheet,
+  onEdit,
+}: {
+  state: PlacesState
+  sheet: PlaceSheetControls
+  onEdit: (place: Place) => void
+}) {
   const { t } = useTranslation()
   const { state: auth } = useAuth()
 
@@ -48,7 +56,7 @@ export function PlacesTab({ state, sheet }: { state: PlacesState; sheet: PlaceSh
   }
   if (sheet.selected !== null) {
     // Keyed: a confirmation left open on one place does not carry over to the next.
-    return <PlaceSheet key={sheet.selected.id} place={sheet.selected} sheet={sheet} />
+    return <PlaceSheet key={sheet.selected.id} place={sheet.selected} sheet={sheet} onEdit={onEdit} />
   }
   if (state.places.length === 0) {
     return (

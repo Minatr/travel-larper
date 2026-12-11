@@ -45,6 +45,7 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     start: vi.fn(),
     pick: vi.fn(),
     placeAt: vi.fn(),
+    startEdit: vi.fn(),
     move: vi.fn(),
     goTo: vi.fn(),
     edit: vi.fn(),
@@ -141,5 +142,38 @@ describe('PlaceDraftPanel', () => {
     renderForm({ name: 'Louvre', category: 'visit' }, { error: 'failed' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Try again.')
+  })
+
+  it('changes a place: its form says so, and offers to move its pin', () => {
+    const draftControls = controls()
+    const louvre = {
+      id: 'p1',
+      country: 'FR',
+      name: 'Louvre',
+      category: 'visit' as const,
+      mustDo: false,
+      visited: false,
+      longitude: 2.34,
+      latitude: 48.86,
+      createdAt: '',
+      updatedAt: '',
+    }
+    const draft = {
+      step: 'form' as const,
+      position: { longitude: 2.34, latitude: 48.86 },
+      fields: { name: 'Louvre', category: 'visit' as const, mustDo: false },
+      editing: louvre,
+    }
+    renderWith(userWith('active'), <PlaceDraftPanel draft={draft} controls={draftControls} />)
+
+    expect(screen.getByText('Edit the place')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Louvre')
+    fireEvent.click(screen.getByRole('button', { name: 'Move the pin' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(draftControls.goTo).toHaveBeenCalledWith('position')
+    expect(draftControls.cancel).toHaveBeenCalledOnce()
+    expect(draftControls.save).toHaveBeenCalledOnce()
   })
 })

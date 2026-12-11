@@ -145,13 +145,17 @@
         "both": "Il manque le nom et la catégorie.",
         "name": "Il manque le nom.",
         "category": "Choisis une catégorie."
-      }
+      },
+      "save": "Enregistrer",
+      "movePin": "Déplacer le pin"
     },
     "error": {
       "invalid": "Vérifie le nom et la catégorie.",
       "failed": "Pas enregistré, réessaie."
     },
-    "added": "« {{name}} » ajouté"
+    "added": "« {{name}} » ajouté",
+    "editPlace": "Modifier le lieu",
+    "edited": "Modifications enregistrées"
   },
   "placeSearch": {
     "label": "Rechercher dans mes lieux",
@@ -177,7 +181,8 @@
     "saveFailed": "Pas enregistré, réessaie.",
     "deleteFailed": "Pas supprimé, réessaie.",
     "deleted": "« {{name}} » supprimé",
-    "gone": "Ce lieu n'existe plus."
+    "gone": "Ce lieu n'existe plus.",
+    "edit": "Modifier"
   },
   "signInInvite": {
     "login": "Se connecter",

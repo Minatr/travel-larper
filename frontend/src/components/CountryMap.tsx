@@ -63,7 +63,14 @@ export function CountryMap({
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
-  usePlacePins(map, places, selectedId, onSelectPlace)
+  // A place being changed: its own pin leaves the map, for the turquoise one to drag.
+  const editingId = placedDraft(draft.draft)?.editing?.id ?? null
+  usePlacePins(
+    map,
+    editingId === null || places === null ? places : places.filter(({ id }) => id !== editingId),
+    selectedId,
+    onSelectPlace,
+  )
   usePlaceShortcut(map, draft)
   usePlaceFocus(map, focus, area)
   const current = draft.draft
@@ -85,7 +92,16 @@ export function CountryMap({
         />
       )}
       {placing !== null &&
-        createPortal(<DraftPin category={placing.fields.category} draggable={step === 'position'} />, pinElement)}
+        createPortal(
+          <DraftPin
+            category={placing.fields.category}
+            mustDo={placing.fields.mustDo}
+            visited={placing.editing?.visited ?? false}
+            draggable={step === 'position'}
+            enlarged={placing.editing !== undefined}
+          />,
+          pinElement,
+        )}
     </section>
   )
 }

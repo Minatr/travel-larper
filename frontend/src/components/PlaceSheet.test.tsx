@@ -29,13 +29,14 @@ function renderSheet(overrides: Partial<PlaceSheetControls> = {}) {
     error: null,
     ...overrides,
   }
+  const onEdit = vi.fn()
   render(
     <>
       <PlaceSheetHeader place={LOUVRE} sheet={sheet} />
-      <PlaceSheet place={LOUVRE} sheet={sheet} />
+      <PlaceSheet place={LOUVRE} sheet={sheet} onEdit={onEdit} />
     </>,
   )
-  return sheet
+  return { ...sheet, onEdit }
 }
 
 describe('PlaceSheet', () => {
@@ -51,6 +52,8 @@ describe('PlaceSheet', () => {
     expect(sheet.toggle).toHaveBeenCalledWith('mustDo')
     expect(sheet.toggle).toHaveBeenCalledWith('visited')
     expect(sheet.close).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(sheet.onEdit).toHaveBeenCalledWith(LOUVRE)
   })
 
   it('asks before deleting the place, and can keep it', () => {

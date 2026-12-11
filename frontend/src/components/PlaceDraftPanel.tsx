@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleAlert, Star, X } from 'lucide-react'
+import { ChevronLeft, CircleAlert, Move, Star, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -22,6 +22,10 @@ export function PlaceDraftPanel({ draft, controls }: { draft: PlacedDraft; contr
   const { t } = useTranslation()
   const titleId = useId()
   const onForm = draft.step === 'form'
+  const editing = draft.editing !== undefined
+  // A new place goes back from its form to its position, then out; a place being changed, from its position to its
+  // form, then out to its sheet.
+  const back = onForm === editing ? controls.cancel : () => controls.goTo(onForm ? 'position' : 'form')
 
   return (
     <section
@@ -30,10 +34,10 @@ export function PlaceDraftPanel({ draft, controls }: { draft: PlacedDraft; contr
       className={cn(PAPER_PANEL, 'max-h-[85dvh] sm:max-h-[calc(100dvh-2rem)]', !onForm && 'hidden sm:flex')}
     >
       <div className="flex items-center gap-1 px-2 pt-3">
-        <IconButton label={t('placeDraft.back')} onClick={onForm ? () => controls.goTo('position') : controls.cancel}>
+        <IconButton label={t('placeDraft.back')} onClick={back}>
           <ChevronLeft aria-hidden className="size-5" />
         </IconButton>
-        <p className={cn(PRINTED_LABEL, 'flex-1')}>{t('placeDraft.newPlace')}</p>
+        <p className={cn(PRINTED_LABEL, 'flex-1')}>{t(editing ? 'placeDraft.editPlace' : 'placeDraft.newPlace')}</p>
         <IconButton label={t('placeDraft.cancel')} onClick={controls.cancel}>
           <X aria-hidden className="size-5" />
         </IconButton>
@@ -115,6 +119,17 @@ function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; 
         </button>
       </fieldset>
 
+      {draft.editing !== undefined && (
+        <button
+          type="button"
+          onClick={() => controls.goTo('position')}
+          className="mt-4 flex min-h-10 items-center gap-1.5 text-[0.8125rem] font-semibold underline underline-offset-2"
+        >
+          <Move aria-hidden className="size-4" />
+          {t('placeDraft.form.movePin')}
+        </button>
+      )}
+
       {controls.error !== null && (
         <p role="alert" className="mt-4 flex gap-2 text-[0.8125rem] text-destructive">
           <CircleAlert aria-hidden className="mt-px size-4 shrink-0" />
@@ -128,7 +143,9 @@ function PlaceForm({ draft, controls }: { draft: PlaceDraft & { step: 'form' }; 
         aria-describedby={missing === null ? undefined : missingId}
         className="mt-4 min-h-11 w-full aria-disabled:opacity-50"
       >
-        {controls.saving ? t('placeDraft.form.saving') : t('placeDraft.form.add')}
+        {controls.saving
+          ? t('placeDraft.form.saving')
+          : t(draft.editing === undefined ? 'placeDraft.form.add' : 'placeDraft.form.save')}
       </Button>
       {missing !== null && (
         <p id={missingId} className="mt-1.5 text-center text-[0.8125rem] text-card-muted-foreground">

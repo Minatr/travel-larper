@@ -42,7 +42,14 @@ function renderPanel(
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>
-        <CountryInfoPanel code="FR" title="France" places={places} territories={territories} sheet={sheet} />
+        <CountryInfoPanel
+          code="FR"
+          title="France"
+          places={places}
+          territories={territories}
+          sheet={sheet}
+          onEditPlace={vi.fn()}
+        />
       </MemoryRouter>
     </AuthContext>,
   )

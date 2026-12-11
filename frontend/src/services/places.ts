@@ -40,8 +40,11 @@ export async function createPlace(
   }
 }
 
-/** Why a change to a place failed: `gone` when the place no longer exists (deleted elsewhere), `failed` otherwise. */
-export type PlaceChangeError = 'gone' | 'failed'
+/**
+ * Why a change to a place failed: `gone` when the place no longer exists (deleted elsewhere), `invalid` when the API
+ * refused what was typed, `failed` otherwise.
+ */
+export type PlaceChangeError = 'gone' | 'invalid' | 'failed'
 
 /** Changes some fields of one of the user's places. Never throws: the place as saved, or why it was not. */
 export async function updatePlace(
@@ -72,8 +75,12 @@ async function send(
     if (response.ok) {
       return { ok: true, response }
     }
-    console.error(`place change failed (HTTP ${response.status})`)
-    return { ok: false, error: response.status === HTTP_NOT_FOUND ? 'gone' : 'failed' }
+    const code = await readErrorCode(response)
+    console.error(`place change failed (HTTP ${response.status}, ${code})`)
+    if (response.status === HTTP_NOT_FOUND) {
+      return { ok: false, error: 'gone' }
+    }
+    return { ok: false, error: code === 'invalid_place' ? 'invalid' : 'failed' }
   } catch (error) {
     console.error('place change failed', error)
     return { ok: false, error: 'failed' }

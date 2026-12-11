@@ -1,8 +1,15 @@
 import { useState } from 'react'
 
-import { type DraftFields, EMPTY_FIELDS, type PlaceDraft, type Position } from '../lib/placeDraft.ts'
-import type { Place } from '../models/place.ts'
-import { createPlace, type PlaceSaveError } from '../services/places.ts'
+import {
+  type DraftFields,
+  EMPTY_FIELDS,
+  fieldsOf,
+  placeChanges,
+  type PlaceDraft,
+  type Position,
+} from '../lib/placeDraft.ts'
+import type { Place, PlaceUpdate } from '../models/place.ts'
+import { createPlace, type PlaceSaveError, updatePlace } from '../services/places.ts'
 
 /** The add flow of a place, from {@link usePlaceDraft}. */
 export type PlaceDraftControls = {
@@ -28,15 +35,28 @@ export type PlaceDraftControls = {
   goTo: (step: 'position' | 'form') => void
   /** Changes what is typed in the form. */
   edit: (fields: Partial<DraftFields>) => void
-  /** Saves the place, once its form is complete. */
+  /** Opens the form of an existing place, to change it. */
+  startEdit: (place: Place) => void
+  /** Saves the place, once its form is complete: adds it, or saves what changed. */
   save: () => void
+}
+
+/** What becomes of a place once saved, from {@link usePlaceDraft}. */
+export type PlaceDraftOutcomes = {
+  /** A new place, added. */
+  onAdded: (place: Place) => void
+  /** A place changed, as saved. */
+  onEdited: (place: Place) => void
+  /** A place being changed was deleted elsewhere meanwhile. */
+  onGone: (id: string) => void
 }
 
 /**
  * Adds a place to the user's library on the map of `country` (upper case): offered at a point, placed, named, then
- * saved; `onAdded` receives it once saved. Opening another country drops the place on its way.
+ * saved. Or changes one: its form first, its pin moved if need be, and only what changed saved. `outcomes` tells
+ * what became of it. Opening another country drops the place on its way.
  */
-export function usePlaceDraft(country: string, onAdded: (place: Place) => void): PlaceDraftControls {
+export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): PlaceDraftControls {
   const [current, setCurrent] = useState<{ country: string; draft: PlaceDraft } | null>(null)
   const draft = current?.country === country ? current.draft : null
   const [saving, setSaving] = useState(false)
@@ -45,6 +65,27 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
   const update = (next: PlaceDraft | null) => {
     setCurrent(next === null ? null : { country, draft: next })
     setError(null)
+  }
+
+  // Nothing changed: the form just closes.
+  const saveChanges = (place: Place, changes: PlaceUpdate) => {
+    if (Object.keys(changes).length === 0) {
+      update(null)
+      return
+    }
+    setSaving(true)
+    void updatePlace(place.id, changes).then((result) => {
+      setSaving(false)
+      if (result.ok) {
+        setCurrent(null)
+        outcomes.onEdited(result.place)
+      } else if (result.error === 'gone') {
+        setCurrent(null)
+        outcomes.onGone(place.id)
+      } else {
+        setError(result.error)
+      }
+    })
   }
 
   return {
@@ -67,7 +108,7 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
     },
     goTo: (step) => {
       if (draft?.step === 'position' || draft?.step === 'form') {
-        update({ step, position: draft.position, fields: draft.fields })
+        update({ ...draft, step })
       }
     },
     edit: (fields) => {
@@ -75,13 +116,24 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
         update({ ...draft, fields: { ...draft.fields, ...fields } })
       }
     },
+    startEdit: (place) =>
+      update({
+        step: 'form',
+        position: { longitude: place.longitude, latitude: place.latitude },
+        fields: fieldsOf(place),
+        editing: place,
+      }),
     save: () => {
       if (draft?.step !== 'form' || saving) {
         return
       }
-      const { position, fields } = draft
+      const { position, fields, editing } = draft
       const name = fields.name.trim()
       if (name === '' || fields.category === null) {
+        return
+      }
+      if (editing !== undefined) {
+        saveChanges(editing, placeChanges(editing, fields, position))
         return
       }
       setSaving(true)
@@ -96,7 +148,7 @@ export function usePlaceDraft(country: string, onAdded: (place: Place) => void):
         setSaving(false)
         if (result.ok) {
           setCurrent(null)
-          onAdded(result.place)
+          outcomes.onAdded(result.place)
         } else {
           setError(result.error)
         }
