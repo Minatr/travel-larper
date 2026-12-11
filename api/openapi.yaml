@@ -298,6 +298,107 @@ paths:
                 $ref: "#/components/schemas/CountryNote"
         default:
           $ref: "#/components/responses/Error"
+  /places:
+    # Parameters on each operation, not on the path: the router test reads the operations of each path.
+    get:
+      operationId: listPlaces
+      summary: Return the places of the user's library in a country, oldest first.
+      description: "Unknown country: 404."
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: country
+          in: query
+          required: true
+          description: ISO 3166-1 alpha-2 code, upper case.
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+      responses:
+        "200":
+          description: The user's places in the country; an empty list when there is none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Place"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createPlace
+      summary: Add a place to the user's library.
+      description: "Blank or too long name, unknown category or country, position out of range: invalid_place (400)."
+      tags: [places]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceInput"
+      responses:
+        "201":
+          description: The place as saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+        default:
+          $ref: "#/components/responses/Error"
+  /places/{id}:
+    patch:
+      operationId: updatePlace
+      summary: Change some fields of one of the user's places.
+      description: >-
+        A place of another user answers 404, like an unknown one. Invalid field, or a latitude without its longitude:
+        invalid_place (400).
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceUpdate"
+      responses:
+        "200":
+          description: The place as saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deletePlace
+      summary: Delete one of the user's places, from the library and so from every trip.
+      description: "A place of another user answers 404, like an unknown one."
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The place is deleted.
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     cookieAuth:
@@ -350,6 +451,7 @@ components:
             - invalid_status_transition
             - admin_account_protected
             - note_too_long
+            - invalid_place
             - not_found
             - method_not_allowed
             - request_too_large
@@ -504,6 +606,101 @@ components:
           description: The whole note, in characters (not bytes); blank deletes it.
           type: string
           maxLength: 5000
+    PlaceCategory:
+      description: >-
+        Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as
+        other.
+      type: string
+      enum: [visit, nature, food, nightlife, shopping, lodging, other]
+    Place:
+      description: A place of the user's library.
+      type: object
+      required: [id, country, name, category, mustDo, visited, latitude, longitude, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          # Same Go type as the sqlc models (oapi-codegen only).
+          x-go-type: uuid.UUID
+          x-go-type-import:
+            path: github.com/google/uuid
+        country:
+          description: ISO 3166-1 alpha-2 code of the map it is on; a distant territory keeps its country's (FR).
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/PlaceCategory"
+        mustDo:
+          description: To do absolutely, placed first by the planner; otherwise a "maybe".
+          type: boolean
+        visited:
+          type: boolean
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PlaceInput:
+      type: object
+      required: [country, name, category, latitude, longitude]
+      properties:
+        country:
+          description: ISO 3166-1 alpha-2 code of the map the place is added on.
+          type: string
+          pattern: "^[A-Z]{2}$"
+        name:
+          description: Trimmed; in characters, not bytes.
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          $ref: "#/components/schemas/PlaceCategory"
+        mustDo:
+          type: boolean
+          default: false
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+    PlaceUpdate:
+      description: Only the fields sent change. latitude and longitude go together.
+      type: object
+      properties:
+        name:
+          description: Trimmed; in characters, not bytes.
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          $ref: "#/components/schemas/PlaceCategory"
+        mustDo:
+          type: boolean
+        visited:
+          type: boolean
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
     CurrentUser:
       type: object
       required: [id, displayName, email, status, role]

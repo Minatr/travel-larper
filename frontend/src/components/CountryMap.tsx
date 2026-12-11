@@ -1,10 +1,21 @@
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import type { CountryMapData } from '../lib/countryMapData.ts'
 import type { Camera } from '../lib/mercatorCamera.ts'
 import type { Bounds } from '../lib/geo.ts'
 import { useCountryMap } from '../hooks/useCountryMap.ts'
+import { useDraftCamera } from '../hooks/useDraftCamera.ts'
+import { useDraftMarker } from '../hooks/useDraftMarker.ts'
+import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
+import { type PlaceFocus, usePlaceFocus } from '../hooks/usePlaceFocus.ts'
+import { usePlacePins } from '../hooks/usePlacePins.ts'
+import { usePlaceShortcut } from '../hooks/usePlaceShortcut.ts'
+import { placedDraft } from '../lib/placeDraft.ts'
+import type { Place } from '../models/place.ts'
+import { DraftPin } from './DraftPin.tsx'
+import { PlaceAskCard } from './PlaceDraftCards.tsx'
 
 /** Props of {@link CountryMap}. */
 type CountryMapProps = {
@@ -20,18 +31,77 @@ type CountryMapProps = {
   onFailed: () => void
   /** Called with the map's camera once set up and after each move. */
   onMove: (camera: Camera) => void
+  /** The user's places, drawn as pins; null while there are none to show (visitor, loading). */
+  places: readonly Place[] | null
+  /** The place being added: offered on a right click or a long press, then its pin dragged into place. */
+  draft: PlaceDraftControls
+  /** A place to glide to, chosen in the search bar. */
+  focus: PlaceFocus | null
+  /** The distant territory shown, or null for the mainland. */
+  area: string | null
+  /** The place whose sheet is open: its pin stands out. */
+  selectedId: string | null
+  /** Called with the id of a clicked pin, or null for a click elsewhere on the map. */
+  onSelectPlace: (id: string | null) => void
 }
 
-/** Detailed map of a country, filling its parent. */
-export function CountryMap({ name, data, view, onReady, onFailed, onMove }: CountryMapProps) {
+/** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */
+export function CountryMap({
+  name,
+  data,
+  view,
+  onReady,
+  onFailed,
+  onMove,
+  places,
+  draft,
+  focus,
+  area,
+  selectedId,
+  onSelectPlace,
+}: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
-  useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
+  const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
+  // A place being changed: its own pin leaves the map, for the turquoise one to drag.
+  const editingId = placedDraft(draft.draft)?.editing?.id ?? null
+  usePlacePins(
+    map,
+    editingId === null || places === null ? places : places.filter(({ id }) => id !== editingId),
+    selectedId,
+    onSelectPlace,
+  )
+  usePlaceShortcut(map, draft)
+  usePlaceFocus(map, focus, area)
+  const current = draft.draft
+  const placing = placedDraft(current)
+  const step = current?.step ?? null
+  useDraftCamera(map, current)
+  const pinElement = useDraftMarker(map, placing?.position ?? null, step === 'position', draft.move)
 
   return (
     <section aria-label={t('country.mapLabel', { name })} className="absolute inset-0">
       {/* Own element for the map: see the same comment in Globe.tsx. */}
       <div ref={containerRef} className="h-full w-full" />
+      {draft.draft?.step === 'asking' && (
+        <PlaceAskCard
+          point={draft.draft.point}
+          position={draft.draft.position}
+          onAdd={draft.start}
+          onClose={draft.cancel}
+        />
+      )}
+      {placing !== null &&
+        createPortal(
+          <DraftPin
+            category={placing.fields.category}
+            mustDo={placing.fields.mustDo}
+            visited={placing.editing?.visited ?? false}
+            draggable={step === 'position'}
+            enlarged={placing.editing !== undefined}
+          />,
+          pinElement,
+        )}
     </section>
   )
 }

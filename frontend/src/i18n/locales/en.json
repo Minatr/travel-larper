@@ -82,10 +82,131 @@
       "suspended": "Your account is suspended: you cannot keep notes for now."
     }
   },
+  "places": {
+    "tab": "Places",
+    "mine": "My places · {{count}}",
+    "seeAll": "See all",
+    "more_one": "and {{count}} other",
+    "more_other": "and {{count}} others",
+    "empty": {
+      "title": "Nothing here yet",
+      "text": "Add the places you don't want to miss: sights, restaurants, a friend's favorite spot… They will show up here and on the map."
+    },
+    "invite": "Log in to save your places",
+    "loading": "Loading your places…",
+    "unavailable": "Your places are unavailable right now. Try again later.",
+    "inactive": {
+      "pending": "An admin must approve your account before you can keep places.",
+      "refused": "Your account was refused: you cannot keep places.",
+      "suspended": "Your account is suspended: you cannot keep places for now."
+    },
+    "mustDo": "Must-do",
+    "visited": "visited",
+    "category": {
+      "visit": "Sight",
+      "nature": "Nature",
+      "food": "Restaurant",
+      "nightlife": "Nightlife",
+      "shopping": "Shopping",
+      "lodging": "Lodging",
+      "other": "Other"
+    }
+  },
+  "placeDraft": {
+    "pin": "New place, to drag",
+    "newPlace": "New place",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "ask": {
+      "title": "Add a place here?",
+      "yes": "Add",
+      "no": "No",
+      "north": "N",
+      "south": "S",
+      "east": "E",
+      "west": "W"
+    },
+    "position": {
+      "title": "Position",
+      "hint": "Drag the pin if needed",
+      "confirm": "Confirm the position",
+      "otherCountry": "This point is in another country: {{name}}",
+      "openNeighbor": "Open its map",
+      "neighborSoon": "Coming soon: opening a neighboring country from its map.",
+      "tooFar": "This point is too far from the country"
+    },
+    "form": {
+      "title": "Place details",
+      "name": "Name",
+      "namePlaceholder": "E.g. Joe's Diner",
+      "category": "Category",
+      "priority": "Priority",
+      "optional": "optional",
+      "add": "Add the place",
+      "saving": "Adding…",
+      "missing": {
+        "both": "The name and the category are missing.",
+        "name": "The name is missing.",
+        "category": "Choose a category."
+      },
+      "save": "Save",
+      "movePin": "Move the pin"
+    },
+    "error": {
+      "invalid": "Check the name and the category.",
+      "failed": "Not saved. Try again."
+    },
+    "added": "“{{name}}” added",
+    "editPlace": "Edit the place",
+    "edited": "Changes saved",
+    "discard": {
+      "title": "Discard this place?",
+      "editTitle": "Discard your changes?",
+      "text": "What you typed will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    },
+    "duplicate": {
+      "title": "You already have “{{name}}” here",
+      "text": "Same name, less than 1 km away.",
+      "open": "Open it",
+      "add": "Add anyway",
+      "save": "Save anyway"
+    }
+  },
+  "placeSearch": {
+    "label": "Search my places",
+    "placeholder": "Search my places",
+    "clear": "Clear",
+    "hint": "Type the name of one of your places.",
+    "none": "None of your places matches.",
+    "mine": "In my places",
+    "pick": "Place a point on the map myself",
+    "tipMouse": "Tip: right-click on the map",
+    "tipTouch": "Tip: long-press the map",
+    "pickingMouse": "Click the map where the place is",
+    "pickingTouch": "Tap the map where the place is"
+  },
+  "placeSheet": {
+    "back": "My places",
+    "visited": "Visited",
+    "deletePlace": "Delete the place",
+    "confirmTitle": "Delete “{{name}}”?",
+    "confirmText": "It leaves your library.",
+    "keep": "Keep",
+    "delete": "Delete",
+    "saveFailed": "Not saved. Try again.",
+    "deleteFailed": "Not deleted. Try again.",
+    "deleted": "“{{name}}” deleted",
+    "gone": "This place no longer exists.",
+    "edit": "Edit"
+  },
   "signInInvite": {
     "login": "Log in",
     "noAccount": "No account yet?",
-    "register": "Create one"
+    "register": "Create one",
+    "createAccount": "Create an account"
   },
   "nav": {
     "login": "Log in",

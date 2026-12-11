@@ -1,0 +1,187 @@
+import { useState } from 'react'
+
+import {
+  type DraftFields,
+  EMPTY_FIELDS,
+  fieldsOf,
+  hasInput,
+  placeChanges,
+  type PlaceDraft,
+  placedDraft,
+  type Position,
+} from '../lib/placeDraft.ts'
+import type { Place, PlaceUpdate } from '../models/place.ts'
+import { createPlace, type PlaceSaveError, updatePlace } from '../services/places.ts'
+
+/** The add flow of a place, from {@link usePlaceDraft}. */
+export type PlaceDraftControls = {
+  /** The place on its way, null when none. */
+  draft: PlaceDraft | null
+  /** True while the API saves it. */
+  saving: boolean
+  /** Why the last save failed, until the form changes. */
+  error: PlaceSaveError | null
+  /** Offers to add a place at `position`, shown at `point` on the map. */
+  ask: (position: Position, point: { x: number; y: number }) => void
+  /**
+   * Drops the place on its way, at any step; once something is typed, asks first, on its form (`discarding`). Asked,
+   * keeps it instead, as Escape closes a question.
+   */
+  cancel: () => void
+  /** True while asking whether to drop what is typed. */
+  discarding: boolean
+  /** Drops the place on its way, without asking. */
+  discard: () => void
+  /** Keeps the place on its way, once asked. */
+  keepEditing: () => void
+  /** From the offer to the position: the pin appears, to drag. */
+  start: () => void
+  /** Waits for a click on the map, where the pin will appear. */
+  pick: () => void
+  /** Puts the pin at `position`, to drag: from the offer, or from the wait for a click. */
+  placeAt: (position: Position) => void
+  /** Moves the pin. */
+  move: (position: Position) => void
+  /** From the position to the form, or back. */
+  goTo: (step: 'position' | 'form') => void
+  /** Changes what is typed in the form. */
+  edit: (fields: Partial<DraftFields>) => void
+  /** Opens the form of an existing place, to change it. */
+  startEdit: (place: Place) => void
+  /** Saves the place, once its form is complete: adds it, or saves what changed. */
+  save: () => void
+}
+
+/** What becomes of a place once saved, from {@link usePlaceDraft}. */
+export type PlaceDraftOutcomes = {
+  /** A new place, added. */
+  onAdded: (place: Place) => void
+  /** A place changed, as saved. */
+  onEdited: (place: Place) => void
+  /** A place being changed was deleted elsewhere meanwhile. */
+  onGone: (id: string) => void
+}
+
+/**
+ * Adds a place to the user's library on the map of `country` (upper case): offered at a point, placed, named, then
+ * saved. Or changes one: its form first, its pin moved if need be, and only what changed saved. `outcomes` tells
+ * what became of it. Opening another country drops the place on its way.
+ */
+export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): PlaceDraftControls {
+  const [current, setCurrent] = useState<{ country: string; draft: PlaceDraft } | null>(null)
+  const draft = current?.country === country ? current.draft : null
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<PlaceSaveError | null>(null)
+  const [discarding, setDiscarding] = useState(false)
+
+  const update = (next: PlaceDraft | null) => {
+    setCurrent(next === null ? null : { country, draft: next })
+    setError(null)
+    setDiscarding(false)
+  }
+
+  const cancel = () => {
+    const placed = placedDraft(draft)
+    if (discarding) {
+      setDiscarding(false)
+    } else if (placed === null || !hasInput(placed)) {
+      update(null)
+    } else {
+      // Asked on the form, which shows what would be lost.
+      update({ ...placed, step: 'form' })
+      setDiscarding(true)
+    }
+  }
+
+  // Nothing changed: the form just closes.
+  const saveChanges = (place: Place, changes: PlaceUpdate) => {
+    if (Object.keys(changes).length === 0) {
+      update(null)
+      return
+    }
+    setSaving(true)
+    void updatePlace(place.id, changes).then((result) => {
+      setSaving(false)
+      if (result.ok) {
+        setCurrent(null)
+        outcomes.onEdited(result.place)
+      } else if (result.error === 'gone') {
+        setCurrent(null)
+        outcomes.onGone(place.id)
+      } else {
+        setError(result.error)
+      }
+    })
+  }
+
+  return {
+    draft,
+    saving,
+    error,
+    ask: (position, point) => update({ step: 'asking', position, point }),
+    cancel,
+    discarding,
+    discard: () => update(null),
+    keepEditing: () => setDiscarding(false),
+    start: () => {
+      if (draft?.step === 'asking') {
+        update({ step: 'position', position: draft.position, fields: EMPTY_FIELDS })
+      }
+    },
+    pick: () => update({ step: 'picking' }),
+    placeAt: (position) => update({ step: 'position', position, fields: EMPTY_FIELDS }),
+    move: (position) => {
+      if (draft?.step === 'position' || draft?.step === 'form') {
+        update({ ...draft, position })
+      }
+    },
+    goTo: (step) => {
+      if (draft?.step === 'position' || draft?.step === 'form') {
+        update({ ...draft, step })
+      }
+    },
+    edit: (fields) => {
+      if (draft?.step === 'form') {
+        update({ ...draft, fields: { ...draft.fields, ...fields } })
+      }
+    },
+    startEdit: (place) =>
+      update({
+        step: 'form',
+        position: { longitude: place.longitude, latitude: place.latitude },
+        fields: fieldsOf(place),
+        editing: place,
+      }),
+    save: () => {
+      if (draft?.step !== 'form' || saving) {
+        return
+      }
+      const { position, fields, editing } = draft
+      const name = fields.name.trim()
+      if (name === '' || fields.category === null) {
+        return
+      }
+      if (editing !== undefined) {
+        saveChanges(editing, placeChanges(editing, fields, position))
+        return
+      }
+      setSaving(true)
+      void createPlace({
+        country,
+        name,
+        category: fields.category,
+        mustDo: fields.mustDo,
+        latitude: position.latitude,
+        longitude: position.longitude,
+      }).then((result) => {
+        setSaving(false)
+        if (result.ok) {
+          setCurrent(null)
+          outcomes.onAdded(result.place)
+        } else {
+          setError(result.error)
+        }
+      })
+    },
+  }
+}

@@ -15,6 +15,7 @@ import i18n from '../i18n/index.ts'
 vi.mock('maplibre-gl', () => ({
   setWorkerUrl: () => {},
   LngLatBounds: class {},
+  Marker: class {},
   MapLibreMap: class {
     on() {}
     once() {}
@@ -50,6 +51,9 @@ window.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+
+// jsdom lays nothing out, so scrolls nothing (the form's questions scroll into sight): the call does nothing.
+Element.prototype.scrollIntoView = () => {}
 
 // The tests check the default language, whatever the machine's settings.
 await i18n.changeLanguage('en')

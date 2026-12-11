@@ -16,10 +16,11 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # Database for the integration tests. Plain postgres is enough until a migration needs PostGIS.
+    # Database for the integration tests, with PostGIS (places). The postgis/postgis image is amd64 only, which the CI
+    # runners are; db/Dockerfile builds the same for arm64 machines.
     services:
       postgres:
-        image: postgres:17
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_USER: travel
           POSTGRES_PASSWORD: travel
@@ -41,8 +42,9 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           # Latest 1.27.x rather than the minimum in go.mod: patch releases carry the standard library security fixes
-          # govulncheck checks for.
+          # govulncheck checks for. check-latest: else the runner keeps the 1.27.x it already has, a release late.
           go-version: "1.27.x"
+          check-latest: true
           cache-dependency-path: backend/go.sum
       - name: Lint and format check
         uses: golangci/golangci-lint-action@v8
@@ -92,8 +94,9 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           # Latest 1.27.x rather than the minimum in go.mod: patch releases carry the standard library security fixes
-          # govulncheck checks for.
+          # govulncheck checks for. check-latest: else the runner keeps the 1.27.x it already has, a release late.
           go-version: "1.27.x"
+          check-latest: true
           cache-dependency-path: backend/go.sum
       - uses: actions/setup-node@v5
         with:

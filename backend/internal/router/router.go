@@ -55,6 +55,7 @@ type Controllers struct {
 	*controllers.SessionController
 	*controllers.CountryController
 	*controllers.CountryNoteController
+	*controllers.PlaceController
 	*controllers.TwoFactorController
 	*controllers.AccountAdminController
 }

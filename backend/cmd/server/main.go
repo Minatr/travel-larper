@@ -126,6 +126,8 @@ func buildHandler(
 	countryController := buildCountryController(catalog, apiCallRecorder, logger)
 	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
 	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
+	placeService := services.NewPlaceService(queries, catalog, config.PlaceNameMaxLength)
+	placeController := controllers.NewPlaceController(placeService, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -143,6 +145,7 @@ func buildHandler(
 		SessionController:      sessionController,
 		CountryController:      countryController,
 		CountryNoteController:  countryNoteController,
+		PlaceController:        placeController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 	}

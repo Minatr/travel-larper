@@ -57,16 +57,16 @@
 ### Lieux
 - Ajout **manuel** uniquement, aucun lieu affiché par défaut.
 - Trois façons d'ajouter : recherche par nom ou adresse (autocomplétion), lien Google Maps collé, clic sur la carte. Le **pin reste toujours déplaçable** pour confirmer la position.
-- Obligatoire : nom, position, catégorie. Optionnel : priorité (« absolument » / « peut-être »), prix estimé, horaires, notes, lien, photos, statut « visité » + note.
+- Obligatoire : nom, position, catégorie. Optionnel : « à faire absolument » (« must-do », une étoile ; sans elle, le lieu compte comme « peut-être »), prix estimé, horaires, notes, lien, photos, statut « visité » + note.
 - Horaires : simple information (OSM ou saisie), utilisée seulement pour alerter si un lieu risque d'être fermé.
-- Filtres par catégorie et par priorité.
+- Filtres par catégorie, « à faire absolument » et « masquer les lieux visités », appliqués à la liste comme à la carte.
 - **Explorer autour** : on coche des catégories et un lien ouvre Google Maps centré sur le lieu avec ces catégories autour (gratuit, sans API). Google Maps combine mal plusieurs catégories : à tester, sinon un lien par catégorie.
 
 ### Planner d'activités (à l'échelle d'une ville)
 - **Pas de planning à l'heure** (abandonné : il faudrait des durées et des horaires qu'on n'a pas).
 - L'utilisateur choisit les lieux et un **nombre d'activités par jour** ; l'algorithme forme des **groupes de lieux géographiquement proches** (un groupe = une journée).
 - **Plusieurs propositions** (2 ou 3 regroupements) à chaque requête ; l'utilisateur en choisit une puis la retouche par glisser-déposer.
-- Contraintes optionnelles : « absolument » avant « peut-être », épingler un lieu à un jour, garder deux lieux ensemble. Le nombre de jours est choisi ou calculé.
+- Contraintes optionnelles : les lieux « à faire absolument » avant les autres, épingler un lieu à un jour, garder deux lieux ensemble. Le nombre de jours est choisi ou calculé.
 - Ordre conseillé dans la journée : chemin le plus court + règle souple par catégorie (visites en journée, restos aux heures des repas, clubs en fin de soirée).
 - Moyens de transport suggérés entre deux activités (pied, transports, vélo, taxi) avec durée et coût. Préférences : modes autorisés, distance de marche maximale par jour.
 - Indicateurs par journée : distance, temps de trajet, alerte de fermeture.
@@ -111,7 +111,7 @@
 | Carte 2D | MapLibre GL + tuiles OpenFreeMap |
 | Globe | MapLibre seul d'abord (globe natif depuis la v5) ; repli : react-globe.gl |
 | Backend | Go, architecture **MVC + couche services** ; chi, sqlc, pgx |
-| Base de données | PostgreSQL 17 + PostGIS 3 : image maison `db/Dockerfile` (`postgres:17` + paquet PGDG `postgresql-17-postgis-3`), compatible amd64 et arm64. `postgis/postgis` écartée car publiée en amd64 seulement. L'extension est créée par la première migration qui en a besoin. |
+| Base de données | PostgreSQL 17 + PostGIS 3 : image maison `db/Dockerfile` (`postgres:17` + paquet PGDG `postgresql-17-postgis-3`), compatible amd64 et arm64. `postgis/postgis` écartée car publiée en amd64 seulement (la CI, en amd64, l'utilise quand même). L'extension est créée dans le schéma `public` par la migration des lieux, pour que chaque schéma la trouve (les tests en utilisent un chacun). |
 | Contrat d'API | OpenAPI (`api/openapi.yaml`), écrit **avant** le code ; types générés avec oapi-codegen (Go) et openapi-typescript (TS) |
 | Auth | Maison : argon2id + sessions côté serveur |
 | Hébergement (plus tard) | VPS ~5 €/mois (Hetzner), Docker Compose, reverse proxy à choisir (Caddy, Nginx ou Traefik) ; photos et sauvegardes sur R2 |

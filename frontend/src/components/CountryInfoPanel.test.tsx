@@ -4,7 +4,10 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
+import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
+import type { PlacesState } from '../hooks/usePlaces.ts'
 import type { AccountStatus } from '../models/auth.ts'
+import type { Place } from '../models/place.ts'
 import { CountryInfoPanel } from './CountryInfoPanel.tsx'
 
 const VISITOR: AuthState = { status: 'anonymous' }
@@ -22,7 +25,12 @@ function userWith(status: AccountStatus): AuthState {
   }
 }
 
-function renderPanel(territories: { count: number; list: ReactNode } | null = null, auth: AuthState = VISITOR) {
+function renderPanel(
+  territories: { count: number; list: ReactNode } | null = null,
+  auth: AuthState = VISITOR,
+  places: PlacesState = { kind: 'locked' },
+  sheet: PlaceSheetControls = sheetWith(null),
+) {
   return render(
     <AuthContext
       value={{
@@ -34,10 +42,45 @@ function renderPanel(territories: { count: number; list: ReactNode } | null = nu
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>
-        <CountryInfoPanel code="FR" title="France" territories={territories} />
+        <CountryInfoPanel
+          code="FR"
+          title="France"
+          places={places}
+          territories={territories}
+          sheet={sheet}
+          onEditPlace={vi.fn()}
+        />
       </MemoryRouter>
     </AuthContext>,
   )
+}
+
+function sheetWith(selected: Place | null): PlaceSheetControls {
+  return {
+    selected,
+    select: vi.fn(),
+    close: vi.fn(),
+    toggle: vi.fn(),
+    remove: vi.fn(),
+    removing: false,
+    error: null,
+  }
+}
+
+function place(name: string, fields: Partial<Place> = {}): Place {
+  return {
+    id: `id-${name}`,
+    country: 'FR',
+    name,
+    category: 'visit',
+    latitude: 48.86,
+    longitude: 2.34,
+    mustDo: false,
+    visited: false,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    ...fields,
+  }
 }
 
 const COUNTRY_INFO = {
@@ -132,21 +175,20 @@ describe('CountryInfoPanel', () => {
     expect(screen.getByRole('button', { name: 'Fold the country sheet' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('has no tabs without distant territories', async () => {
+  it('has no territories tab without distant territories', async () => {
     stubInfo({ status: 'missing' })
     renderPanel()
     await screen.findByText('No summary in English for this country yet.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Show the whole country sheet' }))
 
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Places'])
   })
 
   it('shows the distant territories in their own tab once unfolded', async () => {
     stubInfo({ status: 'missing' })
     renderPanel({ count: 5, list: <p>Passes</p> })
     await screen.findByText('No summary in English for this country yet.')
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show the whole country sheet' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Distant territories 5' }))
@@ -236,5 +278,88 @@ describe('CountryInfoPanel', () => {
     await waitFor(() =>
       expect(console.error).toHaveBeenCalledWith('country note failed to save on leaving', expect.anything()),
     )
+  })
+
+  it('invites a visitor to log in in the places tab', async () => {
+    stubInfo({ status: 'missing' })
+    renderPanel()
+    await screen.findByText('No summary in English for this country yet.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places' }))
+
+    expect(screen.getByText('Log in to save your places')).toBeInTheDocument()
+    expect(screen.queryByText('No summary in English for this country yet.')).not.toBeInTheDocument()
+  })
+
+  it('tells a pending account why it cannot keep places', async () => {
+    stubNotes()
+    renderPanel(null, userWith('pending'))
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places' }))
+
+    expect(screen.getByText('An admin must approve your account before you can keep places.')).toBeInTheDocument()
+  })
+
+  it('says when there is no place in the country yet, without a summary in the overview', async () => {
+    stubNotes()
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [] })
+    await screen.findByText('A country.')
+    expect(screen.queryByText(/My places/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 0' }))
+
+    expect(screen.getByText('Nothing here yet')).toBeInTheDocument()
+  })
+
+  it('sums up the places in the overview, must-do first, and lists them in their tab', async () => {
+    stubNotes()
+    const places = [
+      place('Canal Saint-Martin', { category: 'nature', visited: true }),
+      place('Le Comptoir', { category: 'food' }),
+      place('Louvre', { mustDo: true }),
+      place('Rex Club', { category: 'nightlife' }),
+    ]
+    renderPanel(null, userWith('active'), { kind: 'ready', places })
+
+    expect(await screen.findByText('My places · 4')).toBeInTheDocument()
+    expect(screen.getByText('Louvre, Canal Saint-Martin, Le Comptoir')).toBeInTheDocument()
+    expect(screen.getByText('and 1 other')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'See all' }))
+
+    expect(screen.getByRole('tab', { name: 'Places 4' })).toHaveAttribute('aria-selected', 'true')
+    const rows = screen.getAllByRole('listitem')
+    expect(rows.map((row) => row.querySelector('.truncate')?.textContent)).toEqual([
+      'Louvre',
+      'Canal Saint-Martin',
+      'Le Comptoir',
+      'Rex Club',
+    ])
+    expect(within(rows[0]).getByRole('img', { name: 'Must-do' })).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Nature · visited')).toBeInTheDocument()
+  })
+
+  it('opens the sheet of a place chosen in the list', async () => {
+    stubNotes()
+    const places = [place('Louvre'), place('Le Comptoir', { category: 'food' })]
+    const sheet = sheetWith(null)
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheet)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 2' }))
+    fireEvent.click(screen.getByRole('button', { name: /Le Comptoir/ }))
+
+    expect(sheet.select).toHaveBeenCalledWith('id-Le Comptoir')
+  })
+
+  it('shows the sheet of the selected place in the places tab', async () => {
+    stubNotes()
+    const louvre = place('Louvre', { mustDo: true })
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [louvre] }, sheetWith(louvre))
+
+    expect(await screen.findByRole('heading', { name: 'Louvre' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Places 1' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Must-do' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

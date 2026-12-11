@@ -30,6 +30,19 @@ type CountryNote struct {
 	UpdatedAt   time.Time
 }
 
+type Place struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	CountryCode string
+	Name        string
+	Category    string
+	MustDo      bool
+	Visited     bool
+	Location    interface{}
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Session struct {
 	ID              uuid.UUID
 	UserID          uuid.UUID

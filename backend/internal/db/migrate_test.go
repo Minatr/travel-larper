@@ -47,7 +47,9 @@ func TestMigrateUpDownUp(t *testing.T) {
 func assertUsersTable(t *testing.T, pool *pgxpool.Pool, want bool) {
 	t.Helper()
 	var exists bool
-	if err := pool.QueryRow(context.Background(), "SELECT to_regclass('users') IS NOT NULL").Scan(&exists); err != nil {
+	// In the test's own schema: public, also on the search path for PostGIS, may hold the dev database's tables.
+	query := "SELECT to_regclass(quote_ident(current_schema()) || '.users') IS NOT NULL"
+	if err := pool.QueryRow(context.Background(), query).Scan(&exists); err != nil {
 		t.Fatalf("look for the users table: %v", err)
 	}
 	if exists != want {

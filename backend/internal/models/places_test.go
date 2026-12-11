@@ -1,0 +1,91 @@
+package models_test
+
+import (
+	"context"
+	"math"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/Minatr/travel-larper/backend/internal/models"
+)
+
+// coordinatesTolerance allows for the float rounding of PostGIS, far below a millimeter.
+const coordinatesTolerance = 1e-9
+
+func TestPlaces(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	bob := createTestUser(t, queries, "bob@example.com")
+	alice := createTestUser(t, queries, "alice@example.com")
+
+	created, err := queries.CreatePlace(ctx, models.CreatePlaceParams{
+		UserID:      bob,
+		CountryCode: "FR",
+		Name:        "Fourvière",
+		Category:    "visit",
+		MustDo:      true,
+		Latitude:    45.7623,
+		Longitude:   4.8227,
+	})
+	if err != nil {
+		t.Fatalf("create place: %v", err)
+	}
+	if created.Visited || !created.MustDo || !near(created.Latitude, 45.7623) || !near(created.Longitude, 4.8227) {
+		t.Fatalf("created = %+v, want the place not visited, a must-do, at its position", created)
+	}
+
+	places, err := queries.ListPlaces(ctx, models.ListPlacesParams{UserID: bob, CountryCode: "FR"})
+	if err != nil || len(places) != 1 || places[0].ID != created.ID {
+		t.Fatalf("ListPlaces(bob, FR) = %+v, %v; want the place", places, err)
+	}
+	others := []models.ListPlacesParams{{UserID: alice, CountryCode: "FR"}, {UserID: bob, CountryCode: "IT"}}
+	for _, other := range others {
+		if places, err := queries.ListPlaces(ctx, other); err != nil || len(places) != 0 {
+			t.Fatalf("ListPlaces(%+v) = %+v, %v; want none: another user's, or another country", other, places, err)
+		}
+	}
+
+	visited, latitude, longitude := true, 45.76, 4.83
+	moved := models.UpdatePlaceParams{
+		ID:        created.ID,
+		UserID:    alice,
+		Visited:   &visited,
+		Latitude:  &latitude,
+		Longitude: &longitude,
+	}
+	if _, found, err := queries.UpdateOwnPlace(ctx, moved); err != nil || found {
+		t.Fatalf("UpdateOwnPlace() by another user = %v, %v; want not found", found, err)
+	}
+	moved.UserID = bob
+	updated, found, err := queries.UpdateOwnPlace(ctx, moved)
+	if err != nil || !found {
+		t.Fatalf("UpdateOwnPlace() = %v, %v; want the place updated", found, err)
+	}
+	if !updated.Visited || updated.Name != "Fourvière" || !updated.MustDo || !near(updated.Latitude, latitude) ||
+		!near(updated.Longitude, longitude) || updated.UpdatedAt.Before(created.UpdatedAt) {
+		t.Fatalf("updated = %+v, want visited and moved, the other fields unchanged", updated)
+	}
+
+	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: alice}); err != nil ||
+		deleted != 0 {
+		t.Fatalf("DeletePlace() by another user = %d, %v; want nothing deleted", deleted, err)
+	}
+	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: bob}); err != nil ||
+		deleted != 1 {
+		t.Fatalf("DeletePlace() = %d, %v; want the place deleted", deleted, err)
+	}
+}
+
+func createTestUser(t *testing.T, queries *models.Queries, email string) uuid.UUID {
+	t.Helper()
+	user, err := queries.CreateUser(context.Background(), models.CreateUserParams{Email: email, PasswordHash: "hash"})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	return user.ID
+}
+
+func near(got, want float64) bool {
+	return math.Abs(got-want) < coordinatesTolerance
+}

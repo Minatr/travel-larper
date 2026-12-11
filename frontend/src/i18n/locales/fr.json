@@ -82,10 +82,131 @@
       "suspended": "Ton compte est suspendu : tu ne peux pas garder de notes pour le moment."
     }
   },
+  "places": {
+    "tab": "Lieux",
+    "mine": "Mes lieux · {{count}}",
+    "seeAll": "Tout voir",
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "empty": {
+      "title": "Rien ici pour l'instant",
+      "text": "Ajoute les lieux à ne pas rater : visites, restos, l'adresse qu'un ami t'a conseillée… Ils apparaîtront ici et sur la carte."
+    },
+    "invite": "Connecte-toi pour enregistrer tes lieux",
+    "loading": "Chargement de tes lieux…",
+    "unavailable": "Tes lieux sont indisponibles pour le moment. Réessaie plus tard.",
+    "inactive": {
+      "pending": "Un admin doit valider ton compte avant que tu puisses garder des lieux.",
+      "refused": "Ton compte a été refusé : tu ne peux pas garder de lieux.",
+      "suspended": "Ton compte est suspendu : tu ne peux pas garder de lieux pour le moment."
+    },
+    "mustDo": "À faire absolument",
+    "visited": "visité",
+    "category": {
+      "visit": "Visite",
+      "nature": "Nature",
+      "food": "Restaurant",
+      "nightlife": "Sortie",
+      "shopping": "Shopping",
+      "lodging": "Logement",
+      "other": "Autre"
+    }
+  },
+  "placeDraft": {
+    "pin": "Nouveau lieu, à glisser",
+    "newPlace": "Nouveau lieu",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "ask": {
+      "title": "Ajouter un lieu ici ?",
+      "yes": "Ajouter",
+      "no": "Non",
+      "north": "N",
+      "south": "S",
+      "east": "E",
+      "west": "O"
+    },
+    "position": {
+      "title": "Position",
+      "hint": "Glisse le pin si besoin",
+      "confirm": "Valider la position",
+      "otherCountry": "Ce point est dans un autre pays : {{name}}",
+      "openNeighbor": "Ouvrir sa carte",
+      "neighborSoon": "Bientôt : ouvrir un pays voisin depuis sa carte.",
+      "tooFar": "Ce point est trop loin du pays"
+    },
+    "form": {
+      "title": "Infos du lieu",
+      "name": "Nom",
+      "namePlaceholder": "Ex. : Bouchon chez Paul",
+      "category": "Catégorie",
+      "priority": "Priorité",
+      "optional": "facultatif",
+      "add": "Ajouter le lieu",
+      "saving": "Ajout…",
+      "missing": {
+        "both": "Il manque le nom et la catégorie.",
+        "name": "Il manque le nom.",
+        "category": "Choisis une catégorie."
+      },
+      "save": "Enregistrer",
+      "movePin": "Déplacer le pin"
+    },
+    "error": {
+      "invalid": "Vérifie le nom et la catégorie.",
+      "failed": "Pas enregistré, réessaie."
+    },
+    "added": "« {{name}} » ajouté",
+    "editPlace": "Modifier le lieu",
+    "edited": "Modifications enregistrées",
+    "discard": {
+      "title": "Abandonner ce lieu ?",
+      "editTitle": "Abandonner les modifications ?",
+      "text": "Ce que tu as saisi sera perdu.",
+      "keep": "Continuer",
+      "confirm": "Abandonner"
+    },
+    "duplicate": {
+      "title": "Tu as déjà « {{name}} » ici",
+      "text": "Même nom, à moins d'un kilomètre.",
+      "open": "Ouvrir",
+      "add": "Ajouter quand même",
+      "save": "Enregistrer quand même"
+    }
+  },
+  "placeSearch": {
+    "label": "Rechercher dans mes lieux",
+    "placeholder": "Rechercher dans mes lieux",
+    "clear": "Effacer",
+    "hint": "Tape le nom d'un de tes lieux.",
+    "none": "Aucun de tes lieux ne correspond.",
+    "mine": "Dans mes lieux",
+    "pick": "Placer moi-même un point sur la carte",
+    "tipMouse": "Astuce : clic droit sur la carte",
+    "tipTouch": "Astuce : appui long sur la carte",
+    "pickingMouse": "Clique sur la carte à l'endroit du lieu",
+    "pickingTouch": "Touche la carte à l'endroit du lieu"
+  },
+  "placeSheet": {
+    "back": "Mes lieux",
+    "visited": "Visité",
+    "deletePlace": "Supprimer le lieu",
+    "confirmTitle": "Supprimer « {{name}} » ?",
+    "confirmText": "Il disparaît de ta bibliothèque.",
+    "keep": "Garder",
+    "delete": "Supprimer",
+    "saveFailed": "Pas enregistré, réessaie.",
+    "deleteFailed": "Pas supprimé, réessaie.",
+    "deleted": "« {{name}} » supprimé",
+    "gone": "Ce lieu n'existe plus.",
+    "edit": "Modifier"
+  },
   "signInInvite": {
     "login": "Se connecter",
     "noAccount": "Pas encore de compte ?",
-    "register": "En créer un"
+    "register": "En créer un",
+    "createAccount": "Créer un compte"
   },
   "nav": {
     "login": "Se connecter",

@@ -1,0 +1,77 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
+import type { Place } from '../models/place.ts'
+import { PlaceSheet, PlaceSheetHeader } from './PlaceSheet.tsx'
+
+const LOUVRE: Place = {
+  id: 'p1',
+  country: 'FR',
+  name: 'Louvre',
+  category: 'visit',
+  latitude: 48.86,
+  longitude: 2.34,
+  mustDo: true,
+  visited: false,
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+}
+
+function renderSheet(overrides: Partial<PlaceSheetControls> = {}) {
+  const sheet: PlaceSheetControls = {
+    selected: LOUVRE,
+    select: vi.fn(),
+    close: vi.fn(),
+    toggle: vi.fn(),
+    remove: vi.fn(),
+    removing: false,
+    error: null,
+    ...overrides,
+  }
+  const onEdit = vi.fn()
+  render(
+    <>
+      <PlaceSheetHeader place={LOUVRE} sheet={sheet} />
+      <PlaceSheet place={LOUVRE} sheet={sheet} onEdit={onEdit} />
+    </>,
+  )
+  return { ...sheet, onEdit }
+}
+
+describe('PlaceSheet', () => {
+  it('shows the place, and ticks "must-do" and "visited"', () => {
+    const sheet = renderSheet()
+
+    expect(screen.getByRole('heading', { name: 'Louvre' })).toBeInTheDocument()
+    expect(screen.getByText('Sight')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Must-do' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Visited' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My places' }))
+
+    expect(sheet.toggle).toHaveBeenCalledWith('mustDo')
+    expect(sheet.toggle).toHaveBeenCalledWith('visited')
+    expect(sheet.close).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(sheet.onEdit).toHaveBeenCalledWith(LOUVRE)
+  })
+
+  it('asks before deleting the place, and can keep it', () => {
+    const sheet = renderSheet()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the place' }))
+    expect(screen.getByText('Delete “Louvre”?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(sheet.remove).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the place' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(sheet.remove).toHaveBeenCalledOnce()
+  })
+
+  it('says when a change is not saved', () => {
+    renderSheet({ error: 'save' })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Try again.')
+  })
+})
