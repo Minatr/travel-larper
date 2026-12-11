@@ -128,6 +128,7 @@ func buildHandler(
 	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
 	placeService := services.NewPlaceService(queries, catalog, config.PlaceNameMaxLength)
 	placeController := controllers.NewPlaceController(placeService, logger)
+	placeSearchController := buildPlaceSearchController(queries, apiCallRecorder, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -146,6 +147,7 @@ func buildHandler(
 		CountryController:      countryController,
 		CountryNoteController:  countryNoteController,
 		PlaceController:        placeController,
+		PlaceSearchController:  placeSearchController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 	}
@@ -158,7 +160,45 @@ func buildHandler(
 		LoginRateLimitPerMinute:       cfg.LoginRateLimitPerMinute,
 		TwoFactorRateLimitPerMinute:   cfg.TwoFactorRateLimitPerMinute,
 		CountryInfoRateLimitPerMinute: config.CountryInfoRateLimitPerMinute,
+		PlaceSearchRateLimitPerMinute: config.PlaceSearchRateLimitPerMinute,
 	}), nil
+}
+
+// buildPlaceSearchController wires the search for new places: Photon, its caches and limits, and the count of its
+// calls, which the daily limit reads back.
+func buildPlaceSearchController(
+	queries *models.Queries, calls services.APICallSink, logger *slog.Logger,
+) *controllers.PlaceSearchController {
+	photon := external.NewPhoton(external.PhotonURL, external.Options{
+		Timeout:          config.ExternalRequestTimeout,
+		MinInterval:      config.PhotonMinInterval,
+		MaxWait:          config.PhotonMaxWait,
+		DefaultBackoff:   config.ExternalDefaultBackoff,
+		UserAgent:        config.ExternalUserAgent,
+		MaxResponseBytes: config.ExternalMaxResponseBytes,
+	})
+	service := services.NewPlaceSearchService(
+		photon,
+		calls,
+		queries,
+		services.PlaceSearchLimits{
+			MinQueryLength:  config.PlaceSearchMinQueryLength,
+			MaxQueryLength:  config.PlaceSearchMaxQueryLength,
+			MaxResults:      config.PlaceSearchMaxResults,
+			DailyLimit:      config.PlaceSearchDailyLimit,
+			DailyWindow:     config.PlaceSearchDailyWindow,
+			AreaDecimals:    config.PlaceSearchAreaDecimals,
+			AddressDecimals: config.PlaceAddressDecimals,
+		},
+		services.PlaceSearchCaching{
+			SearchTTL:  config.PlaceSearchCacheTTL,
+			AddressTTL: config.PlaceAddressCacheTTL,
+			StaleTTL:   config.PlaceSearchStaleTTL,
+			MaxEntries: config.PlaceSearchCacheMaxEntries,
+		},
+		logger,
+	)
+	return controllers.NewPlaceSearchController(service, logger)
 }
 
 // buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.

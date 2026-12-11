@@ -148,6 +148,7 @@ const (
 	ErrorCodeAccountSuspended        ErrorCode = "account_suspended"
 	ErrorCodeAdminAccountProtected   ErrorCode = "admin_account_protected"
 	ErrorCodeAdminRequired           ErrorCode = "admin_required"
+	ErrorCodeDailyLimit              ErrorCode = "daily_limit"
 	ErrorCodeEmailTaken              ErrorCode = "email_taken"
 	ErrorCodeInternalError           ErrorCode = "internal_error"
 	ErrorCodeInvalidBody             ErrorCode = "invalid_body"
@@ -165,6 +166,7 @@ const (
 	ErrorCodePasswordTooShort        ErrorCode = "password_too_short"
 	ErrorCodeRateLimited             ErrorCode = "rate_limited"
 	ErrorCodeRequestTooLarge         ErrorCode = "request_too_large"
+	ErrorCodeSearchUnavailable       ErrorCode = "search_unavailable"
 	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
 	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
 	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
@@ -182,6 +184,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAdminAccountProtected:
 		return true
 	case ErrorCodeAdminRequired:
+		return true
+	case ErrorCodeDailyLimit:
 		return true
 	case ErrorCodeEmailTaken:
 		return true
@@ -216,6 +220,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeRateLimited:
 		return true
 	case ErrorCodeRequestTooLarge:
+		return true
+	case ErrorCodeSearchUnavailable:
 		return true
 	case ErrorCodeTwoFactorNotEnrolled:
 		return true
@@ -318,6 +324,24 @@ func (e UpdateAccountStatusRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for PlaceLanguage.
+const (
+	PlaceLanguageEn PlaceLanguage = "en"
+	PlaceLanguageFr PlaceLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the PlaceLanguage enum.
+func (e PlaceLanguage) Valid() bool {
+	switch e {
+	case PlaceLanguageEn:
+		return true
+	case PlaceLanguageFr:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetCountryInfoParamsLang.
 const (
 	GetCountryInfoParamsLangEn GetCountryInfoParamsLang = "en"
@@ -330,6 +354,42 @@ func (e GetCountryInfoParamsLang) Valid() bool {
 	case GetCountryInfoParamsLangEn:
 		return true
 	case GetCountryInfoParamsLangFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPlaceAddressParamsLang.
+const (
+	GetPlaceAddressParamsLangEn GetPlaceAddressParamsLang = "en"
+	GetPlaceAddressParamsLangFr GetPlaceAddressParamsLang = "fr"
+)
+
+// Valid indicates whether the value is a known member of the GetPlaceAddressParamsLang enum.
+func (e GetPlaceAddressParamsLang) Valid() bool {
+	switch e {
+	case GetPlaceAddressParamsLangEn:
+		return true
+	case GetPlaceAddressParamsLangFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchPlacesParamsLang.
+const (
+	SearchPlacesParamsLangEn SearchPlacesParamsLang = "en"
+	SearchPlacesParamsLangFr SearchPlacesParamsLang = "fr"
+)
+
+// Valid indicates whether the value is a known member of the SearchPlacesParamsLang enum.
+func (e SearchPlacesParamsLang) Valid() bool {
+	switch e {
+	case SearchPlacesParamsLangEn:
+		return true
+	case SearchPlacesParamsLangFr:
 		return true
 	default:
 		return false
@@ -443,6 +503,21 @@ type Error struct {
 // ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
 type ErrorCode string
 
+// FoundPlace A place found in OpenStreetMap, not saved yet.
+type FoundPlace struct {
+	// Address Street and town, as far as known (« rue de Rivoli, Paris »); missing when unknown.
+	Address *string `json:"address,omitempty"`
+
+	// Category Guessed from its OpenStreetMap type; missing when the type means none.
+	Category *PlaceCategory `json:"category,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code from OpenStreetMap, upper case; a distant territory may have its own (GP).
+	Country   string  `json:"country"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Name      string  `json:"name"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Database HealthDatabase `json:"database"`
@@ -478,6 +553,12 @@ type Place struct {
 	Name      string    `json:"name"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Visited   bool      `json:"visited"`
+}
+
+// PlaceAddress defines model for PlaceAddress.
+type PlaceAddress struct {
+	// Label Street and town, as far as known (« rue Mercière, Lyon »).
+	Label *string `json:"label,omitempty"`
 }
 
 // PlaceCategory Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
@@ -533,6 +614,15 @@ type UpdateAccountStatusRequest struct {
 // UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
 type UpdateAccountStatusRequestStatus string
 
+// Latitude defines model for Latitude.
+type Latitude = float64
+
+// Longitude defines model for Longitude.
+type Longitude = float64
+
+// PlaceLanguage defines model for PlaceLanguage.
+type PlaceLanguage string
+
 // ListAdminAccountsParams defines parameters for ListAdminAccounts.
 type ListAdminAccountsParams struct {
 	// Status Only the accounts with this status.
@@ -556,6 +646,39 @@ type ListPlacesParams struct {
 	// Country ISO 3166-1 alpha-2 code, upper case.
 	Country string `form:"country" json:"country"`
 }
+
+// GetPlaceAddressParams defines parameters for GetPlaceAddress.
+type GetPlaceAddressParams struct {
+	// Lat Latitude, in degrees.
+	Lat Latitude `form:"lat" json:"lat"`
+
+	// Lon Longitude, in degrees.
+	Lon Longitude `form:"lon" json:"lon"`
+
+	// Lang Language of the names and addresses, where OpenStreetMap has them.
+	Lang GetPlaceAddressParamsLang `form:"lang" json:"lang"`
+}
+
+// GetPlaceAddressParamsLang defines parameters for GetPlaceAddress.
+type GetPlaceAddressParamsLang string
+
+// SearchPlacesParams defines parameters for SearchPlaces.
+type SearchPlacesParams struct {
+	// Q Name or address, as typed; trimmed.
+	Q string `form:"q" json:"q"`
+
+	// Lat Latitude, in degrees.
+	Lat Latitude `form:"lat" json:"lat"`
+
+	// Lon Longitude, in degrees.
+	Lon Longitude `form:"lon" json:"lon"`
+
+	// Lang Language of the names and addresses, where OpenStreetMap has them.
+	Lang SearchPlacesParamsLang `form:"lang" json:"lang"`
+}
+
+// SearchPlacesParamsLang defines parameters for SearchPlaces.
+type SearchPlacesParamsLang string
 
 // UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
 type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
@@ -625,6 +748,12 @@ type ServerInterface interface {
 	// CreatePlace Add a place to the user's library.
 	// (POST /places)
 	CreatePlace(w http.ResponseWriter, r *http.Request)
+	// GetPlaceAddress Return the approximate address of a point (Photon, cached).
+	// (GET /places/address)
+	GetPlaceAddress(w http.ResponseWriter, r *http.Request, params GetPlaceAddressParams)
+	// SearchPlaces Find new places by name or address, nearest to the map's center first (Photon, cached).
+	// (GET /places/search)
+	SearchPlaces(w http.ResponseWriter, r *http.Request, params SearchPlacesParams)
 	// DeletePlace Delete one of the user's places, from the library and so from every trip.
 	// (DELETE /places/{id})
 	DeletePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -718,6 +847,18 @@ func (_ Unimplemented) ListPlaces(w http.ResponseWriter, r *http.Request, params
 // CreatePlace Add a place to the user's library.
 // (POST /places)
 func (_ Unimplemented) CreatePlace(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPlaceAddress Return the approximate address of a point (Photon, cached).
+// (GET /places/address)
+func (_ Unimplemented) GetPlaceAddress(w http.ResponseWriter, r *http.Request, params GetPlaceAddressParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchPlaces Find new places by name or address, nearest to the map's center first (Photon, cached).
+// (GET /places/search)
+func (_ Unimplemented) SearchPlaces(w http.ResponseWriter, r *http.Request, params SearchPlacesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1065,6 +1206,137 @@ func (siw *ServerInterfaceWrapper) CreatePlace(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlaceAddress operation middleware
+func (siw *ServerInterfaceWrapper) GetPlaceAddress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPlaceAddressParams
+
+	// ------------- Required query parameter "lat" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lon" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lon", r.URL.Query(), &params.Lon, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lon"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lon", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlaceAddress(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchPlaces operation middleware
+func (siw *ServerInterfaceWrapper) SearchPlaces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchPlacesParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lat" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lon" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lon", r.URL.Query(), &params.Lon, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lon"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lon", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchPlaces(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeletePlace operation middleware
 func (siw *ServerInterfaceWrapper) DeletePlace(w http.ResponseWriter, r *http.Request) {
 
@@ -1271,6 +1543,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/places", wrapper.CreatePlace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/places/search", wrapper.SearchPlaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/places/address", wrapper.GetPlaceAddress)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/places/{id}", wrapper.DeletePlace)

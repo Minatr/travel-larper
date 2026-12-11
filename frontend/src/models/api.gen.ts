@@ -231,6 +231,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find new places by name or address, nearest to the map's center first (Photon, cached).
+         * @description Searches OpenStreetMap through Photon, in every country: the app tells those of the map's country from the others. Query shorter than 3 or longer than 100 characters, position out of range: invalid_parameter (400). Photon down or busy: search_unavailable (503). Too many searches in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+         */
+        get: operations["searchPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return the approximate address of a point (Photon, cached).
+         * @description Position out of range: invalid_parameter (400). Photon down or busy: search_unavailable (503). Too many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+         */
+        get: operations["getPlaceAddress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/places/{id}": {
         parameters: {
             query?: never;
@@ -264,7 +304,7 @@ export interface components {
              * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "search_unavailable" | "daily_limit" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -373,6 +413,24 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description A place found in OpenStreetMap, not saved yet. */
+        FoundPlace: {
+            name: string;
+            /** @description Street and town, as far as known (« rue de Rivoli, Paris »); missing when unknown. */
+            address?: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** @description ISO 3166-1 alpha-2 code from OpenStreetMap, upper case; a distant territory may have its own (GP). */
+            country: string;
+            /** @description Guessed from its OpenStreetMap type; missing when the type means none. */
+            category?: components["schemas"]["PlaceCategory"];
+        };
+        PlaceAddress: {
+            /** @description Street and town, as far as known (« rue Mercière, Lyon »). */
+            label?: string;
+        };
         PlaceInput: {
             /** @description ISO 3166-1 alpha-2 code of the map the place is added on. */
             country: string;
@@ -428,7 +486,14 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Latitude, in degrees. */
+        Latitude: number;
+        /** @description Longitude, in degrees. */
+        Longitude: number;
+        /** @description Language of the names and addresses, where OpenStreetMap has them. */
+        PlaceLanguage: "en" | "fr";
+    };
     requestBodies: never;
     headers: {
         /** @description The session cookie (HttpOnly, SameSite=Lax, Secure in production). */
@@ -784,6 +849,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    searchPlaces: {
+        parameters: {
+            query: {
+                /** @description Name or address, as typed; trimmed. */
+                q: string;
+                /** @description Latitude, in degrees. */
+                lat: components["parameters"]["Latitude"];
+                /** @description Longitude, in degrees. */
+                lon: components["parameters"]["Longitude"];
+                /** @description Language of the names and addresses, where OpenStreetMap has them. */
+                lang: components["parameters"]["PlaceLanguage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 10 places; an empty list when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlace"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPlaceAddress: {
+        parameters: {
+            query: {
+                /** @description Latitude, in degrees. */
+                lat: components["parameters"]["Latitude"];
+                /** @description Longitude, in degrees. */
+                lon: components["parameters"]["Longitude"];
+                /** @description Language of the names and addresses, where OpenStreetMap has them. */
+                lang: components["parameters"]["PlaceLanguage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address, missing when nothing is known around the point (at sea). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAddress"];
                 };
             };
             default: components["responses"]["Error"];

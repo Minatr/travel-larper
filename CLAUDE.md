@@ -204,6 +204,7 @@ travel-larper/
 - Pas de nombre ou de chaîne « magique » : les extraire en constantes nommées.
 - **Valeurs de réglage regroupées** (délais, limites, tailles) : côté backend, elles vivent dans `internal/config` (valeur par défaut en constante, surchargeable par variable d'environnement si utile), pas dans le code qui les utilise. Quand un fichier de constantes grossit, le découper par thème (ex. `config/server.go`, `config/limits.go`).
 - Ne pas ajouter de dépendance sans raison : la justifier dans la PR.
+- **Suivre les ressources** : un ticket qui ajoute un cache en mémoire, une table ou des fichiers (statiques, photos) met à jour `docs/ressources.md` (où, borne, taille au pire), pour dimensionner le serveur au déploiement sans surprise.
 
 ### Commentaires
 - **Tout ce qui est exporté est commenté** : en Go, le commentaire commence par le nom de l'élément (`// TripService manages…`), comme l'impose la règle `exported` de revive ; en TypeScript, JSDoc sur les fonctions, hooks, composants et types exportés.

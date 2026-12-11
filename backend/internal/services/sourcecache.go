@@ -16,13 +16,15 @@ var errSourcePaused = errors.New("source paused after a rate limit")
 // again, but still served up to staleTTL if the source fails. After a 429, the source is left alone for as long as it
 // asked. Simultaneous requests for one key share a single fetch; different keys never wait for each other (the source
 // is paced anyway: external.Options). A caller who gives up does not stop the fetch, which still fills the cache for
-// the next ones. Its size is bounded by its keys: the countries times the languages.
+// the next ones. Its size is bounded by its keys (the countries times the languages), or by maxEntries when the keys
+// are free text: past it, the oldest answer goes.
 type sourceCache[V any] struct {
 	mu          sync.Mutex
 	entries     map[string]cacheEntry[V]
 	inFlight    map[string]*fetchCall[V]
 	ttl         time.Duration
 	staleTTL    time.Duration
+	maxEntries  int
 	pausedUntil time.Time
 	now         func() time.Time
 }
@@ -47,6 +49,12 @@ func newSourceCache[V any](ttl, staleTTL time.Duration, now func() time.Time) *s
 		staleTTL: staleTTL,
 		now:      now,
 	}
+}
+
+// withMaxEntries bounds the cache to maxEntries answers, for keys typed by the users.
+func (c *sourceCache[V]) withMaxEntries(maxEntries int) *sourceCache[V] {
+	c.maxEntries = maxEntries
+	return c
 }
 
 // get returns the answer for key: cached while fresh, fetched otherwise. When fetch fails, or ctx ends first, an answer
@@ -103,6 +111,7 @@ func (c *sourceCache[V]) run(
 	var rateLimited *external.RateLimitedError
 	switch {
 	case err == nil:
+		c.makeRoomLocked(key)
 		c.entries[key] = cacheEntry[V]{value: value, fetchedAt: c.now()}
 	case errors.As(err, &rateLimited):
 		c.pausedUntil = c.now().Add(rateLimited.RetryAfter)
@@ -110,6 +119,21 @@ func (c *sourceCache[V]) run(
 	call.value, call.err = value, err
 	c.mu.Unlock()
 	close(call.done)
+}
+
+// makeRoomLocked drops the oldest answer when a new key would go past maxEntries. Linear in the entries, a few
+// thousand at most: cheaper than a second index for a call that already waited for a service.
+func (c *sourceCache[V]) makeRoomLocked(key string) {
+	if _, found := c.entries[key]; found || c.maxEntries <= 0 || len(c.entries) < c.maxEntries {
+		return
+	}
+	oldestKey, oldest := "", time.Time{}
+	for entryKey, entry := range c.entries {
+		if oldestKey == "" || entry.fetchedAt.Before(oldest) {
+			oldestKey, oldest = entryKey, entry.fetchedAt
+		}
+	}
+	delete(c.entries, oldestKey)
 }
 
 func (c *sourceCache[V]) lookupLocked(key string, maxAge time.Duration) (V, bool) {

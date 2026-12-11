@@ -7,9 +7,30 @@ package models
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const countUserAPICallsSince = `-- name: CountUserAPICallsSince :one
+SELECT count(*) FROM api_calls
+WHERE user_id = $1 AND service = $2 AND outcome <> 'cache_hit'
+  AND created_at >= $3
+`
+
+type CountUserAPICallsSinceParams struct {
+	UserID  *uuid.UUID
+	Service string
+	Since   time.Time
+}
+
+// The calls an account made to a service since a time, not those its cache answered: for its daily limit.
+func (q *Queries) CountUserAPICallsSince(ctx context.Context, arg CountUserAPICallsSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUserAPICallsSince, arg.UserID, arg.Service, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createAPICall = `-- name: CreateAPICall :exec
 INSERT INTO api_calls (service, user_id, outcome, error_kind, http_status, duration_ms)

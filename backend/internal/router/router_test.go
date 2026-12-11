@@ -19,6 +19,7 @@ import (
 
 	"github.com/Minatr/travel-larper/backend/internal/api"
 	"github.com/Minatr/travel-larper/backend/internal/controllers"
+	"github.com/Minatr/travel-larper/backend/internal/external"
 	"github.com/Minatr/travel-larper/backend/internal/middleware"
 	"github.com/Minatr/travel-larper/backend/internal/services"
 )
@@ -76,6 +77,7 @@ var testOptions = Options{
 	LoginRateLimitPerMinute:       1000,
 	TwoFactorRateLimitPerMinute:   1000,
 	CountryInfoRateLimitPerMinute: 1000,
+	PlaceSearchRateLimitPerMinute: 1000,
 }
 
 func discardLogger() *slog.Logger {
@@ -149,6 +151,20 @@ func TestRoutes(t *testing.T) {
 			name:          "places without a session",
 			method:        http.MethodGet,
 			path:          "/api/places?country=FR",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
+			name:          "place search without a session",
+			method:        http.MethodGet,
+			path:          "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
+			name:          "place address without a session",
+			method:        http.MethodGet,
+			path:          "/api/places/address?lat=48.86&lon=2.34&lang=fr",
 			wantStatus:    http.StatusUnauthorized,
 			wantErrorCode: api.ErrorCodeUnauthorized,
 		},
@@ -312,6 +328,60 @@ func TestRoutesLimitCountryInfo(t *testing.T) {
 	}
 }
 
+// accountAuthenticator authenticates every request as the same active account.
+type accountAuthenticator struct{ id uuid.UUID }
+
+func (a accountAuthenticator) Authenticate(context.Context, string) (services.Session, error) {
+	return services.Session{
+		Token:     "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+		User:      services.SessionUser{ID: a.id, Email: "bob@example.com", Status: services.AccountActive},
+	}, nil
+}
+
+// emptyPlaceFinder finds nothing, without calling anyone.
+type emptyPlaceFinder struct{}
+
+func (emptyPlaceFinder) Search(
+	context.Context, uuid.UUID, string, external.Position, string,
+) ([]services.FoundPlace, error) {
+	return nil, nil
+}
+
+func (emptyPlaceFinder) Address(context.Context, uuid.UUID, external.Position, string) (string, error) {
+	return "", nil
+}
+
+// The search and the address share one limit per account: past it, they answer 429.
+func TestRoutesLimitPlaceSearchPerAccount(t *testing.T) {
+	options := testOptions
+	options.PlaceSearchRateLimitPerMinute = 2
+	finder := controllers.NewPlaceSearchController(emptyPlaceFinder{}, discardLogger())
+	handler := Routes(
+		Controllers{PlaceSearchController: finder}, accountAuthenticator{id: uuid.New()}, discardLogger(), options,
+	)
+	send := func(path string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.Header.Set("Cookie", "session=token")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+	search := "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr"
+	address := "/api/places/address?lat=48.86&lon=2.34&lang=fr"
+
+	for _, path := range []string{search, address} {
+		if recorder := send(path); recorder.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want %d", path, recorder.Code, http.StatusOK)
+		}
+	}
+	recorder := send(search)
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("search over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+}
+
 // TestPublicRoutesMatchTheContract keeps publicRoutes and openapi.yaml in
 // step: a route is public exactly when the contract declares no `security`.
 func TestPublicRoutesMatchTheContract(t *testing.T) {
@@ -387,6 +457,8 @@ func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
 		{http.MethodPost, "/api/places", `{"country":"FR","name":"Fourvière","category":"visit"}`},
 		{http.MethodPatch, placePath, `{"visited":true}`},
 		{http.MethodDelete, placePath, ""},
+		{http.MethodGet, "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr", ""},
+		{http.MethodGet, "/api/places/address?lat=48.86&lon=2.34&lang=fr", ""},
 	}
 
 	for _, req := range requests {

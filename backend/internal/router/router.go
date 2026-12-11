@@ -26,6 +26,8 @@ const (
 	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
 	unblockAccountRoute  = basePath + "/admin/users/{id}/unblock"
 	countryInfoRoute     = basePath + "/countries/{code}"
+	placeSearchRoute     = basePath + "/places/search"
+	placeAddressRoute    = basePath + "/places/address"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -56,6 +58,7 @@ type Controllers struct {
 	*controllers.CountryController
 	*controllers.CountryNoteController
 	*controllers.PlaceController
+	*controllers.PlaceSearchController
 	*controllers.TwoFactorController
 	*controllers.AccountAdminController
 }
@@ -78,6 +81,9 @@ type Options struct {
 	TwoFactorRateLimitPerMinute int
 	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
 	CountryInfoRateLimitPerMinute int
+	// PlaceSearchRateLimitPerMinute is per account, for the search for new places and the address together: both call
+	// Photon.
+	PlaceSearchRateLimitPerMinute int
 }
 
 // Routes builds the HTTP handler that maps every route of openapi.yaml to its controller method.
@@ -108,9 +114,15 @@ func Routes(
 	return api.HandlerWithOptions(handlers, api.ChiServerOptions{
 		BaseURL:    basePath,
 		BaseRouter: router,
-		// Applied in reverse order: the rate limits run first, then the session check, the account status check and the
-		// admin check.
+		// Applied in reverse order: the rate limits by IP run first, then the session check, the account status
+		// check, the admin check and the rate limits by account.
 		Middlewares: []api.MiddlewareFunc{
+			middleware.UserRateLimit(
+				[]string{placeSearchRoute, placeAddressRoute},
+				options.PlaceSearchRateLimitPerMinute,
+				time.Minute,
+				logger,
+			),
 			middleware.RequireAdmin(adminRoutePrefix, logger),
 			middleware.RequireActiveAccount(publicRoutes, anyStatusRoutes, logger),
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
