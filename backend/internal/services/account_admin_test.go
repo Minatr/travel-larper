@@ -349,10 +349,6 @@ func TestAccountServiceListRejectsAnInvalidSearch(t *testing.T) {
 	}
 }
 
-func ptr(value string) *string {
-	return &value
-}
-
 func TestAccountServiceListRejectsAnInvalidCursor(t *testing.T) {
 	id := uuid.New().String()
 

@@ -21,6 +21,7 @@ const API_ERROR_CODES: Record<ApiErrorCode, true> = {
   invalid_status_transition: true,
   admin_account_protected: true,
   note_too_long: true,
+  invalid_place: true,
   not_found: true,
   method_not_allowed: true,
   request_too_large: true,

@@ -1,0 +1,271 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { Place } from '../models/place.ts'
+import { usePlaceDraft } from './usePlaceDraft.ts'
+
+const PARIS = { longitude: 2.34, latitude: 48.86 }
+const LOUVRE = { longitude: 2.3376, latitude: 48.8606 }
+
+function renderDraft(country = 'FR') {
+  const outcomes = {
+    onAdded: vi.fn<(place: Place) => void>(),
+    onEdited: vi.fn<(place: Place) => void>(),
+    onGone: vi.fn<(id: string) => void>(),
+  }
+  const hook = renderHook(({ code }) => usePlaceDraft(code, outcomes), { initialProps: { code: country } })
+  return { ...hook, ...outcomes }
+}
+
+// Offers a place at PARIS, then goes through to its form.
+function openForm(result: ReturnType<typeof renderDraft>['result']) {
+  act(() => result.current.ask(PARIS, { x: 100, y: 200 }))
+  act(() => result.current.start())
+  act(() => result.current.move(LOUVRE))
+  act(() => result.current.goTo('form'))
+}
+
+describe('usePlaceDraft', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('goes from the offer to the position, then to the form, keeping the pin where it was dropped', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.ask(PARIS, { x: 100, y: 200 }))
+    expect(result.current.draft).toEqual({ step: 'asking', position: PARIS, point: { x: 100, y: 200 } })
+
+    openForm(result)
+    act(() => result.current.edit({ name: 'Louvre' }))
+    act(() => result.current.goTo('position'))
+
+    expect(result.current.draft).toEqual({
+      step: 'position',
+      position: LOUVRE,
+      fields: { name: 'Louvre', category: null, mustDo: false },
+    })
+  })
+
+  it('saves a complete place and passes it on', async () => {
+    const saved = { id: 'p1', name: 'Louvre' } as Place
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(saved, { status: 201 }))),
+    )
+    const { result, onAdded } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: '  Louvre ', category: 'visit', mustDo: true }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(saved))
+    expect(result.current.draft).toBeNull()
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({
+      country: 'FR',
+      name: 'Louvre',
+      category: 'visit',
+      mustDo: true,
+      ...LOUVRE,
+    })
+  })
+
+  it('saves nothing while the form lacks its name or its category', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    const { result } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: 'Louvre' }))
+
+    act(() => result.current.save())
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the form and says why when the place is not saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 500 }))),
+    )
+    const { result, onAdded } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: 'Louvre', category: 'visit' }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(result.current.error).toBe('failed'))
+    expect(result.current.draft?.step).toBe('form')
+    expect(onAdded).not.toHaveBeenCalled()
+  })
+
+  it('drops the place on its way when another country opens', () => {
+    const { result, rerender } = renderDraft()
+    openForm(result)
+
+    rerender({ code: 'ES' })
+
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('drops an empty form at once', () => {
+    const { result } = renderDraft()
+    openForm(result)
+
+    act(() => result.current.cancel())
+
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('asks before dropping what is typed, on the form, even from the position', () => {
+    const { result } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: 'Louvre' }))
+    act(() => result.current.goTo('position'))
+
+    act(() => result.current.cancel())
+    expect(result.current.discarding).toBe(true)
+    expect(result.current.draft?.step).toBe('form')
+
+    // Escape, asked: the question closes, the place stays.
+    act(() => result.current.cancel())
+    expect(result.current.discarding).toBe(false)
+
+    act(() => result.current.cancel())
+    act(() => result.current.keepEditing())
+    expect(result.current.discarding).toBe(false)
+    expect(result.current.draft).not.toBeNull()
+
+    act(() => result.current.cancel())
+    act(() => result.current.discard())
+    expect(result.current.draft).toBeNull()
+    expect(result.current.discarding).toBe(false)
+  })
+})
+
+describe('usePlaceDraft, waiting for a point', () => {
+  it('puts the pin where the map is clicked, with an empty form', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.pick())
+    expect(result.current.draft).toEqual({ step: 'picking' })
+    act(() => result.current.placeAt(LOUVRE))
+
+    expect(result.current.draft).toEqual({
+      step: 'position',
+      position: LOUVRE,
+      fields: { name: '', category: null, mustDo: false },
+    })
+  })
+})
+
+describe('usePlaceDraft, changing a place', () => {
+  const LOUVRE_PLACE: Place = {
+    id: 'p1',
+    country: 'FR',
+    name: 'Louvre',
+    category: 'visit',
+    mustDo: false,
+    visited: false,
+    ...LOUVRE,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('opens its form filled in, and goes from it to its position and back', () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    expect(result.current.draft).toEqual({
+      step: 'form',
+      position: LOUVRE,
+      fields: { name: 'Louvre', category: 'visit', mustDo: false },
+      editing: LOUVRE_PLACE,
+    })
+    act(() => result.current.goTo('position'))
+    act(() => result.current.move(PARIS))
+    act(() => result.current.goTo('form'))
+
+    expect(result.current.draft).toMatchObject({ step: 'form', position: PARIS, editing: LOUVRE_PLACE })
+  })
+
+  it('saves only what changed', async () => {
+    const saved = { ...LOUVRE_PLACE, mustDo: true }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(saved))),
+    )
+    const { result, onEdited } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ mustDo: true }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(onEdited).toHaveBeenCalledWith(saved))
+    expect(fetch).toHaveBeenCalledWith('/api/places/p1', expect.objectContaining({ body: '{"mustDo":true}' }))
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('just closes an untouched form', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    const { result, onEdited } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+
+    act(() => result.current.save())
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(onEdited).not.toHaveBeenCalled()
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('closes at once while nothing changed, and asks once something did', () => {
+    const { result } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.cancel())
+    expect(result.current.draft).toBeNull()
+
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.goTo('position'))
+    act(() => result.current.move(PARIS))
+    act(() => result.current.cancel())
+
+    expect(result.current.discarding).toBe(true)
+  })
+
+  it('says when the place was deleted elsewhere meanwhile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    const { result, onGone } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ name: 'Musée du Louvre' }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(onGone).toHaveBeenCalledWith('p1'))
+    expect(result.current.draft).toBeNull()
+  })
+
+  it('keeps the form and says why when the changes are refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ code: 'invalid_place', message: '' }, { status: 400 }))),
+    )
+    const { result } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+    act(() => result.current.edit({ name: 'Musée du Louvre' }))
+
+    act(() => result.current.save())
+
+    await waitFor(() => expect(result.current.error).toBe('invalid'))
+    expect(result.current.draft?.step).toBe('form')
+  })
+})

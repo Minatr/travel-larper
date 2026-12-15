@@ -146,6 +146,13 @@ func TestRoutes(t *testing.T) {
 			wantErrorCode: api.ErrorCodeUnauthorized,
 		},
 		{
+			name:          "places without a session",
+			method:        http.MethodGet,
+			path:          "/api/places?country=FR",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
 			name:          "country fact sheet without its language",
 			method:        http.MethodGet,
 			path:          "/api/countries/FR",
@@ -366,6 +373,31 @@ func TestRoutesRefuseCountryNotesToAPendingAccount(t *testing.T) {
 
 		if recorder.Code != http.StatusForbidden {
 			t.Fatalf("%s: status = %d, want %d", method, recorder.Code, http.StatusForbidden)
+		}
+		assertErrorCode(t, recorder, api.ErrorCodeAccountPending)
+	}
+}
+
+// A pending account reaches none of the place routes: RequireActiveAccount answers before the controller.
+func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
+	handler := Routes(Controllers{}, pendingAuthenticator{}, discardLogger(), testOptions)
+	placePath := "/api/places/" + uuid.NewString()
+	requests := []struct{ method, path, body string }{
+		{http.MethodGet, "/api/places?country=FR", ""},
+		{http.MethodPost, "/api/places", `{"country":"FR","name":"Fourvière","category":"visit"}`},
+		{http.MethodPatch, placePath, `{"visited":true}`},
+		{http.MethodDelete, placePath, ""},
+	}
+
+	for _, req := range requests {
+		request := httptest.NewRequest(req.method, req.path, strings.NewReader(req.body))
+		request.Header.Set("Cookie", "session=token")
+		recorder := httptest.NewRecorder()
+
+		handler.ServeHTTP(recorder, request)
+
+		if recorder.Code != http.StatusForbidden {
+			t.Fatalf("%s %s: status = %d, want %d", req.method, req.path, recorder.Code, http.StatusForbidden)
 		}
 		assertErrorCode(t, recorder, api.ErrorCodeAccountPending)
 	}

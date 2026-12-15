@@ -1,0 +1,52 @@
+import type { Bounds } from './geo.ts'
+import { FULL_TURN_DEGREES } from './geo.ts'
+import type { Position } from './placeDraft.ts'
+
+/** Most places listed under the search bar: past that, typing one more letter narrows them. */
+export const MAX_FOUND_PLACES = 8
+
+/** `text` as the search compares it: lower case, without accents ("Église" → "eglise"). */
+export function searchable(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
+
+/**
+ * The places whose name holds `query`, whatever the case and the accents: those whose name starts with it first, then
+ * the others, each group in the list's order; 8 at most. None for a blank query.
+ */
+export function placesMatching<T extends { name: string }>(places: readonly T[], query: string): T[] {
+  const wanted = searchable(query.trim())
+  if (wanted === '') {
+    return []
+  }
+  const starting: T[] = []
+  const containing: T[] = []
+  for (const place of places) {
+    const name = searchable(place.name)
+    if (name.startsWith(wanted)) {
+      starting.push(place)
+    } else if (name.includes(wanted)) {
+      containing.push(place)
+    }
+  }
+  return [...starting, ...containing].slice(0, MAX_FOUND_PLACES)
+}
+
+/**
+ * Which part of the country's map holds `position`: the id of the distant territory whose frame holds it, or null for
+ * the mainland.
+ */
+export function areaOf(insets: readonly { id: string; bounds: Bounds }[], position: Position): string | null {
+  const { longitude, latitude } = position
+  const found = insets.find(({ bounds: [west, south, east, north] }) => {
+    if (latitude < south || latitude > north) {
+      return false
+    }
+    // A frame across the antimeridian runs past 180°: the point is tried there too.
+    return [longitude, longitude + FULL_TURN_DEGREES].some((value) => value >= west && value <= east)
+  })
+  return found?.id ?? null
+}

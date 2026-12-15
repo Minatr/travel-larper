@@ -16,6 +16,7 @@ const user: CurrentUser = {
 }
 
 const FRANCE_MAP_URL = '/geo/maps/FR.json'
+const PLACES_URL = '/api/places'
 const overFrance: AuthLinkState = { over: { code: 'FR', territory: null } }
 
 // The country page of France, drawn by GlobePage. The test countries file is empty, so the page says it does not
@@ -94,6 +95,11 @@ describe('a tag over a country page', () => {
 
   it('logs in back onto the country page, still the same', async () => {
     const fetchMock = stubFetch(Response.json(user))
+    // Logged in, the page asks for the user's places in France: none.
+    const answer = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url: string) =>
+      url.startsWith(PLACES_URL) || answer === undefined ? Promise.resolve(Response.json([])) : answer(url),
+    )
     const router = renderAt('/countries/FR', {
       pathname: '/login',
       search: '?redirect=%2Fcountries%2FFR',

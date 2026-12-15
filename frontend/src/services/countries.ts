@@ -1,3 +1,5 @@
+import type { Feature, MultiPolygon } from 'geojson'
+
 import type { Countries, CountryInfo, CountryInfoLanguage, CountryMapFile } from '../models/country.ts'
 
 /** Served from public/, prepared by scripts/build-countries.mjs. */
@@ -52,6 +54,21 @@ export async function fetchCountryMap(code: string, signal?: AbortSignal): Promi
     throw new Error(`${code} map failed to load (HTTP ${response.status})`)
   }
   return (await response.json()) as CountryMapFile
+}
+
+/**
+ * Downloads the mask of the country `code`'s map, the land around it (build-country-maps.mjs): null when the country
+ * has no map.
+ */
+export async function fetchCountryMask(code: string): Promise<MultiPolygon | null> {
+  const response = await fetch(countryMapPath(code, 'mask'))
+  if (response.status === HTTP_NOT_FOUND) {
+    return null
+  }
+  if (!response.ok) {
+    throw new Error(`${code} mask failed to load (HTTP ${response.status})`)
+  }
+  return ((await response.json()) as Feature<MultiPolygon>).geometry
 }
 
 /**
