@@ -10,8 +10,8 @@ import (
 
 const photonAnswerBody = `{"type":"FeatureCollection","features":[
 	{"type":"Feature","geometry":{"type":"Point","coordinates":[2.3376,48.8606]},
-	 "properties":{"name":"Musée du Louvre","street":"Rue de Rivoli","city":"Paris","countrycode":"FR",
-	  "osm_key":"tourism","osm_value":"museum"}},
+	 "properties":{"name":"Musée du Louvre","street":"Rue de Rivoli","postcode":"75001","city":"Paris",
+	  "countrycode":"FR","osm_key":"tourism","osm_value":"museum"}},
 	{"type":"Feature","geometry":{"type":"Point","coordinates":[]},"properties":{"name":"No position"}}
 ]}`
 
@@ -28,6 +28,7 @@ func TestPhotonSearch(t *testing.T) {
 		Position:    Position{Latitude: 48.8606, Longitude: 2.3376},
 		Name:        "Musée du Louvre",
 		Street:      "Rue de Rivoli",
+		Postcode:    "75001",
 		City:        "Paris",
 		CountryCode: "FR",
 		OSMKey:      "tourism",
@@ -50,15 +51,16 @@ func TestPhotonReverse(t *testing.T) {
 	server, last := serve(t, http.StatusOK, `{"type":"FeatureCollection","features":[]}`, nil)
 	client := NewPhoton(server.URL, testOptions)
 
-	places, err := client.Reverse(context.Background(), Position{Latitude: 45.76, Longitude: 4.83}, "en", 1)
+	filter := ReverseFilter{Limit: 1, Layer: "house", RadiusKm: 0.1}
+	places, err := client.Reverse(context.Background(), Position{Latitude: 45.76, Longitude: 4.83}, "en", filter)
 
 	if err != nil || len(places) != 0 {
 		t.Fatalf("Reverse() = %v, %v; want no place at sea, without an error", places, err)
 	}
 	query := last.URL.Query()
 	if last.URL.Path != "/reverse" || query.Get("lat") != "45.76" || query.Get("lon") != "4.83" ||
-		query.Get("limit") != "1" {
-		t.Errorf("request = %s, want the reverse search of the point", last.URL)
+		query.Get("limit") != "1" || query.Get("layer") != "house" || query.Get("radius") != "0.1" {
+		t.Errorf("request = %s, want the nearest postal address of the point, within 100 m", last.URL)
 	}
 }
 

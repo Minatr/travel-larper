@@ -30,6 +30,9 @@ const (
 	PlaceSearchAreaDecimals = 1
 	// PlaceAddressDecimals rounds a point in an address's cache key: 4 decimals, about 10 m.
 	PlaceAddressDecimals = 4
+	// PlaceAddressHouseRadiusKm is how near a postal address (a number in a street) must be to stand for a pin's:
+	// 100 m, a building and its neighbors. Past it, the nearest place of any kind does (a monument, a beach).
+	PlaceAddressHouseRadiusKm = 0.1
 	// PlaceSearchRateLimitPerMinute is per account, for the search and the address together: far above typing, it
 	// stops a script.
 	PlaceSearchRateLimitPerMinute = 60

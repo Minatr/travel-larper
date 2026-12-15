@@ -193,6 +193,7 @@ func buildPlaceSearchController(
 			DailyWindow:     config.PlaceSearchDailyWindow,
 			AreaDecimals:    config.PlaceSearchAreaDecimals,
 			AddressDecimals: config.PlaceAddressDecimals,
+			HouseRadiusKm:   config.PlaceAddressHouseRadiusKm,
 		},
 		services.PlaceSearchCaching{
 			SearchTTL:  config.PlaceSearchCacheTTL,

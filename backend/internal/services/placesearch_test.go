@@ -18,13 +18,14 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
-// fakePhoton answers places, or err, and keeps what it was asked.
+// fakePhoton answers places, or err, and keeps what it was asked. A reverse search for houses answers houses.
 type fakePhoton struct {
 	mu       sync.Mutex
 	places   []external.PhotonPlace
+	houses   []external.PhotonPlace
 	err      error
 	searches []string
-	reverses []external.Position
+	reverses []external.ReverseFilter
 }
 
 func (f *fakePhoton) Search(
@@ -37,11 +38,14 @@ func (f *fakePhoton) Search(
 }
 
 func (f *fakePhoton) Reverse(
-	_ context.Context, at external.Position, _ string, _ int,
+	_ context.Context, _ external.Position, _ string, filter external.ReverseFilter,
 ) ([]external.PhotonPlace, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.reverses = append(f.reverses, at)
+	f.reverses = append(f.reverses, filter)
+	if filter.Layer == "house" {
+		return f.houses, f.err
+	}
 	return f.places, f.err
 }
 
@@ -94,6 +98,7 @@ func newTestPlaceSearch(photon *fakePhoton, counter *fakeCallCounter, calls *fak
 			DailyWindow:     24 * time.Hour,
 			AreaDecimals:    1,
 			AddressDecimals: 4,
+			HouseRadiusKm:   0.1,
 		},
 		PlaceSearchCaching{SearchTTL: time.Hour, AddressTTL: time.Hour, StaleTTL: time.Hour, MaxEntries: 100},
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -222,26 +227,40 @@ func TestPlaceSearchUnavailable(t *testing.T) {
 }
 
 func TestPlaceAddress(t *testing.T) {
+	auschwitz := external.PhotonPlace{Name: "Obóz", City: "Oświęcim", OSMKey: "historic", OSMValue: "memorial"}
 	tests := []struct {
-		name   string
-		places []external.PhotonPlace
-		want   FoundAddress
+		name      string
+		houses    []external.PhotonPlace
+		places    []external.PhotonPlace
+		want      FoundAddress
+		wantCalls int
 	}{
 		{
-			name:   "street",
-			places: []external.PhotonPlace{{HouseNumber: "12", Street: "Rue Mercière", City: "Lyon"}},
-			want:   FoundAddress{Label: "12 Rue Mercière, Lyon", City: "Lyon"},
+			name: "a postal address nearby",
+			houses: []external.PhotonPlace{
+				{HouseNumber: "55", Street: "Więźniów Oświęcimia", Postcode: "32-600", City: "Oświęcim"},
+			},
+			places:    []external.PhotonPlace{auschwitz},
+			want:      FoundAddress{Label: "Więźniów Oświęcimia 55, 32-600 Oświęcim", City: "Oświęcim"},
+			wantCalls: 1,
 		},
 		{
-			name:   "a place without a street",
-			places: []external.PhotonPlace{{Name: "Pic du Midi", County: "Hautes-Pyrénées"}},
-			want:   FoundAddress{Label: "Pic du Midi, Hautes-Pyrénées", City: "Hautes-Pyrénées"},
+			name:      "none nearby: the nearest place",
+			places:    []external.PhotonPlace{auschwitz},
+			want:      FoundAddress{Label: "Obóz, Oświęcim", City: "Oświęcim"},
+			wantCalls: 2,
 		},
-		{name: "at sea", want: FoundAddress{}},
+		{
+			name:      "a place without a town",
+			places:    []external.PhotonPlace{{Name: "Pic du Midi", County: "Hautes-Pyrénées"}},
+			want:      FoundAddress{Label: "Pic du Midi, Hautes-Pyrénées", City: "Hautes-Pyrénées"},
+			wantCalls: 2,
+		},
+		{name: "at sea", want: FoundAddress{}, wantCalls: 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			photon := &fakePhoton{places: tt.places}
+			photon := &fakePhoton{houses: tt.houses, places: tt.places}
 			service := newTestPlaceSearch(photon, &fakeCallCounter{}, &fakeAPICalls{})
 
 			address, err := service.Address(context.Background(), testSearcher, paris, "fr")
@@ -249,13 +268,18 @@ func TestPlaceAddress(t *testing.T) {
 			if err != nil || address != tt.want {
 				t.Fatalf("Address() = %+v, %v; want %+v", address, err, tt.want)
 			}
+			if len(photon.reverses) != tt.wantCalls || photon.reverses[0].Layer != "house" ||
+				photon.reverses[0].RadiusKm != 0.1 {
+				t.Fatalf("Photon asked %+v, want the postal addresses within 100 m first, %d calls", photon.reverses,
+					tt.wantCalls)
+			}
 		})
 	}
 }
 
 // Two points 10 m apart share their address: dragging a pin by a hair costs no call.
 func TestPlaceAddressCachedNearby(t *testing.T) {
-	photon := &fakePhoton{places: []external.PhotonPlace{{Street: "Rue Mercière", City: "Lyon"}}}
+	photon := &fakePhoton{houses: []external.PhotonPlace{{Street: "Rue Mercière", City: "Lyon"}}}
 	service := newTestPlaceSearch(photon, &fakeCallCounter{}, &fakeAPICalls{})
 
 	points := []external.Position{{Latitude: 45.76401, Longitude: 4.83202}, {Latitude: 45.76398, Longitude: 4.832}}

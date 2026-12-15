@@ -17,6 +17,9 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
+// photonHouseLayer is Photon's layer of the points that have a postal address (a number in a street).
+const photonHouseLayer = "house"
+
 // Place search errors.
 var (
 	// ErrInvalidSearch is a query too short or too long, a position out of range or a language the app lacks.
@@ -33,7 +36,10 @@ type PhotonSource interface {
 		[]external.PhotonPlace,
 		error,
 	)
-	Reverse(ctx context.Context, at external.Position, language string, limit int) ([]external.PhotonPlace, error)
+	Reverse(ctx context.Context, at external.Position, language string, filter external.ReverseFilter) (
+		[]external.PhotonPlace,
+		error,
+	)
 }
 
 // APICallCounter counts the calls an account made to a service, for its daily limit.
@@ -68,6 +74,8 @@ type PlaceSearchLimits struct {
 	DailyWindow time.Duration
 	// AreaDecimals and AddressDecimals round a position in the cache keys of a search and of an address.
 	AreaDecimals, AddressDecimals int
+	// HouseRadiusKm is how near a postal address must be to stand for a point's; past it, the nearest place does.
+	HouseRadiusKm float64
 }
 
 // PlaceSearchCaching sets how long the answers of Photon are kept, and how many.
@@ -149,12 +157,35 @@ func (s *PlaceSearchService) Address(
 	}
 	key := language + "|" + roundedPosition(at, s.limits.AddressDecimals)
 	return callPhoton(ctx, s, s.addresses, key, userID, func(ctx context.Context) (FoundAddress, error) {
-		places, err := s.photon.Reverse(ctx, at, language, 1)
-		if err != nil || len(places) == 0 {
+		place, found, err := s.nearestAddress(ctx, at, language)
+		if err != nil || !found {
 			return FoundAddress{}, err
 		}
-		return FoundAddress{Label: addressLabel(places[0]), City: townOf(places[0])}, nil
+		return FoundAddress{Label: addressLabel(place), City: townOf(place)}, nil
 	})
+}
+
+// nearestAddress is the postal address next to `at` (a number in a street), else the nearest place of any kind: a
+// monument, a beach, a street. Found is false at sea. Two calls at most, one in a town.
+func (s *PlaceSearchService) nearestAddress(ctx context.Context, at external.Position, language string) (
+	external.PhotonPlace,
+	bool,
+	error,
+) {
+	houses, err := s.photon.Reverse(ctx, at, language, external.ReverseFilter{
+		Limit: 1, Layer: photonHouseLayer, RadiusKm: s.limits.HouseRadiusKm,
+	})
+	if err != nil {
+		return external.PhotonPlace{}, false, err
+	}
+	if len(houses) > 0 {
+		return houses[0], true, nil
+	}
+	places, err := s.photon.Reverse(ctx, at, language, external.ReverseFilter{Limit: 1})
+	if err != nil || len(places) == 0 {
+		return external.PhotonPlace{}, false, err
+	}
+	return places[0], true, nil
 }
 
 // callPhoton answers key from cache, or by call within the account's daily limit, and counts what it cost. A function,
@@ -238,7 +269,7 @@ func foundPlaces(places []external.PhotonPlace) []FoundPlace {
 		}
 		found = append(found, FoundPlace{
 			Name:      name,
-			Address:   joinNonEmpty(", ", differentFrom(name, streetOf(place)), differentFrom(name, townOf(place))),
+			Address:   joinNonEmpty(", ", differentFrom(name, streetOf(place)), postalTown(place, name)),
 			Latitude:  place.Position.Latitude,
 			Longitude: place.Position.Longitude,
 			Country:   strings.ToUpper(place.CountryCode),
@@ -248,13 +279,19 @@ func foundPlaces(places []external.PhotonPlace) []FoundPlace {
 	return found
 }
 
-// addressLabel is the address shown under a pin: its street, else the name of what is there, then its town.
+// addressLabel is the address shown under a pin and kept with a place: its street, else the name of what is there,
+// then its postcode and town ("Więźniów Oświęcimia 55, 32-600 Oświęcim"), for a taxi or a GPS.
 func addressLabel(place external.PhotonPlace) string {
 	lead := streetOf(place)
 	if lead == "" {
 		lead = place.Name
 	}
-	return joinNonEmpty(", ", lead, differentFrom(lead, townOf(place)))
+	return joinNonEmpty(", ", lead, postalTown(place, lead))
+}
+
+// postalTown is the postcode and town of a place, the town left out when it repeats `lead` (a town itself).
+func postalTown(place external.PhotonPlace, lead string) string {
+	return joinNonEmpty(" ", place.Postcode, differentFrom(lead, townOf(place)))
 }
 
 // streetOf is the number and street of a place ("12 rue Mercière"), empty when unknown.

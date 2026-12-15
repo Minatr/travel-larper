@@ -22,6 +22,7 @@ type PhotonPlace struct {
 	Name        string
 	HouseNumber string
 	Street      string
+	Postcode    string
 	City        string
 	District    string
 	County      string
@@ -52,6 +53,7 @@ type photonAnswer struct {
 			Name        string `json:"name"`
 			HouseNumber string `json:"housenumber"`
 			Street      string `json:"street"`
+			Postcode    string `json:"postcode"`
 			City        string `json:"city"`
 			District    string `json:"district"`
 			County      string `json:"county"`
@@ -77,11 +79,28 @@ func (p *Photon) Search(ctx context.Context, query string, near Position, langua
 	return p.get(ctx, "/api?"+values.Encode())
 }
 
-// Reverse returns the places nearest to `at`, the closest first, at most limit; an empty list at sea.
-func (p *Photon) Reverse(ctx context.Context, at Position, language string, limit int) ([]PhotonPlace, error) {
+// ReverseFilter narrows a reverse search: Limit places at most; only those of Layer ("house": the points that have a
+// postal address), within RadiusKm of the point, when set.
+type ReverseFilter struct {
+	Limit    int
+	Layer    string
+	RadiusKm float64
+}
+
+// Reverse returns the places nearest to `at`, the closest first, as filter allows; an empty list when none (at sea).
+func (p *Photon) Reverse(ctx context.Context, at Position, language string, filter ReverseFilter) (
+	[]PhotonPlace,
+	error,
+) {
 	values := url.Values{}
 	values.Set("lang", language)
-	values.Set("limit", strconv.Itoa(limit))
+	values.Set("limit", strconv.Itoa(filter.Limit))
+	if filter.Layer != "" {
+		values.Set("layer", filter.Layer)
+	}
+	if filter.RadiusKm > 0 {
+		values.Set("radius", strconv.FormatFloat(filter.RadiusKm, 'f', -1, 64))
+	}
 	setPosition(values, at)
 	return p.get(ctx, "/reverse?"+values.Encode())
 }
@@ -111,6 +130,7 @@ func (p *Photon) get(ctx context.Context, pathAndQuery string) ([]PhotonPlace, e
 			Name:        properties.Name,
 			HouseNumber: properties.HouseNumber,
 			Street:      properties.Street,
+			Postcode:    properties.Postcode,
 			City:        properties.City,
 			District:    properties.District,
 			County:      properties.County,
