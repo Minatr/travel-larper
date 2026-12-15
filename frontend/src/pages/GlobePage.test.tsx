@@ -15,7 +15,7 @@ const user: CurrentUser = {
   role: 'user',
 }
 
-const FRANCE_SHAPE_URL = '/geo/countries/FR.json'
+const FRANCE_MAP_URL = '/geo/maps/FR.json'
 const overFrance: AuthLinkState = { over: { code: 'FR', territory: null } }
 
 // The country page of France, drawn by GlobePage. The test countries file is empty, so the page says it does not
@@ -30,8 +30,8 @@ function renderAt(...entries: (string | { pathname: string; search?: string; sta
   return router
 }
 
-function shapeDownloads(fetchMock: ReturnType<typeof stubFetch>): number {
-  return fetchMock.mock.calls.filter(([url]) => url === FRANCE_SHAPE_URL).length
+function mapDownloads(fetchMock: ReturnType<typeof stubFetch>): number {
+  return fetchMock.mock.calls.filter(([url]) => url === FRANCE_MAP_URL).length
 }
 
 describe('a tag over a country page', () => {
@@ -50,7 +50,7 @@ describe('a tag over a country page', () => {
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(countryPageHeading()).toBe(heading)
     expect(heading.closest('[inert]')).not.toBeNull()
-    expect(shapeDownloads(fetchMock)).toBe(1)
+    expect(mapDownloads(fetchMock)).toBe(1)
     // No account button over the tag: it already is the login.
     expect(screen.getByRole('link', { name: 'Log in', hidden: true }).closest('nav')).toHaveAttribute('inert')
   })
@@ -89,7 +89,7 @@ describe('a tag over a country page', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/register'))
     expect(router.state.location.state).toEqual({ turn: true, over: { code: 'FR', territory: null } })
     expect(countryPageHeading()).toBe(heading)
-    expect(shapeDownloads(fetchMock)).toBe(1)
+    expect(mapDownloads(fetchMock)).toBe(1)
   })
 
   it('logs in back onto the country page, still the same', async () => {
@@ -107,7 +107,7 @@ describe('a tag over a country page', () => {
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/countries/FR'))
     expect(countryPageHeading()).toBe(heading)
-    expect(shapeDownloads(fetchMock)).toBe(1)
+    expect(mapDownloads(fetchMock)).toBe(1)
   })
 
   it('opens the account tag over the country page for an account that is not active', async () => {

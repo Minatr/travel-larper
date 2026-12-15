@@ -1,6 +1,6 @@
 /**
- * Builds public/geo/countries/<CODE>.json: each country's detailed shape (Natural Earth 1:10m), loaded when its map
- * opens.
+ * Builds data/geo/countries/<CODE>.json: each country's detailed shape (Natural Earth 1:10m), from which
+ * build-country-maps.mjs prepares its map.
  * Borders follow Google Maps, like the globe's (see FROM_BRITISH_VIEW).
  *
  * Run by `make geo`. By hand, from frontend/, after build-countries.mjs:
@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { boxOf, extent, readFeatures, ringsOf, roundCoordinates, WITHOUT_MAP } from './geo.mjs'
 
 const COUNTRIES = new URL('../public/geo/countries.json', import.meta.url)
-const OUTPUT = new URL('../public/geo/countries/', import.meta.url)
+const OUTPUT = new URL('../../data/geo/countries/', import.meta.url)
 // Rounding: about 100 m, or 1 m for a country under a degree wide, which 100 m steps would turn into a blot (Vatican,
 // Monaco).
 const DECIMALS = 3

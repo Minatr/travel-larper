@@ -13,16 +13,24 @@ const THUMBNAIL_PRECISION_SHARE = 1 / 150
 const THUMBNAIL_MARGIN_SHARE = 0.1
 
 /**
+ * The light copy of `shape` a thumbnail of `bounds` draws: prepared with the country maps (build-country-maps.mjs), and
+ * done again when drawn, at no cost on a shape already light.
+ */
+export function thumbnailShape(shape: MultiPolygon, [west, south, east, north]: Bounds): MultiPolygon {
+  return simplifyToBudget(
+    shape,
+    Math.hypot(east - west, north - south) * THUMBNAIL_PRECISION_SHARE,
+    MAX_THUMBNAIL_POINTS,
+  )
+}
+
+/**
  * SVG path of `shape` drawn inside a `width` × `height` box, `bounds` centered in it with a margin all round.
  * Longitudes are narrowed by the latitude's cosine, as on a map, so shapes keep their proportions.
  */
 export function thumbnailPath(shape: MultiPolygon, bounds: Bounds, width: number, height: number): string {
   const [west, south, east, north] = bounds
-  const light = simplifyToBudget(
-    shape,
-    Math.hypot(east - west, north - south) * THUMBNAIL_PRECISION_SHARE,
-    MAX_THUMBNAIL_POINTS,
-  )
+  const light = thumbnailShape(shape, bounds)
   const narrowing = Math.cos((((south + north) / 2) * Math.PI) / HALF_TURN_DEGREES)
   const middle = (west + east) / 2
   const room = 1 - 2 * THUMBNAIL_MARGIN_SHARE
