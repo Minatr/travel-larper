@@ -14,9 +14,9 @@ import { HeaderContext } from './headerContext.ts'
  * It is no bar, just paper labels (CLAUDE.md, Direction artistique): the logo, a small luggage tag, and the account
  * button. No language switch: a visitor gets the browser's language, a user will pick it in the profile (TL-25). Text
  * pages leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the
- * home page, the search takes its corner, and a country page has its own way back. Nor any account on a country page:
- * its name takes the whole row; nor on a tag over it, which already is the login. A page can also hide all the labels
- * (HeaderContext).
+ * home page, the search takes its corner, and a country page has its own way back; nor in the admin panel, which has
+ * its own way back and title. Nor any account on a country page: its name takes the whole row; nor on a tag over it,
+ * which already is the login. A page can also hide all the labels (HeaderContext).
  */
 export function Layout() {
   const { t } = useTranslation()
@@ -26,9 +26,10 @@ export function Layout() {
   const onLogin = useMatch('/login') !== null
   const onRegister = useMatch('/register') !== null
   const onAccount = useMatch('/account') !== null
+  const onAdmin = useMatch('/admin/*') !== null
   const onGlobe = onGlobeHome || onCountryPage
   const [hiddenByPage, setHiddenByPage] = useState(false)
-  const logoGone = onGlobe || hiddenByPage
+  const logoGone = onGlobe || onAdmin || hiddenByPage
   // On a country page, or on a tag over one (useShownCountry).
   const accountGone = useShownCountry() !== null || hiddenByPage
   // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would

@@ -40,15 +40,16 @@ type Session struct {
 }
 
 type User struct {
-	ID            uuid.UUID
-	Email         string
-	PasswordHash  string
-	Status        string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Role          string
-	TotpSecret    *string
-	TotpEnabledAt *time.Time
-	TotpLastStep  *int64
-	DisplayName   string
+	ID              uuid.UUID
+	Email           string
+	PasswordHash    string
+	Status          string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Role            string
+	TotpSecret      *string
+	TotpEnabledAt   *time.Time
+	TotpLastStep    *int64
+	DisplayName     string
+	StatusChangedAt time.Time
 }
