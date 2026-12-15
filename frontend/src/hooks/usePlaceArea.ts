@@ -1,9 +1,11 @@
 import type { MultiPolygon, Polygon } from 'geojson'
 import { useEffect, useMemo, useState } from 'react'
 
-import type { CountryMapData } from '../lib/countryMapData.ts'
+import type { CountryMap } from '../lib/countryMap.ts'
+import type { Bounds } from '../lib/geo.ts'
 import {
   countriesAround,
+  countryOfMask,
   type NeighborBorders,
   type PlaceArea,
   placeArea,
@@ -11,18 +13,21 @@ import {
 } from '../lib/placeArea.ts'
 import type { Position } from '../lib/placeDraft.ts'
 import type { Countries } from '../models/country.ts'
-import { fetchCountries, fetchCountryBorders, fetchCountryShape } from '../services/countries.ts'
+import { fetchCountries, fetchCountryMask } from '../services/countries.ts'
 
-// Each neighbor's borders downloaded once, for every map: France's neighbors are Spain's too. A failed download is
-// tried again next time.
+// Each country's borders downloaded once, for every map: France's neighbors are Spain's too. A failed download is tried
+// again next time.
 const bordersRequests = new Map<string, Promise<Polygon | MultiPolygon>>()
 
-// The borders the map of `code` masks with (its shape where it has none, as for Russia), downloaded once.
-function neighborBorders(code: string): Promise<Polygon | MultiPolygon> {
+/** Borders of a country whose download failed: only the frames of its map then tell. */
+const NO_BORDERS: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
+
+// The borders of `code` as its map's mask has them, downloaded once; for a country without a map, its globe shape.
+function countryBorders(code: string): Promise<Polygon | MultiPolygon> {
   let request = bordersRequests.get(code)
   if (request === undefined) {
-    request = fetchCountryBorders(code)
-      .then((borders) => borders ?? fetchCountryShape(code))
+    request = fetchCountryMask(code)
+      .then((mask) => (mask === null ? globeShape(code) : countryOfMask(mask)))
       .catch((error: unknown) => {
         bordersRequests.delete(code)
         throw error
@@ -32,27 +37,32 @@ function neighborBorders(code: string): Promise<Polygon | MultiPolygon> {
   return request
 }
 
+async function globeShape(code: string): Promise<Polygon | MultiPolygon> {
+  const country = (await fetchCountries()).features.find(({ properties }) => properties.code === code)
+  if (country === undefined) {
+    throw new Error(`${code} is not on the globe`)
+  }
+  return country.geometry
+}
+
 /**
  * Whether a place of the country `code` may go at `position` (see {@link placeArea}); null without a position, and
- * while the borders of the countries around a point outside the country's download. One that fails to download is
- * left out: its land then counts as sea.
+ * while the borders it needs download: the country's, then those of the countries around a point outside it. One that
+ * fails to download is left out: its land then counts as sea.
  */
-export function usePlaceArea(code: string, map: CountryMapData | null, position: Position | null): PlaceArea | null {
-  const country = useMemo<PlaceCountry | null>(
-    () =>
-      map === null
-        ? null
-        : { code, borders: map.mask, frames: [map.bounds, ...map.insets.map((inset) => inset.bounds)] },
-    [code, map],
+export function usePlaceArea(code: string, map: CountryMap | null, position: Position | null): PlaceArea | null {
+  const frames = useMemo<Bounds[] | null>(
+    () => (map === null ? null : [map.bounds, ...map.insets.map((inset) => inset.bounds)]),
+    [map],
   )
   const [result, setResult] = useState<{ position: Position; area: PlaceArea } | null>(null)
 
   useEffect(() => {
-    if (country === null || position === null) {
+    if (frames === null || position === null) {
       return
     }
     let current = true
-    void areaOf(position, country).then((area) => {
+    void areaOf(position, code, frames).then((area) => {
       if (current) {
         setResult({ position, area })
       }
@@ -60,13 +70,18 @@ export function usePlaceArea(code: string, map: CountryMapData | null, position:
     return () => {
       current = false
     }
-  }, [country, position])
+  }, [code, frames, position])
 
   return result !== null && result.position === position ? result.area : null
 }
 
-// Inside the country's borders, without downloading anything; else with the borders of the countries around.
-async function areaOf(position: Position, country: PlaceCountry): Promise<PlaceArea> {
+// Inside the country's borders; else with the borders of the countries around.
+async function areaOf(position: Position, code: string, frames: Bounds[]): Promise<PlaceArea> {
+  const borders = await countryBorders(code).catch((error: unknown) => {
+    console.warn(`${code} borders failed to load for the place check`, error)
+    return NO_BORDERS
+  })
+  const country: PlaceCountry = { code, borders, frames }
   // Without frames, only the borders can tell it is inside.
   const inBorders = placeArea(position, { ...country, frames: [] }, [])
   if (inBorders.kind === 'inside') {
@@ -76,13 +91,13 @@ async function areaOf(position: Position, country: PlaceCountry): Promise<PlaceA
     console.warn('countries failed to load for the place check', error)
     return null
   })
-  const codes = countries === null ? [] : countriesAround(position, countries, country.code)
+  const codes = countries === null ? [] : countriesAround(position, countries, code)
   const neighbors = await Promise.all(
-    codes.map((code) =>
-      neighborBorders(code).then(
-        (borders): NeighborBorders | null => ({ code, borders }),
+    codes.map((neighbor) =>
+      countryBorders(neighbor).then(
+        (borders): NeighborBorders | null => ({ code: neighbor, borders }),
         (error: unknown) => {
-          console.warn(`${code} borders failed to load for the place check`, error)
+          console.warn(`${neighbor} borders failed to load for the place check`, error)
           return null
         },
       ),

@@ -6,25 +6,28 @@ import { AuthAlt, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
 import { Stamp } from '../components/Stamp.tsx'
 import { TagOverlay } from '../components/TagOverlay.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
 import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
+import { countryPath, linkStateOver } from '../lib/authLinkState.ts'
 import { ACCOUNT_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 
 /**
- * Tells an account that is not active (pending, refused, suspended) why it cannot save anything: a tag over the
- * globe, stamped with its status, like the one shown after signing up. A visitor is sent to the login page, an active
- * account to the globe.
+ * Tells an account that is not active (pending, refused, suspended) why it cannot save anything: a tag over the globe
+ * or a country page, stamped with its status, like the one shown after signing up. A visitor is sent to the login
+ * page, an active account to the page behind: the country page, or the globe.
  */
 export function AccountPage() {
   const { state } = useAuth()
+  const over = useShownCountry()
 
   switch (state.status) {
     case 'loading':
       return null
     case 'anonymous':
-      return <Navigate to={`/login?redirect=${ACCOUNT_PATH}`} replace />
+      return <Navigate to={`/login?redirect=${ACCOUNT_PATH}`} state={linkStateOver(over)} replace />
     case 'authenticated':
       if (state.user.status === 'active') {
-        return <Navigate to="/" replace />
+        return <Navigate to={over === null ? '/' : countryPath(over)} replace />
       }
       return <AccountStatusTag status={state.user.status} email={state.user.email} />
   }

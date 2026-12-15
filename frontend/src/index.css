@@ -116,6 +116,14 @@
     animation: tag-appear 150ms ease-out;
   }
 
+  /*
+   * A tag showing up after a short wait: the map's loading message, unseen when the map is ready at once (from the
+   * cache). For those who reduce motion, it shows at once.
+   */
+  .tag-appear-late {
+    animation: tag-appear 150ms ease-out 200ms both;
+  }
+
   /* A hanging tag swinging once it shows up (after the field slides in). */
   .tag-swing {
     animation: tag-swing 1.2s ease-out 0.3s;
@@ -139,9 +147,10 @@
   }
 
   /*
-   * The login tag printed like a boarding pass at a kiosk (AuthOverlay): a slot opens above the tag's place, the tag
+   * The login tag printed like a boarding pass at a kiosk (TagOverlay): a slot opens above the tag's place, the tag
    * comes out of it in jerks, drops a little and settles, then the slot closes. On a computer only, from the account
-   * button; nothing shows otherwise. The slot sits 3.75rem above the tag, which is hidden above that line.
+   * button or a sign-in invite (AuthLinkState.print); nothing shows otherwise. The slot sits 3.75rem above the tag,
+   * which is hidden above that line.
    */
   .tag-slot {
     display: none;
@@ -182,6 +191,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tag-appear,
+    .tag-appear-late,
     .tag-swing,
     .tag-turn,
     .tag-printing .tag-slot,

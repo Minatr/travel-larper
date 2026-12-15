@@ -22,6 +22,12 @@ type APIService string
 // APIServiceWikivoyage is the summary of a country's Wikivoyage article.
 const APIServiceWikivoyage APIService = "wikivoyage"
 
+// APIServices lists every service the app calls, in the order the admin panel shows them: a service gets its place
+// there as soon as it is counted, even before its first call.
+func APIServices() []APIService {
+	return []APIService{APIServiceWikivoyage}
+}
+
 // APICallOutcome is how a request to an external service ended: answered, served by the cache instead, failed, or
 // refused for calling too often. "No such article" is an answer: ok.
 type APICallOutcome string

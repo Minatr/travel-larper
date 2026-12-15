@@ -39,6 +39,7 @@ function renderWith(auth: AuthState, children: ReactNode) {
         state: auth,
         notice: null,
         signedIn: () => {},
+        refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
       }}

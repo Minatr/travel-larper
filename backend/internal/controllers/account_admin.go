@@ -16,7 +16,7 @@ import (
 
 // AccountManager lists the accounts and changes their status for the admins.
 type AccountManager interface {
-	List(ctx context.Context, status *string, cursor string) ([]services.Account, string, error)
+	List(ctx context.Context, filter services.AccountFilter, cursor string) (services.AccountPage, error)
 	ChangeStatus(
 		ctx context.Context,
 		admin services.SessionUser,
@@ -43,21 +43,24 @@ func (c *AccountAdminController) ListAdminAccounts(
 	r *http.Request,
 	params api.ListAdminAccountsParams,
 ) {
-	var status *string
+	var filter services.AccountFilter
 	if params.Status != nil {
 		if !params.Status.Valid() {
 			views.WriteError(w, c.logger, api.ErrorCodeInvalidParameter)
 			return
 		}
-		status = (*string)(params.Status)
+		filter.Status = (*string)(params.Status)
+	}
+	if params.Q != nil {
+		filter.Search = *params.Q
 	}
 	var cursor string
 	if params.Cursor != nil {
 		cursor = *params.Cursor
 	}
 
-	accounts, nextCursor, err := c.accounts.List(r.Context(), status, cursor)
-	if errors.Is(err, services.ErrInvalidAccountCursor) {
+	page, err := c.accounts.List(r.Context(), filter, cursor)
+	if errors.Is(err, services.ErrInvalidAccountCursor) || errors.Is(err, services.ErrInvalidAccountSearch) {
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidParameter)
 		return
 	}
@@ -66,11 +69,7 @@ func (c *AccountAdminController) ListAdminAccounts(
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
 		return
 	}
-	items := make([]api.AdminAccount, len(accounts))
-	for i, account := range accounts {
-		items[i] = newAdminAccount(account)
-	}
-	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccountPage(items, nextCursor))
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccountPage(page))
 }
 
 // UpdateAdminAccount approves, refuses or suspends an account.
@@ -96,7 +95,7 @@ func (c *AccountAdminController) UpdateAdminAccount(w http.ResponseWriter, r *ht
 		c.writeError(w, err)
 		return
 	}
-	views.WriteJSON(w, c.logger, http.StatusOK, newAdminAccount(account))
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccount(account))
 }
 
 // UnblockAdminAccount unblocks an account with the two-factor code of the admin.
@@ -118,7 +117,7 @@ func (c *AccountAdminController) UnblockAdminAccount(w http.ResponseWriter, r *h
 		c.writeError(w, err)
 		return
 	}
-	views.WriteJSON(w, c.logger, http.StatusOK, newAdminAccount(account))
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccount(account))
 }
 
 func (c *AccountAdminController) writeError(w http.ResponseWriter, err error) {
@@ -138,8 +137,4 @@ func (c *AccountAdminController) writeError(w http.ResponseWriter, err error) {
 		c.logger.Error("change account status", "error", err)
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
 	}
-}
-
-func newAdminAccount(account services.Account) api.AdminAccount {
-	return views.NewAdminAccount(account.ID, account.Email, account.Status, account.Role, account.CreatedAt)
 }

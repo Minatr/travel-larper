@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -136,8 +137,21 @@ func buildHandler(
 	twoFactorService := services.NewTwoFactorService(queries, twoFactorAttempts, config.TwoFactorIssuer)
 	twoFactorController := controllers.NewTwoFactorController(twoFactorService, logger)
 
-	accountService := services.NewAccountService(queries, twoFactorService, config.AdminAccountsPageSize)
+	accountService := services.NewAccountService(
+		queries, twoFactorService, config.AdminAccountsPageSize, config.AdminAccountSearchMaxLength,
+	)
 	accountAdminController := controllers.NewAccountAdminController(accountService, logger)
+
+	apiUsagePeriods := map[string]services.UsagePeriod{
+		services.UsageLastDay:   {Slices: config.APIUsageDaySlices, SliceLength: time.Hour},
+		services.UsageLastMonth: {Slices: config.APIUsageMonthSlices, SliceLength: 24 * time.Hour},
+	}
+	apiUsageService := services.NewAPIUsageService(queries, apiUsagePeriods, time.Now)
+	apiUsageController := controllers.NewAPIUsageController(apiUsageService, logger)
+	overviewService := services.NewOverviewService(
+		queries, apiUsageService, config.AdminFailingServiceFailures, time.Now,
+	)
+	overviewController := controllers.NewOverviewController(overviewService, logger)
 
 	handlers := router.Controllers{
 		HealthController:       healthController,
@@ -148,6 +162,8 @@ func buildHandler(
 		PlaceController:        placeController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
+		APIUsageController:     apiUsageController,
+		OverviewController:     overviewController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,

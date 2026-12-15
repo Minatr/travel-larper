@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useKeyPress } from '../hooks/useKeyPress.ts'
+import { countryPath, readAuthLinkState } from '../lib/authLinkState.ts'
 import { cn } from '../lib/utils.ts'
-import type { AuthLinkState } from './AccountButton.tsx'
 
 /** Props of {@link TagOverlay}. */
 type TagOverlayProps = {
@@ -15,28 +15,32 @@ type TagOverlayProps = {
 }
 
 /**
- * A luggage tag over the dimmed globe (it opens above it, like a country page), centered on a computer, near the top
- * on a phone. Opened from the account button, it comes out of a slot like a boarding pass from a kiosk; from another
- * tag, it turns round. Escape, the cross or a click beside the tag close it: back to the page before, or to the globe
- * when the page was opened from its URL.
+ * A luggage tag over the dimmed globe, or over the country page it was opened from, centered on a computer, near the
+ * top on a phone. Opened from a button (account, sign-in invite), it comes out of a slot like a boarding pass from a
+ * kiosk; from another tag, it turns round. Escape, the cross or a click beside the tag close it: back to the page
+ * before, or, when the page was opened from its URL, to the country page behind it, else to the globe.
  */
 export function TagOverlay({ printed: printedLabel, title, children }: TagOverlayProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const titleId = useId()
-  const linkState = location.state as AuthLinkState | null
-  const printed = linkState?.fromAccountButton === true
-  const turned = linkState?.turn === true
+  const linkState = readAuthLinkState(location.state)
+  const printed = linkState.print === true
+  const turned = linkState.turn === true
 
   function close() {
-    void (canGoBack(location.key) ? navigate(-1) : navigate('/'))
+    if (canGoBack(location.key)) {
+      void navigate(-1)
+      return
+    }
+    void navigate(linkState.over === undefined ? '/' : countryPath(linkState.over))
   }
   useKeyPress('Escape', close)
 
   return (
     <div className="absolute inset-0 overflow-y-auto">
-      {/* The dimmed globe: a click there closes, like the cross (which keyboards and screen readers use instead). */}
+      {/* The dimmed page: a click there closes, like the cross (which keyboards and screen readers use instead). */}
       <div aria-hidden onClick={close} className="fixed inset-0 bg-background/70" />
       <div className="pointer-events-none relative flex min-h-full items-start justify-center px-3 pt-20 pb-6 sm:items-center sm:pt-6">
         <section

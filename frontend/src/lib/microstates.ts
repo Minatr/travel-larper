@@ -1,4 +1,4 @@
-import microstates from './microstates.json'
+import microstates from './microstates.json' with { type: 'json' }
 
 /**
  * Codes of the microstates. Their shapes, on the globe and on their map, come from OpenStreetMap and are precise

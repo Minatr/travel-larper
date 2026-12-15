@@ -10,11 +10,21 @@ export type AccountPageResult = { ok: true; page: AdminAccountPage } | { ok: fal
 /** Outcome of a status change. */
 export type AccountChangeResult = { ok: true; account: AdminAccount } | { ok: false; code: ApiErrorCode }
 
-/** Calls GET /api/admin/users, the first page without `cursor`; throws only if the API is unreachable. */
-export async function listAccounts(status: AccountStatus | null, cursor?: string): Promise<AccountPageResult> {
+/**
+ * Calls GET /api/admin/users: the accounts of `status` (all when null) whose name or email contains `search` (all when
+ * empty), the first page without `cursor`. Throws only if the API is unreachable.
+ */
+export async function listAccounts(
+  status: AccountStatus | null,
+  search: string,
+  cursor?: string,
+): Promise<AccountPageResult> {
   const query = new URLSearchParams()
   if (status) {
     query.set('status', status)
+  }
+  if (search) {
+    query.set('q', search)
   }
   if (cursor) {
     query.set('cursor', cursor)

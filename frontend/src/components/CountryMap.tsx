@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
-import type { CountryMapData } from '../lib/countryMapData.ts'
+import type { CountryMap as CountryMapFiles } from '../lib/countryMap.ts'
 import type { Camera } from '../lib/mercatorCamera.ts'
 import type { Bounds } from '../lib/geo.ts'
 import { useCountryMap } from '../hooks/useCountryMap.ts'
@@ -21,8 +21,8 @@ import { PlaceAskCard } from './PlaceDraftCards.tsx'
 type CountryMapProps = {
   /** Name of the country, for screen readers. */
   name: string
-  /** Shapes and framing of the country. */
-  data: CountryMapData
+  /** Framing of the country, and where its shapes are. */
+  data: CountryMapFiles
   /** Area shown: the mainland or an inset; the map glides there when it changes. */
   view: Bounds
   /** Called once the map is fully drawn. */

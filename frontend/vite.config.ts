@@ -6,9 +6,10 @@ import { defineConfig } from 'vitest/config'
 
 /**
  * Tests of pure logic, run in plain Node: a simulated browser (jsdom) costs about 5 s to set up per file, far more than
- * they take. searchMarker.test.ts stays out: its module loads MapLibre and uses requestAnimationFrame.
+ * they take. searchMarker.test.ts stays out: its module loads MapLibre and uses requestAnimationFrame. The scripts'
+ * tests check the files they prepared.
  */
-const UNIT_TESTS = ['src/lib/**/!(searchMarker).test.ts', 'src/services/**/*.test.ts']
+const UNIT_TESTS = ['src/lib/**/!(searchMarker).test.ts', 'src/services/**/*.test.ts', 'scripts/**/*.test.mjs']
 
 /** Where the dev server forwards `/api` calls (the backend container in Docker). */
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8080'
