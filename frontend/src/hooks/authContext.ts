@@ -13,6 +13,8 @@ export type AuthContextValue = {
   state: AuthState
   notice: AuthNotice
   signedIn: (user: CurrentUser) => void
+  /** Updates the user without a notice: the same session, reloaded or verified, is no new login. */
+  refreshed: (user: CurrentUser) => void
   /** Marks the admin routes closed again, after the server said the two-factor verification expired. */
   expireAdminVerification: () => void
   signOut: () => Promise<void>

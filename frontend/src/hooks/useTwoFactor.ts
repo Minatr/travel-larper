@@ -13,7 +13,7 @@ export type CodeState = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'fai
 /** Sends a two-factor code; once accepted, the session is verified and the admin panel opens. */
 export function useTwoFactorCode() {
   const [state, setState] = useState<CodeState>({ kind: 'idle' })
-  const { state: auth, signedIn } = useAuth()
+  const { state: auth, refreshed } = useAuth()
 
   async function submit(code: string) {
     setState({ kind: 'submitting' })
@@ -25,7 +25,7 @@ export function useTwoFactorCode() {
       }
       setState({ kind: 'idle' })
       if (auth.status === 'authenticated') {
-        signedIn({ ...auth.user, twoFactor: 'verified' })
+        refreshed({ ...auth.user, twoFactor: 'verified' })
       }
     } catch (error: unknown) {
       console.error('two-factor code failed', error)
@@ -41,14 +41,14 @@ export function useTwoFactorCode() {
  * with the app may be outdated.
  */
 export function useRefreshedCurrentUser() {
-  const { signedIn } = useAuth()
+  const { refreshed } = useAuth()
 
   useEffect(() => {
     let cancelled = false
     fetchCurrentUser()
       .then((user) => {
         if (!cancelled && user) {
-          signedIn(user)
+          refreshed(user)
         }
       })
       .catch((error: unknown) => {
@@ -57,5 +57,5 @@ export function useRefreshedCurrentUser() {
     return () => {
       cancelled = true
     }
-  }, [signedIn])
+  }, [refreshed])
 }

@@ -14,14 +14,15 @@ import (
 
 const changeAccountStatus = `-- name: ChangeAccountStatus :one
 WITH changed AS (
-  UPDATE users SET status = $1, updated_at = now()
+  UPDATE users SET status = $1, status_changed_at = now(), updated_at = now()
   WHERE users.id = $2 AND users.status = $3
-  RETURNING users.id, users.email, users.status, users.role, users.created_at
+  RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at,
+    users.status_changed_at
 ), closed AS (
   DELETE FROM sessions
   WHERE $4::boolean AND user_id IN (SELECT id FROM changed)
 )
-SELECT id, email, status, role, created_at FROM changed
+SELECT id, email, display_name, status, role, created_at, status_changed_at FROM changed
 `
 
 type ChangeAccountStatusParams struct {
@@ -32,11 +33,13 @@ type ChangeAccountStatusParams struct {
 }
 
 type ChangeAccountStatusRow struct {
-	ID        uuid.UUID
-	Email     string
-	Status    string
-	Role      string
-	CreatedAt time.Time
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	Status          string
+	Role            string
+	CreatedAt       time.Time
+	StatusChangedAt time.Time
 }
 
 // The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
@@ -52,18 +55,77 @@ func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStat
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.DisplayName,
 		&i.Status,
 		&i.Role,
 		&i.CreatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
+}
+
+const countAccountsByStatus = `-- name: CountAccountsByStatus :many
+SELECT status, count(*) AS accounts FROM users
+GROUP BY status
+`
+
+type CountAccountsByStatusRow struct {
+	Status   string
+	Accounts int64
+}
+
+// The number of accounts of each status; a status without any account has no row.
+func (q *Queries) CountAccountsByStatus(ctx context.Context) ([]CountAccountsByStatusRow, error) {
+	rows, err := q.db.Query(ctx, countAccountsByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountAccountsByStatusRow
+	for rows.Next() {
+		var i CountAccountsByStatusRow
+		if err := rows.Scan(&i.Status, &i.Accounts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countPendingAccounts = `-- name: CountPendingAccounts :one
+SELECT count(*) FROM users
+WHERE status = 'pending'
+`
+
+// How many accounts wait for approval.
+func (q *Queries) CountPendingAccounts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingAccounts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSignupsSince = `-- name: CountSignupsSince :one
+SELECT count(*) FROM users
+WHERE role = 'user' AND created_at > $1::timestamptz
+`
+
+// The accounts created after since; the admins, created by hand, do not count.
+func (q *Queries) CountSignupsSince(ctx context.Context, since time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, countSignupsSince, since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, display_name, role, status)
 VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at
 `
 
 type CreateAdminParams struct {
@@ -88,6 +150,7 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -96,7 +159,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name)
 VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at
 `
 
 type CreateUserParams struct {
@@ -120,6 +183,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -142,8 +206,23 @@ func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const getOldestPendingSignup = `-- name: GetOldestPendingSignup :one
+SELECT created_at FROM users
+WHERE status = 'pending'
+ORDER BY created_at
+LIMIT 1
+`
+
+// When the account waiting the longest for approval signed up.
+func (q *Queries) GetOldestPendingSignup(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getOldestPendingSignup)
+	var created_at time.Time
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -162,12 +241,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at FROM users
 WHERE id = $1
 `
 
@@ -186,47 +266,65 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
 		&i.DisplayName,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, email, status, role, created_at FROM users
+SELECT id, email, display_name, status, role, created_at, status_changed_at,
+  (CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END)::int AS status_order
+FROM users
 WHERE ($1::text IS NULL OR status = $1)
   AND (
-    NOT $2::boolean
-    OR ((status = 'pending'), created_at, id)
-      < ($3::boolean, $4::timestamptz, $5::uuid)
+    $2::text IS NULL
+    OR public.unaccent('public.unaccent', email)
+      ILIKE '%' || public.unaccent('public.unaccent', $2) || '%'
+    OR public.unaccent('public.unaccent', display_name)
+      ILIKE '%' || public.unaccent('public.unaccent', $2) || '%'
   )
-ORDER BY (status = 'pending') DESC, created_at DESC, id DESC
-LIMIT $6::bigint
+  AND (
+    NOT $3::boolean
+    OR ((CASE status WHEN 'pending' THEN 3 WHEN 'active' THEN 2 WHEN 'suspended' THEN 1 ELSE 0 END), created_at, id)
+      < ($4::int, $5::timestamptz, $6::uuid)
+  )
+ORDER BY status_order DESC, created_at DESC, id DESC
+LIMIT $7::bigint
 `
 
 type ListAccountsParams struct {
-	Status         *string
-	HasCursor      bool
-	AfterPending   bool
-	AfterCreatedAt time.Time
-	AfterID        uuid.UUID
-	RowLimit       int64
+	Status           *string
+	Search           *string
+	HasCursor        bool
+	AfterStatusOrder int32
+	AfterCreatedAt   time.Time
+	AfterID          uuid.UUID
+	RowLimit         int64
 }
 
 type ListAccountsRow struct {
-	ID        uuid.UUID
-	Email     string
-	Status    string
-	Role      string
-	CreatedAt time.Time
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	Status          string
+	Role            string
+	CreatedAt       time.Time
+	StatusChangedAt time.Time
+	StatusOrder     int32
 }
 
-// Pending accounts first, then the newest. Keyset paging: with a cursor, only the accounts after it in this order, so
-// that accounts changing status meanwhile do not shift the next page. row_limit is one more than a page, to tell
-// whether a next page exists.
+// Grouped by status (pending, active, suspended, refused: status_order 3 to 0), the newest first in each group. Keyset
+// paging: with a cursor, only the accounts after it in this order, so that accounts changing status meanwhile do not
+// shift the next page. row_limit is one more than a page, to tell
+// whether a next page exists. search is a LIKE pattern, its wildcards already escaped by the caller; case and accents
+// aside. unaccent and its dictionary are named with their schema: the tests' search_path holds only their own schema,
+// and the one-argument unaccent looks its dictionary up there.
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Status,
+		arg.Search,
 		arg.HasCursor,
-		arg.AfterPending,
+		arg.AfterStatusOrder,
 		arg.AfterCreatedAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -241,9 +339,12 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.DisplayName,
 			&i.Status,
 			&i.Role,
 			&i.CreatedAt,
+			&i.StatusChangedAt,
+			&i.StatusOrder,
 		); err != nil {
 			return nil, err
 		}

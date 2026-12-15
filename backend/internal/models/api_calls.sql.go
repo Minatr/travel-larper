@@ -7,9 +7,109 @@ package models
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const countAPICallsBySlice = `-- name: CountAPICallsBySlice :many
+SELECT
+  service,
+  floor(extract(epoch FROM ($1::timestamptz - created_at)) / $2::float8)::int
+    AS slice,
+  count(*) FILTER (WHERE outcome = 'ok') AS ok,
+  count(*) FILTER (WHERE outcome = 'cache_hit') AS cache_hit,
+  count(*) FILTER (WHERE outcome = 'error') AS failed,
+  count(*) FILTER (WHERE outcome = 'rate_limited') AS rate_limited
+FROM api_calls
+WHERE created_at > $3::timestamptz AND created_at <= $1::timestamptz
+GROUP BY service, slice
+`
+
+type CountAPICallsBySliceParams struct {
+	Until        time.Time
+	SliceSeconds float64
+	Since        time.Time
+}
+
+type CountAPICallsBySliceRow struct {
+	Service     string
+	Slice       int32
+	Ok          int64
+	CacheHit    int64
+	Failed      int64
+	RateLimited int64
+}
+
+// The calls of each service by outcome, in slices of slice_seconds counted back from until: slice 0 holds the most
+// recent ones. Only the calls after since, which is a whole number of slices before until.
+func (q *Queries) CountAPICallsBySlice(ctx context.Context, arg CountAPICallsBySliceParams) ([]CountAPICallsBySliceRow, error) {
+	rows, err := q.db.Query(ctx, countAPICallsBySlice, arg.Until, arg.SliceSeconds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountAPICallsBySliceRow
+	for rows.Next() {
+		var i CountAPICallsBySliceRow
+		if err := rows.Scan(
+			&i.Service,
+			&i.Slice,
+			&i.Ok,
+			&i.CacheHit,
+			&i.Failed,
+			&i.RateLimited,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countAPIErrorKinds = `-- name: CountAPIErrorKinds :many
+SELECT error_kind, count(*) AS calls
+FROM api_calls
+WHERE service = $1 AND outcome = 'error'
+  AND created_at > $2::timestamptz AND created_at <= $3::timestamptz
+GROUP BY error_kind
+ORDER BY calls DESC, error_kind
+`
+
+type CountAPIErrorKindsParams struct {
+	Service string
+	Since   time.Time
+	Until   time.Time
+}
+
+type CountAPIErrorKindsRow struct {
+	ErrorKind *string
+	Calls     int64
+}
+
+// The failures of a service between since and until, by kind, the most frequent first.
+func (q *Queries) CountAPIErrorKinds(ctx context.Context, arg CountAPIErrorKindsParams) ([]CountAPIErrorKindsRow, error) {
+	rows, err := q.db.Query(ctx, countAPIErrorKinds, arg.Service, arg.Since, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountAPIErrorKindsRow
+	for rows.Next() {
+		var i CountAPIErrorKindsRow
+		if err := rows.Scan(&i.ErrorKind, &i.Calls); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const createAPICall = `-- name: CreateAPICall :exec
 INSERT INTO api_calls (service, user_id, outcome, error_kind, http_status, duration_ms)
@@ -35,4 +135,72 @@ func (q *Queries) CreateAPICall(ctx context.Context, arg CreateAPICallParams) er
 		arg.DurationMs,
 	)
 	return err
+}
+
+const getAPICallStats = `-- name: GetAPICallStats :one
+SELECT
+  count(duration_ms) AS timed_calls,
+  coalesce(round(percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms))::int, 0)::int AS median_ms,
+  coalesce(round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int, 0)::int AS slow_ms,
+  count(*) FILTER (WHERE user_id IS NULL) AS visitor_requests
+FROM api_calls
+WHERE service = $1
+  AND created_at > $2::timestamptz AND created_at <= $3::timestamptz
+`
+
+type GetAPICallStatsParams struct {
+	Service string
+	Since   time.Time
+	Until   time.Time
+}
+
+type GetAPICallStatsRow struct {
+	TimedCalls      int64
+	MedianMs        int32
+	SlowMs          int32
+	VisitorRequests int64
+}
+
+// The response times of a service's real calls between since and until (the cache hits have none), rounded to the
+// millisecond, and how many requests came from visitors. timed_calls tells whether the times mean anything: they are 0
+// without any real call. The outer ::int tells sqlc the type, which it cannot infer through coalesce.
+func (q *Queries) GetAPICallStats(ctx context.Context, arg GetAPICallStatsParams) (GetAPICallStatsRow, error) {
+	row := q.db.QueryRow(ctx, getAPICallStats, arg.Service, arg.Since, arg.Until)
+	var i GetAPICallStatsRow
+	err := row.Scan(
+		&i.TimedCalls,
+		&i.MedianMs,
+		&i.SlowMs,
+		&i.VisitorRequests,
+	)
+	return i, err
+}
+
+const getLastAPIError = `-- name: GetLastAPIError :one
+SELECT created_at, error_kind, http_status
+FROM api_calls
+WHERE service = $1 AND outcome = 'error'
+  AND created_at > $2::timestamptz AND created_at <= $3::timestamptz
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetLastAPIErrorParams struct {
+	Service string
+	Since   time.Time
+	Until   time.Time
+}
+
+type GetLastAPIErrorRow struct {
+	CreatedAt  time.Time
+	ErrorKind  *string
+	HttpStatus *int32
+}
+
+// The last failure of a service between since and until.
+func (q *Queries) GetLastAPIError(ctx context.Context, arg GetLastAPIErrorParams) (GetLastAPIErrorRow, error) {
+	row := q.db.QueryRow(ctx, getLastAPIError, arg.Service, arg.Since, arg.Until)
+	var i GetLastAPIErrorRow
+	err := row.Scan(&i.CreatedAt, &i.ErrorKind, &i.HttpStatus)
+	return i, err
 }
