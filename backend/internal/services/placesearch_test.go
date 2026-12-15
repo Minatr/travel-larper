@@ -238,7 +238,10 @@ func TestPlaceAddress(t *testing.T) {
 		{
 			name: "a postal address nearby",
 			houses: []external.PhotonPlace{
-				{HouseNumber: "55", Street: "Więźniów Oświęcimia", Postcode: "32-600", City: "Oświęcim"},
+				{
+					HouseNumber: "55", Street: "Więźniów Oświęcimia", Postcode: "32-600", City: "Oświęcim",
+					CountryCode: "pl",
+				},
 			},
 			places:    []external.PhotonPlace{auschwitz},
 			want:      FoundAddress{Label: "Więźniów Oświęcimia 55, 32-600 Oświęcim", City: "Oświęcim"},

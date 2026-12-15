@@ -294,9 +294,24 @@ func postalTown(place external.PhotonPlace, lead string) string {
 	return joinNonEmpty(" ", place.Postcode, differentFrom(lead, townOf(place)))
 }
 
-// streetOf is the number and street of a place ("12 rue Mercière"), empty when unknown.
+// streetOf is the number and street of a place, in the order of its country ("12 rue Mercière", "Grand-Place 1"),
+// empty when unknown.
 func streetOf(place external.PhotonPlace) string {
-	return joinNonEmpty(" ", place.HouseNumber, place.Street)
+	if numberFirst(place.CountryCode) {
+		return joinNonEmpty(" ", place.HouseNumber, place.Street)
+	}
+	return joinNonEmpty(" ", place.Street, place.HouseNumber)
+}
+
+// numberFirst tells the countries that write the house number before the street, as Google Maps shows their
+// addresses; most others write it after.
+func numberFirst(countryCode string) bool {
+	switch strings.ToUpper(countryCode) {
+	case "FR", "MC", "LU", "GB", "IE", "US", "CA", "AU", "NZ":
+		return true
+	default:
+		return false
+	}
 }
 
 // townOf is the town of a place, else the widest area known: a peak has no town.
