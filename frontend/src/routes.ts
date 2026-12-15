@@ -7,8 +7,11 @@ import type { RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
+import { AdminAccountsPage } from './pages/AdminAccountsPage.tsx'
+import { AdminApiPage } from './pages/AdminApiPage.tsx'
+import { AdminApiServicePage } from './pages/AdminApiServicePage.tsx'
+import { AdminOverviewPage } from './pages/AdminOverviewPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
-import { CountryPage } from './pages/CountryPage.tsx'
 import { GlobePage } from './pages/GlobePage.tsx'
 import { HealthPage } from './pages/HealthPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
@@ -23,19 +26,31 @@ export const routes: RouteObject[] = [
   {
     Component: Layout,
     children: [
-      // The globe at `/`; above it, a country page, or a tag over the dimmed globe (login, sign-up, account).
+      // The globe at `/`; above it, a country page, and tags over them (login, sign-up, account).
       {
         path: '',
         Component: GlobePage,
         children: [
-          { path: 'countries/:code', Component: CountryPage },
+          // Nothing here: GlobePage draws the country page itself, so that it stays under a tag (useShownCountry).
+          // `null` rather than no element, which React Router warns about.
+          { path: 'countries/:code', element: null },
           { path: 'login', Component: LoginPage },
           { path: 'register', Component: RegisterPage },
           { path: 'account', Component: AccountPage },
         ],
       },
       { path: 'status', Component: HealthPage },
-      { path: 'admin', Component: AdminPage },
+      // The admin panel's frame, and its sections inside.
+      {
+        path: 'admin',
+        Component: AdminPage,
+        children: [
+          { index: true, Component: AdminOverviewPage },
+          { path: 'accounts', Component: AdminAccountsPage },
+          { path: 'api', Component: AdminApiPage },
+          { path: 'api/:service', Component: AdminApiServicePage },
+        ],
+      },
       // `*`: any URL no other route matches.
       { path: '*', Component: NotFoundPage },
     ],

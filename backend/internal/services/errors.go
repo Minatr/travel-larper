@@ -54,6 +54,13 @@ var (
 	ErrInvalidStatusTransition = errors.New("invalid status transition")
 	ErrAdminAccountProtected   = errors.New("admin account protected")
 	ErrInvalidAccountCursor    = errors.New("invalid account cursor")
+	ErrInvalidAccountSearch    = errors.New("invalid account search")
+)
+
+// Errors of the use of the external services in the admin panel.
+var (
+	ErrUnknownUsagePeriod = errors.New("unknown usage period")
+	ErrUnknownAPIService  = errors.New("unknown api service")
 )
 
 // ErrNoteTooLong is returned for a note on a country longer than allowed.

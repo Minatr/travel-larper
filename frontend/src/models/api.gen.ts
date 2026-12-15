@@ -113,7 +113,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admins only. List the accounts, pending ones first, then the newest; 50 per page. */
+        /**
+         * Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
+         * @description With the number of accounts of each status, for the whole list: the counts ignore the status and the search asked.
+         */
         get: operations["listAdminAccounts"];
         put?: never;
         post?: never;
@@ -157,6 +160,63 @@ export interface paths {
          * @description A route of its own so that it has the per-IP limit of the routes that check a code. Works on admin accounts too, but not on one's own account.
          */
         post: operations["unblockAdminAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admins only. What needs an admin, and the last 24 hours at a glance.
+         * @description The accounts waiting for approval and the sign-up of the oldest one, the external services with many failures in the last 24 hours (from a threshold set on the server), and the sign-ups and requests of the last 24 hours.
+         */
+        get: operations["getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admins only. How much each external service was asked over the period, by outcome.
+         * @description Every service the app calls, even without any call yet. The period is cut in slices counted back from now (24 of an hour, or 30 of 24 hours), the oldest first: a sliding window, with no time zone involved.
+         */
+        get: operations["listAPIUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api-usage/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admins only. The use of one external service over the period, with its failures and response times. */
+        get: operations["getAPIServiceUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -237,13 +297,130 @@ export interface components {
             /** Format: uuid */
             id: string;
             email: string;
+            displayName: string;
             status: components["schemas"]["AccountStatus"];
             /** @enum {string} */
             role: "user" | "admin";
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the account got its current status; its sign-up time while it waits for approval.
+             */
+            statusChangedAt: string;
+        };
+        /**
+         * @description The last 24 hours, or the last 30 days.
+         * @enum {string}
+         */
+        ApiUsagePeriod: "24h" | "30d";
+        /** @description Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429). */
+        ApiCallCounts: {
+            /** Format: int64 */
+            ok: number;
+            /** Format: int64 */
+            cacheHit: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            rateLimited: number;
+        };
+        ApiServiceUsage: {
+            service: string;
+            totals: components["schemas"]["ApiCallCounts"];
+            /** @description The period cut in slices, the oldest first. */
+            slices: components["schemas"]["ApiCallCounts"][];
+        };
+        ApiUsageList: {
+            period: components["schemas"]["ApiUsagePeriod"];
+            services: components["schemas"]["ApiServiceUsage"][];
+        };
+        /** @enum {string} */
+        ApiErrorKind: "timeout" | "network" | "http" | "invalid_response";
+        ApiErrorKindCount: {
+            kind: components["schemas"]["ApiErrorKind"];
+            /** Format: int64 */
+            calls: number;
+        };
+        ApiLastError: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["ApiErrorKind"];
+            /**
+             * Format: int32
+             * @description The status the service answered; absent when it never answered.
+             */
+            httpStatus?: number;
+        };
+        ApiServiceUsageDetail: {
+            period: components["schemas"]["ApiUsagePeriod"];
+            service: string;
+            totals: components["schemas"]["ApiCallCounts"];
+            /** @description The period cut in slices, the oldest first. */
+            slices: components["schemas"]["ApiCallCounts"][];
+            /** @description The failures by kind, the most frequent first. */
+            errorKinds: components["schemas"]["ApiErrorKindCount"][];
+            lastError?: components["schemas"]["ApiLastError"];
+            /**
+             * Format: int32
+             * @description Half of the real calls answered faster. Absent without any real call.
+             */
+            medianMs?: number;
+            /**
+             * Format: int32
+             * @description One real call in 20 answered slower. Absent without any real call.
+             */
+            slowMs?: number;
+            /**
+             * Format: int64
+             * @description The requests made by visitors who were not logged in.
+             */
+            visitorRequests: number;
+        };
+        AdminFailingService: {
+            service: string;
+            /**
+             * Format: int64
+             * @description Its failures in the last 24 hours.
+             */
+            failures: number;
+            lastError?: components["schemas"]["ApiLastError"];
+        };
+        AdminLastDay: {
+            /**
+             * Format: int64
+             * @description The accounts created in the last 24 hours, admins aside.
+             */
+            signups: number;
+            requests: components["schemas"]["ApiCallCounts"];
+        };
+        AdminOverview: {
+            /**
+             * Format: int64
+             * @description How many accounts wait for approval.
+             */
+            pendingAccounts: number;
+            /**
+             * Format: date-time
+             * @description When the oldest account waiting for approval signed up; absent when none waits.
+             */
+            oldestPendingSignupAt?: string;
+            failingServices: components["schemas"]["AdminFailingService"][];
+            lastDay: components["schemas"]["AdminLastDay"];
+        };
+        /** @description How many accounts have each status. */
+        AccountCounts: {
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            suspended: number;
+            /** Format: int64 */
+            refused: number;
         };
         AdminAccountPage: {
+            counts: components["schemas"]["AccountCounts"];
             accounts: components["schemas"]["AdminAccount"][];
             /** @description Opaque; asks for the next page. Absent on the last page. */
             nextCursor?: string;
@@ -486,6 +663,8 @@ export interface operations {
     listAdminAccounts: {
         parameters: {
             query?: {
+                /** @description Only the accounts whose name or email contains this text, whatever the case and the accents. Spaces around it are ignored; empty, it searches nothing. */
+                q?: string;
                 /** @description Only the accounts with this status. */
                 status?: components["schemas"]["AccountStatus"];
                 /** @description The nextCursor of the previous page; the first page without it. */
@@ -558,6 +737,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAPIUsage: {
+        parameters: {
+            query?: {
+                /** @description The last 24 hours by default. */
+                period?: components["schemas"]["ApiUsagePeriod"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The use of each service. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiUsageList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAPIServiceUsage: {
+        parameters: {
+            query?: {
+                /** @description The last 24 hours by default. */
+                period?: components["schemas"]["ApiUsagePeriod"];
+            };
+            header?: never;
+            path: {
+                /** @description The service's name in the count of calls, e.g. wikivoyage. */
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The use of the service. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiServiceUsageDetail"];
                 };
             };
             default: components["responses"]["Error"];
