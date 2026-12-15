@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
@@ -11,29 +11,35 @@ import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
-import { type CountryOutletContext, FADE_MS } from '../lib/countryTransition.ts'
+import type { CountryPlace } from '../lib/authLinkState.ts'
+import { type CountryTransition, FADE_MS } from '../lib/countryTransition.ts'
 import { findInset } from '../lib/territories.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
+/** Props of {@link CountryPage}. */
+type CountryPageProps = CountryTransition & {
+  /** The country, and the distant territory shown instead of the mainland (an unknown one is ignored). */
+  place: CountryPlace
+  /** A tag is open over the page: the page stays, out of reach, and Escape is the tag's. */
+  covered: boolean
+}
+
 /**
- * Page of a country, `/countries/:code`: its map, above the globe (GlobePage's outlet), invisible until the map is
- * ready. `?territory=french-guiana` shows one of its distant territories instead of the mainland; an unknown one is
- * ignored.
+ * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
+ * above the globe, invisible until the map is ready. GlobePage draws it, from the URL or under a tag.
  */
-export function CountryPage() {
+export function CountryPage({ place, covered, flying, onCountryShown, onMapMove }: CountryPageProps) {
   const { t, i18n } = useTranslation()
-  const { code = '' } = useParams()
+  const { code } = place
   const country = useCountry(code)
   const placeName = usePlaceName()
-  const [searchParams] = useSearchParams()
-  const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
+  const inset = findInset(code, place.territory)
   const map = country.kind === 'found' ? country.map : null
   // A new array only when the area changes: the map glides on each new one.
   const view = useMemo(
     () => (map === null ? null : (map.insets.find((entry) => entry.inset.id === inset?.id)?.bounds ?? map.bounds)),
     [map, inset?.id],
   )
-  const { flying, onCountryShown, onMapMove } = useOutletContext<CountryOutletContext>()
   const { visible, loading, failed, onMapReady, onMapFailed } = useReveal(flying)
   useEffect(() => {
     if (visible) {
@@ -42,20 +48,20 @@ export function CountryPage() {
   }, [visible, onCountryShown])
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country.
   const navigate = useNavigate()
-  useKeyPress('Escape', () => void navigate('/'))
+  useKeyPress('Escape', () => void navigate('/'), { enabled: !covered })
   // Height of the territories' drawer, on a computer: the panel stops above it.
   const [insetsHeight, setInsetsHeight] = useState(0)
 
   if (country.kind === 'notFound') {
     return (
-      <Overlay visible>
+      <Overlay visible covered={covered}>
         <NotFoundPage />
       </Overlay>
     )
   }
   if (country.kind === 'unavailable' || failed) {
     return (
-      <Overlay visible={!flying}>
+      <Overlay visible={!flying} covered={covered}>
         <PageContainer>
           <p>{t('country.unavailable')}</p>
         </PageContainer>
@@ -77,7 +83,7 @@ export function CountryPage() {
         }
 
   return (
-    <Overlay visible={visible}>
+    <Overlay visible={visible} covered={covered}>
       {map !== null && view !== null && territoryProps !== null && (
         <>
           <CountryMap
@@ -115,17 +121,18 @@ export function CountryPage() {
 }
 
 // Covers the globe. Even invisible, it catches clicks: no second country opens during the transition. Its content is
-// inert meanwhile: no click, no focus with Tab, nothing read by screen readers.
-function Overlay({ visible, children }: { visible: boolean; children: ReactNode }) {
+// inert meanwhile, and under a tag: no click, no focus with Tab, nothing read by screen readers. `isolate` keeps the
+// panels' layers inside it, under the tag drawn after it.
+function Overlay({ visible, covered, children }: { visible: boolean; covered: boolean; children: ReactNode }) {
   return (
     <div
-      className="absolute inset-0 bg-background"
+      className="absolute inset-0 isolate bg-background"
       style={{
         opacity: visible ? 1 : 0,
         transition: `opacity ${FADE_MS}ms ease-out`,
       }}
     >
-      <div inert={!visible} className="absolute inset-0">
+      <div inert={!visible || covered} className="absolute inset-0">
         {children}
       </div>
     </div>

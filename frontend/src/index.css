@@ -137,9 +137,10 @@
   }
 
   /*
-   * The login tag printed like a boarding pass at a kiosk (AuthOverlay): a slot opens above the tag's place, the tag
+   * The login tag printed like a boarding pass at a kiosk (TagOverlay): a slot opens above the tag's place, the tag
    * comes out of it in jerks, drops a little and settles, then the slot closes. On a computer only, from the account
-   * button; nothing shows otherwise. The slot sits 3.75rem above the tag, which is hidden above that line.
+   * button or a sign-in invite (AuthLinkState.print); nothing shows otherwise. The slot sits 3.75rem above the tag,
+   * which is hidden above that line.
    */
   .tag-slot {
     display: none;

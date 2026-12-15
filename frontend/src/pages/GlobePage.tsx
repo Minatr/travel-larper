@@ -1,30 +1,27 @@
 import { useCallback, useRef, useState } from 'react'
-import { Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
+import { Outlet, useMatch, useNavigate } from 'react-router'
 
 import { Globe } from '../components/Globe.tsx'
-import type { CountryOutletContext } from '../lib/countryTransition.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
 import type { Camera } from '../lib/mercatorCamera.ts'
 import type { InsetId } from '../lib/territories.ts'
+import { CountryPage } from './CountryPage.tsx'
 
 /**
- * Home page: the globe, under the floating header. A country page opens above it in its outlet; the globe stays mounted
- * to fly back on return. The tags (login, sign-up, account not active) open in the same outlet, over the globe.
+ * Home page: the globe, under the floating header, and above it the country page shown (useShownCountry); the globe
+ * stays mounted to fly back on return. The tags (login, sign-up, account not active) open in the outlet, over the
+ * globe or over the country page they were opened from, which then stays where it was.
  */
 export function GlobePage() {
   const navigate = useNavigate()
-  const countryMatch = useMatch('/countries/:code')
-  const countryOpen = countryMatch !== null
-  // A tag over the dimmed globe (login, sign-up, account): the globe behind is out of reach, by keyboard and screen
-  // readers too, as the dimmed layer only stops the pointer. The three hooks always run: no `||` between them.
+  // A tag over the dimmed globe or country (login, sign-up, account): what is behind is out of reach, by keyboard and
+  // screen readers too, as the dimmed layer only stops the pointer. The three hooks always run: no `||` between them.
   const onLogin = useMatch('/login') !== null
   const onRegister = useMatch('/register') !== null
   const onAccount = useMatch('/account') !== null
   const tagOpen = onLogin || onRegister || onAccount
-  const [searchParams] = useSearchParams()
-  const openPlace =
-    countryMatch === null
-      ? null
-      : { code: (countryMatch.params.code ?? '').toUpperCase(), territory: searchParams.get('territory') }
+  const shownCountry = useShownCountry()
+  const countryOpen = shownCountry !== null
   const [countryShown, setCountryShown] = useState(false)
   // A flight to a country is on: its page waits for the globe to land.
   const [flying, setFlying] = useState(false)
@@ -47,7 +44,6 @@ export function GlobePage() {
     mapCameraRef.current = camera
     followMapRef.current()
   }, [])
-  const context: CountryOutletContext = { flying, onCountryShown, onMapMove }
 
   return (
     <div className="globe-space relative flex-1">
@@ -58,12 +54,25 @@ export function GlobePage() {
           onLanded={onLanded}
           countryOpen={countryOpen}
           countryShown={countryOpen && countryShown}
-          openPlace={openPlace}
+          openPlace={shownCountry}
           mapCameraRef={mapCameraRef}
           followMapRef={followMapRef}
         />
       </div>
-      <Outlet context={context} />
+      {/*
+        Drawn here rather than in the outlet: always at this place in the tree, the page is not rebuilt (nor its map
+        reloaded) when a tag opens over it.
+      */}
+      {shownCountry !== null && (
+        <CountryPage
+          place={shownCountry}
+          covered={tagOpen}
+          flying={flying}
+          onCountryShown={onCountryShown}
+          onMapMove={onMapMove}
+        />
+      )}
+      <Outlet />
     </div>
   )
 }
