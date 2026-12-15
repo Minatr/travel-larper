@@ -23,8 +23,11 @@ type PlaceSearchBarProps = {
   places: PlacesState
   /** Called with the place chosen in the list. */
   onChoose: (place: Place) => void
-  /** The borders of the map's country: the places found online within them are offered, the others only shown. */
-  borders: Polygon | MultiPolygon
+  /**
+   * The borders of the map's country: the places found online within them are offered, the others only shown. Null
+   * while they download: the places found wait for them.
+   */
+  borders: Polygon | MultiPolygon | null
   /** The map's center, which the online search favors; null before the map is set up. */
   center: () => Position | null
   /** Called with a new place found online, chosen in the list. */
@@ -61,8 +64,10 @@ export function PlaceSearchBar({
   const locked = places.kind === 'locked'
   const saved = places.kind === 'ready' ? places.places : []
   const found = placesMatching(saved, query)
-  const online = useOnlineSearch(query, !locked, center)
-  const { here, abroad } = online.kind === 'ready' ? sortFoundPlaces(online.places, borders, saved) : NOTHING_FOUND
+  const searched = useOnlineSearch(query, !locked, center)
+  const online = searched.kind === 'ready' && borders === null ? SORTING : searched
+  const { here, abroad } =
+    online.kind === 'ready' && borders !== null ? sortFoundPlaces(online.places, borders, saved) : NOTHING_FOUND
   // The user's places, the new ones, then "Place a point myself": what the arrow keys go through.
   const choices: Choice[] = locked ? [] : [...found, ...here.map((place) => ({ found: place })), 'pick']
 
@@ -233,6 +238,8 @@ export function PlaceSearchBar({
 /** What the list holds: one of the user's places, a new place found online, or "Place a point myself". */
 type Choice = Place | { found: FoundPlace } | 'pick'
 
+// Found, but not yet sorted between the country and abroad: shown as still searching.
+const SORTING = { kind: 'loading' } as const
 const NOTHING_FOUND = { here: [], abroad: [] }
 
 // What the list says above its options: how to search, that none of the user's places matches (while the query is too

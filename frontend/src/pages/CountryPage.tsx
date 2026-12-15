@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import type { FoundPlace, Place } from '../models/place.ts'
 
@@ -15,7 +15,7 @@ import { useCountry } from '../hooks/useCountry.ts'
 import { useFlashMessage } from '../hooks/useFlashMessage.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceAddress } from '../hooks/usePlaceAddress.ts'
-import { usePlaceArea } from '../hooks/usePlaceArea.ts'
+import { useCountryBorders, usePlaceArea } from '../hooks/usePlaceArea.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
@@ -23,21 +23,29 @@ import { usePlaces } from '../hooks/usePlaces.ts'
 import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { countryName } from '../lib/countryName.ts'
-import { placedDraft, type Position } from '../lib/placeDraft.ts'
+import type { CountryPlace } from '../lib/authLinkState.ts'
+import { type CountryTransition, FADE_MS } from '../lib/countryTransition.ts'
 import type { Camera } from '../lib/mercatorCamera.ts'
+import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
-import { type CountryOutletContext, FADE_MS } from '../lib/countryTransition.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
+/** Props of {@link CountryPage}. */
+type CountryPageProps = CountryTransition & {
+  /** The country, and the distant territory shown instead of the mainland (an unknown one is ignored). */
+  place: CountryPlace
+  /** A tag is open over the page: the page stays, out of reach, and Escape is the tag's. */
+  covered: boolean
+}
+
 /**
- * Page of a country, `/countries/:code`: its map, above the globe (GlobePage's outlet), invisible until the map is
- * ready. `?territory=french-guiana` shows one of its distant territories instead of the mainland; an unknown one is
- * ignored.
+ * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
+ * above the globe, invisible until the map is ready. GlobePage draws it, from the URL or under a tag.
  */
-export function CountryPage() {
+export function CountryPage({ place, covered, flying, onCountryShown, onMapMove }: CountryPageProps) {
   const { t, i18n } = useTranslation()
-  const { code = '' } = useParams()
+  const { code } = place
   const country = useCountry(code)
   const placesControls = usePlaces(code.toUpperCase())
   const places = placesControls.state
@@ -93,9 +101,10 @@ export function CountryPage() {
   // The place chosen in the search bar, for the map to glide to.
   const [focus, setFocus] = useState<PlaceFocus | null>(null)
   const placeName = usePlaceName()
-  const [searchParams] = useSearchParams()
-  const inset = findInset(code.toUpperCase(), searchParams.get('territory'))
+  const inset = findInset(code, place.territory)
   const map = country.kind === 'found' ? country.map : null
+  // For the online search, which only an active account has.
+  const borders = useCountryBorders(map !== null && places.kind !== 'locked' ? code.toUpperCase() : null)
   const pinArea = usePlaceArea(code.toUpperCase(), map, adding?.step === 'position' ? adding.position : null)
   const pinAddress = usePlaceAddress(adding?.position ?? null, places.kind !== 'locked')
   // A new array only when the area changes: the map glides on each new one.
@@ -103,7 +112,6 @@ export function CountryPage() {
     () => (map === null ? null : (map.insets.find((entry) => entry.inset.id === inset?.id)?.bounds ?? map.bounds)),
     [map, inset?.id],
   )
-  const { flying, onCountryShown, onMapMove } = useOutletContext<CountryOutletContext>()
   // The map's center, which the online search favors: read when a search starts, never a reason to render.
   const cameraRef = useRef<Camera | null>(null)
   const onMove = useCallback(
@@ -126,28 +134,32 @@ export function CountryPage() {
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country. While
   // a place is added, it drops that place instead; while a place's sheet is open, it closes it.
   const navigate = useNavigate()
-  useKeyPress('Escape', () => {
-    if (draft.draft !== null) {
-      draft.cancel()
-    } else if (sheet.selected !== null) {
-      sheet.close()
-    } else {
-      void navigate('/')
-    }
-  })
+  useKeyPress(
+    'Escape',
+    () => {
+      if (draft.draft !== null) {
+        draft.cancel()
+      } else if (sheet.selected !== null) {
+        sheet.close()
+      } else {
+        void navigate('/')
+      }
+    },
+    { enabled: !covered },
+  )
   // Height of the territories' drawer, on a computer: the panel stops above it.
   const [insetsHeight, setInsetsHeight] = useState(0)
 
   if (country.kind === 'notFound') {
     return (
-      <Overlay visible>
+      <Overlay visible covered={covered}>
         <NotFoundPage />
       </Overlay>
     )
   }
   if (country.kind === 'unavailable' || failed) {
     return (
-      <Overlay visible={!flying}>
+      <Overlay visible={!flying} covered={covered}>
         <PageContainer>
           <p>{t('country.unavailable')}</p>
         </PageContainer>
@@ -207,100 +219,106 @@ export function CountryPage() {
           mainBounds: map.bounds,
         }
 
+  // Built once the globe has landed: built during the flight, the map and the panel took the frames of its animation.
+  const built = !flying
   return (
-    <Overlay visible={visible}>
-      {map !== null && view !== null && territoryProps !== null && (
-        <>
-          <CountryMap
-            name={title}
-            data={map}
-            view={view}
-            onReady={onMapReady}
-            onFailed={onMapFailed}
-            onMove={onMove}
-            places={places.kind === 'ready' ? places.places : null}
-            draft={placeDraft}
-            focus={focus}
-            selectedId={sheet.selected?.id ?? null}
-            onSelectPlace={selectPlace}
-            area={inset?.id ?? null}
-          />
-          {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
-          <div hidden={adding !== null}>
-            {/* Before the territories' drawer, and stopping above it on a computer. */}
-            <CountryInfoPanel
-              code={code}
-              title={title}
-              places={places}
-              reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
-              searching={searching}
-              sheet={{ ...sheet, select: openPlace }}
-              onEditPlace={draft.startEdit}
-              territories={
-                map.insets.length === 0
-                  ? null
-                  : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
-              }
+    <>
+      <Overlay visible={visible} covered={covered}>
+        {built && map !== null && view !== null && territoryProps !== null && (
+          <>
+            <CountryMap
+              name={title}
+              data={map}
+              view={view}
+              onReady={onMapReady}
+              onFailed={onMapFailed}
+              onMove={onMove}
+              places={places.kind === 'ready' ? places.places : null}
+              draft={placeDraft}
+              focus={focus}
+              selectedId={sheet.selected?.id ?? null}
+              onSelectPlace={selectPlace}
+              area={inset?.id ?? null}
             />
-            <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
-          </div>
-          {adding === null && (
-            <PlaceSearchBar
-              places={places}
-              onChoose={choosePlace}
-              borders={map.mask}
-              center={mapCenter}
-              onChooseFound={chooseFound}
-              onPick={draft.pick}
-              onOpenChange={onSearchOpen}
-            />
-          )}
-          {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
-          {adding !== null && (
-            <PlaceDraftPanel
-              draft={adding}
-              controls={draft}
-              places={places.kind === 'ready' ? places.places : []}
-              address={pinAddress}
-              onOpenPlace={choosePlace}
-            />
-          )}
-          {adding?.step === 'position' && (
-            <PlacePositionCard
-              area={pinArea}
-              address={pinAddress}
-              // Moving the pin of a place being changed: going back keeps its form.
-              onCancel={adding.editing === undefined ? draft.cancel : () => draft.goTo('form')}
-              onConfirm={() => draft.goTo('form')}
-            />
-          )}
-          {flash !== null && <FlashMessage message={flash} />}
-        </>
-      )}
-      {loading && (
+            {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
+            <div hidden={adding !== null}>
+              {/* Before the territories' drawer, and stopping above it on a computer. */}
+              <CountryInfoPanel
+                code={code}
+                title={title}
+                places={places}
+                reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
+                searching={searching}
+                sheet={{ ...sheet, select: openPlace }}
+                onEditPlace={draft.startEdit}
+                territories={
+                  map.insets.length === 0
+                    ? null
+                    : { count: map.insets.length, list: <TerritoryPassList {...territoryProps} /> }
+                }
+              />
+              <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
+            </div>
+            {adding === null && (
+              <PlaceSearchBar
+                places={places}
+                onChoose={choosePlace}
+                borders={borders}
+                center={mapCenter}
+                onChooseFound={chooseFound}
+                onPick={draft.pick}
+                onOpenChange={onSearchOpen}
+              />
+            )}
+            {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
+            {adding !== null && (
+              <PlaceDraftPanel
+                draft={adding}
+                controls={draft}
+                places={places.kind === 'ready' ? places.places : []}
+                address={pinAddress}
+                onOpenPlace={choosePlace}
+              />
+            )}
+            {adding?.step === 'position' && (
+              <PlacePositionCard
+                area={pinArea}
+                address={pinAddress}
+                // Moving the pin of a place being changed: going back keeps its form.
+                onCancel={adding.editing === undefined ? draft.cancel : () => draft.goTo('form')}
+                onConfirm={() => draft.goTo('form')}
+              />
+            )}
+            {flash !== null && <FlashMessage message={flash} />}
+          </>
+        )}
+      </Overlay>
+      {/* From the landing on, above the globe and then the page: the map is built after the flight. */}
+      {!flying && loading && (
         <p
           role="status"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
+          className="tag-appear-late absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
         >
           {t('country.loading')}
         </p>
       )}
-    </Overlay>
+    </>
   )
 }
 
 // Covers the globe. Even invisible, it catches clicks: no second country opens during the transition. Its content is
-// inert meanwhile: no click, no focus with Tab, nothing read by screen readers.
-function Overlay({ visible, children }: { visible: boolean; children: ReactNode }) {
+// inert meanwhile, and under a tag: no click, no focus with Tab, nothing read by screen readers. `isolate` keeps the
+// panels' layers inside it, under the tag drawn after it.
+function Overlay({ visible, covered, children }: { visible: boolean; covered: boolean; children: ReactNode }) {
   return (
     <div
-      className="absolute inset-0 bg-background"
+      className="absolute inset-0 isolate bg-background"
       style={{
         opacity: visible ? 1 : 0,
         transition: `opacity ${FADE_MS}ms ease-out`,
       }}
     >
-      <div inert={!visible} className="absolute inset-0">
+      <div inert={!visible || covered} className="absolute inset-0">
         {children}
       </div>
     </div>

@@ -52,6 +52,17 @@ export function placeArea(position: Position, country: PlaceCountry, neighbors: 
   return country.frames.some((frame) => inFrame(position, frame)) ? { kind: 'inside' } : { kind: 'tooFar' }
 }
 
+/**
+ * The country cut out of its mask (outsideMask): each hole of the world, with the enclaves and the areas left
+ * out as its own holes. A point is in it where the mask leaves the map uncovered.
+ */
+export function countryOfMask(mask: MultiPolygon): MultiPolygon {
+  const [world = [], ...covered] = mask.coordinates
+  const [, ...outerRings] = world
+  const holes = covered.flatMap(([ring]) => (ring === undefined ? [] : [ring]))
+  return { type: 'MultiPolygon', coordinates: outerRings.map((ring) => [ring, ...holes]) }
+}
+
 // Computed once per shape: the countries are tested at each move of the pin.
 const boxes = new WeakMap<Polygon | MultiPolygon, Bounds[]>()
 

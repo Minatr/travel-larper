@@ -20,6 +20,7 @@ function renderWith(auth: AuthState) {
         state: auth,
         notice: null,
         signedIn: () => {},
+        refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
       }}

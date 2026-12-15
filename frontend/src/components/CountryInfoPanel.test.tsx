@@ -37,6 +37,7 @@ function renderPanel(
         state: auth,
         notice: null,
         signedIn: () => {},
+        refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
       }}

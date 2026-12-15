@@ -2,7 +2,8 @@ import type { Polygon } from 'geojson'
 import { describe, expect, it } from 'vitest'
 
 import type { Countries } from '../models/country.ts'
-import { countriesAround, type NeighborBorders, type PlaceCountry, placeArea } from './placeArea.ts'
+import { outsideMask } from './countryMask.ts'
+import { countriesAround, countryOfMask, type NeighborBorders, type PlaceCountry, placeArea } from './placeArea.ts'
 
 function square(west: number, south: number, east: number, north: number): Polygon {
   return {
@@ -73,5 +74,30 @@ describe('countriesAround', () => {
 
   it('lists the other countries whose borders may hold the point', () => {
     expect(countriesAround({ longitude: 10.4, latitude: 5 }, countries, 'AA')).toEqual(['BB'])
+  })
+})
+
+describe('countryOfMask', () => {
+  // From 0 to 10, with an enclave from 4 to 5, and a territory left out of the map from 8 to 9.
+  const country = countryOfMask(
+    outsideMask(
+      {
+        type: 'Polygon',
+        coordinates: [square(0, 0, 10, 10).coordinates[0] ?? [], square(4, 4, 5, 5).coordinates[0] ?? []],
+      },
+      [[8, 8, 9, 9]],
+    ),
+  )
+  const where = (longitude: number, latitude: number) =>
+    placeArea({ longitude, latitude }, { code: 'AA', borders: country, frames: [] }, []).kind
+
+  it('gives back the country from its mask', () => {
+    expect(where(2, 2)).toBe('inside')
+    expect(where(20, 2)).toBe('tooFar')
+  })
+
+  it('leaves out its enclaves and the territories left out of its map, dimmed by the mask', () => {
+    expect(where(4.5, 4.5)).toBe('tooFar')
+    expect(where(8.5, 8.5)).toBe('tooFar')
   })
 })

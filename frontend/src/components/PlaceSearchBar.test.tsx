@@ -61,6 +61,7 @@ function renderBar(places: PlacesState = READY, auth: AuthState = userWith('acti
         state: auth,
         notice: null,
         signedIn: () => {},
+        refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
       }}

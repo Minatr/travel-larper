@@ -8,7 +8,7 @@ import { ignoredAreasOf, type Inset, insetArea, insetsOf, leftOutLandOf } from '
 /** A distant territory on its country's map: where to frame it, and its own parts (for its thumbnail). */
 export type InsetMap = { inset: Inset; bounds: Bounds; shape: MultiPolygon }
 
-/** What the map of a country needs. */
+/** What the map of a country needs, computed from its shapes: by build-country-maps.mjs, at `make geo`. */
 export type CountryMapData = {
   /** Detailed shape: the parts around the framed area and the insets, without the territories left out. */
   shape: MultiPolygon

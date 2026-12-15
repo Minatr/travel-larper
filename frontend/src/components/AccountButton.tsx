@@ -4,16 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
+import { useShownCountry } from '../hooks/useShownCountry.ts'
 import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
+import { linkStateOver } from '../lib/authLinkState.ts'
 import { redirectQuery } from '../lib/redirect.ts'
 import { cn } from '../lib/utils.ts'
 import { ACCOUNT_PATH, ADMIN_PATH, type CurrentUser, type InactiveAccountStatus } from '../models/auth.ts'
-
-/**
- * What the login and sign-up pages read from the link's state (AuthOverlay): opened from this button, the tag is
- * printed; reached from the other page, it turns round.
- */
-export type AuthLinkState = { fromAccountButton?: true; turn?: true }
 
 /** The pages that log in: never a redirect to themselves. */
 const AUTH_PATHS = ['/login', '/register']
@@ -38,6 +34,8 @@ export function AccountButton() {
   // From the login or sign-up page, the redirect it already carries is kept.
   const { pathname, search } = useLocation()
   const loginTarget = AUTH_PATHS.includes(pathname) ? `/login${search}` : `/login${redirectQuery(pathname + search)}`
+  // From a tag over a country page, the tag opened stays over it.
+  const over = useShownCountry()
 
   switch (state.status) {
     case 'loading':
@@ -47,7 +45,7 @@ export function AccountButton() {
       return (
         <Link
           to={loginTarget}
-          state={{ fromAccountButton: true } satisfies AuthLinkState}
+          state={linkStateOver(over, { print: true })}
           aria-label={t('nav.login')}
           className={cn(squareClass, 'bg-card text-card-foreground')}
         >

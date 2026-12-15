@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
+import type { Bounds } from '../lib/geo.ts'
 import type { components } from './api.gen.ts'
 
 /** Properties kept for each country by scripts/build-countries.mjs. */
@@ -15,6 +16,17 @@ export type Country = Feature<Polygon | MultiPolygon, CountryProperties>
 
 /** The countries file: every country of the globe. */
 export type Countries = FeatureCollection<Polygon | MultiPolygon, CountryProperties>
+
+/**
+ * A country's prepared map file (public/geo/maps/<CODE>.json, scripts/build-country-maps.mjs): the framed area, the
+ * area of its labels, and the light shapes of its thumbnails, the mainland's and each distant territory's.
+ */
+export type CountryMapFile = {
+  bounds: Bounds
+  labelArea: MultiPolygon
+  mainShape: MultiPolygon
+  insets: { id: string; bounds: Bounds; shape: MultiPolygon }[]
+}
 
 /** A country's fact sheet, from GET /api/countries/{code}: currencies and languages as codes, Wikivoyage summary. */
 export type CountryInfo = components['schemas']['CountryInfo']
