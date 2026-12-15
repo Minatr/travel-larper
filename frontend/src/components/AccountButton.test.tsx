@@ -56,4 +56,15 @@ describe('AccountButton', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/account'))
   })
+
+  it('stays on a country page once logged out', async () => {
+    stubFetch(new Response(null, { status: 204 }), userWith('active'))
+    const router = renderAt('/countries/FR')
+
+    await openMenu('Account: Bob')
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+
+    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/countries/FR')
+  })
 })

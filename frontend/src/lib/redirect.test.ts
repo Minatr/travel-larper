@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { redirectQuery, safeRedirect } from './redirect.ts'
+import { afterLogout, redirectQuery, safeRedirect } from './redirect.ts'
 
 describe('safeRedirect', () => {
   it.each([
@@ -31,5 +31,18 @@ describe('redirectQuery', () => {
 
   it('adds nothing from the home page', () => {
     expect(redirectQuery('/')).toBe('')
+  })
+})
+
+describe('afterLogout', () => {
+  it.each(['/admin', '/admin/api/wikivoyage', '/account'])(
+    'goes back to the globe from %s, which needs an account',
+    (path) => {
+      expect(afterLogout(path)).toBe('/')
+    },
+  )
+
+  it.each(['/', '/countries/FR', '/status', '/administration'])('stays on %s', (path) => {
+    expect(afterLogout(path)).toBeNull()
   })
 })

@@ -30,11 +30,15 @@ export function Layout() {
   const onGlobe = onGlobeHome || onCountryPage
   const [hiddenByPage, setHiddenByPage] = useState(false)
   const logoGone = onGlobe || onAdmin || hiddenByPage
-  // On a country page, or on a tag over one (useShownCountry).
-  const accountGone = useShownCountry() !== null || hiddenByPage
+  const overCountry = useShownCountry() !== null
+  const onTag = onLogin || onRegister || onAccount
+  // Over a country, gone under a tag, which already is the login. On a phone, gone from the country page too: its
+  // search bar spans the width, and its panel invites to log in.
+  const accountGone = (overCountry && onTag) || hiddenByPage
+  const accountGoneOnPhone = overCountry
   // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would
   // only clash with the background. On a phone it stays, above the tag.
-  const logoGoneOnComputer = onLogin || onRegister || onAccount
+  const logoGoneOnComputer = onTag
 
   return (
     <AuthProvider>
@@ -64,6 +68,7 @@ export function Layout() {
             className={cn(
               'pointer-events-auto flex items-center gap-2 transition duration-300 ease-out motion-reduce:transition-none',
               accountGone && '-translate-y-20 opacity-0',
+              accountGoneOnPhone && 'max-sm:invisible max-sm:-translate-y-20 max-sm:opacity-0',
             )}
           >
             <AccountButton />

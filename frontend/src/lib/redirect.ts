@@ -1,4 +1,9 @@
+import { ACCOUNT_PATH, ADMIN_PATH } from '../models/auth.ts'
+
 const HOME = '/'
+
+/** The pages that need an account, their subpages included. */
+const ACCOUNT_PAGES = [ADMIN_PATH, ACCOUNT_PATH]
 
 /**
  * The page to open after login: only a path of this site, so a crafted link
@@ -17,4 +22,12 @@ export function safeRedirect(target: string | null): string {
  */
 export function redirectQuery(path: string): string {
   return path === HOME ? '' : `?redirect=${encodeURIComponent(path)}`
+}
+
+/**
+ * Where to stay after logging out from `pathname`: the globe from a page that needs an account (it would ask to log in
+ * again, then bring back there), else the same page (a country stays open).
+ */
+export function afterLogout(pathname: string): string | null {
+  return ACCOUNT_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`)) ? HOME : null
 }

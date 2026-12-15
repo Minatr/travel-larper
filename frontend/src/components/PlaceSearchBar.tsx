@@ -113,7 +113,8 @@ export function PlaceSearchBar({
     <div
       className={cn(
         'absolute inset-x-2.5 top-[calc(0.625rem+env(safe-area-inset-top,0px))] z-10',
-        'sm:inset-x-auto sm:top-4 sm:left-[328px] sm:w-[min(32rem,calc(100%-328px-1rem))] 2xl:left-[368px] 2xl:w-[min(32rem,calc(100%-368px-1rem))]',
+        // On a computer, between the panel and the account button.
+        'sm:inset-x-auto sm:top-4 sm:left-[328px] sm:w-[min(32rem,calc(100%-328px-5rem))] 2xl:left-[368px] 2xl:w-[min(32rem,calc(100%-368px-5rem))]',
       )}
     >
       <div className={cn(PAPER_CARD, 'flex items-center gap-2 p-0 pr-1 pl-3.5 shadow-xl')}>

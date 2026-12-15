@@ -102,8 +102,10 @@ describe('routes', () => {
     expect(await screen.findByRole('region', { name: 'Map of France' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'France' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
-    // Its name takes the whole row: the header's account button is put away.
-    expect((await screen.findByRole('link', { name: 'Log in', hidden: true })).closest('nav')).toHaveAttribute('inert')
+    // The header's account button stays on a computer; on a phone, the search bar takes the whole row.
+    const account = (await screen.findByRole('link', { name: 'Log in', hidden: true })).closest('nav')
+    expect(account).not.toHaveAttribute('inert')
+    expect(account).toHaveClass('max-sm:invisible')
   })
 
   it("shows the country's facts and Wikivoyage summary in its panel", async () => {
