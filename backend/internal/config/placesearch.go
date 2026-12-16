@@ -38,7 +38,7 @@ const (
 	PlaceSearchRateLimitPerMinute = 60
 	// PlaceSearchDailyLimit caps the calls to Photon of one account over the last 24 hours, searches and addresses
 	// together; the answers of the cache do not count. Far above a day of preparing a trip.
-	// TODO(TL-28): let the admin set it per account.
+	// TODO(TL-94): let the admin set it.
 	PlaceSearchDailyLimit = 500
 	// PlaceSearchDailyWindow is the span PlaceSearchDailyLimit counts over: sliding, so no time zone is involved.
 	PlaceSearchDailyWindow = 24 * time.Hour

@@ -21,9 +21,9 @@ export const MAP_WAIT_MS = 2500
 
 /**
  * Longest wait, once a country opened from its URL shows, before the globe is built under it: at the browser's first
- * idle moment, or past this delay.
+ * idle moment, or past this delay. Short: the globe must be loaded before the way back, or it has no flight.
  */
-export const GLOBE_IDLE_WAIT_MS = 2000
+export const GLOBE_IDLE_WAIT_MS = 500
 
 /**
  * Longest wait for the map's style (OpenFreeMap) before telling the map is unavailable: a service that never answers

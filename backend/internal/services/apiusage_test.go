@@ -67,9 +67,9 @@ func TestAPIUsageServiceList(t *testing.T) {
 
 	usages, err := newUsageService(store).List(context.Background(), UsageLastDay)
 
-	if err != nil || len(usages) != 2 || usages[0].Service != APIServiceWikivoyage ||
-		usages[1].Service != APIServicePhoton {
-		t.Fatalf("List() = %+v, %v, want Wikivoyage then Photon", usages, err)
+	if err != nil || len(usages) != 3 || usages[0].Service != APIServiceWikivoyage ||
+		usages[1].Service != APIServicePhoton || usages[2].Service != APIServiceGoogleMaps {
+		t.Fatalf("List() = %+v, %v, want Wikivoyage, Photon then Google Maps", usages, err)
 	}
 	// Photon, never called over the period, is listed all the same.
 	if usages[1].Totals != (UsageCounts{}) || len(usages[1].Slices) != 3 {

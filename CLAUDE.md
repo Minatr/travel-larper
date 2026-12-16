@@ -31,7 +31,8 @@
 ### Panneau d'administration
 - **Structure** : `/admin`, une barre de sections en texte (Aperçu, Comptes, API ; une section n'apparaît qu'une fois faite), la flèche de retour au globe, et l'écran du code posé sur le panneau scellé. Le panneau tient dans l'écran : seule la section défile (pour les comptes, seulement leur liste).
 - **Aperçu** (page d'arrivée) : « À traiter » (comptes à valider, services avec 10 échecs ou plus en 24 h ; chaque ligne mène à sa section) et « Dernières 24 h », en deux groupes : comptes (inscriptions) et services externes (requêtes, part du cache, échecs). Les alertes, blocages et le journal viendront s'y ajouter.
-- **Comptes** : valider, refuser, suspendre, ajuster les quotas. Les comptes admin apparaissent aussi, mais la seule action possible sur eux est de les débloquer ; le reste (suspendre, rôle…) se fait sur le serveur (`make create-admin`…). **Débloquer un compte**, admin ou non, est une action sensible qui redemande le code TOTP juste avant.
+- **Comptes** : valider, refuser, suspendre, remettre à zéro le plafond du jour d'un compte (pas de quota personnalisé par compte tant que l'appli reste à usage restreint). Les comptes admin apparaissent aussi, mais la seule action possible sur eux est de les débloquer ; le reste (suspendre, rôle…) se fait sur le serveur (`make create-admin`…). **Débloquer un compte**, admin ou non, est une action sensible qui redemande le code TOTP juste avant.
+- **Quotas des API** : les limites de chaque service (plafond par compte sur 24 h, par minute, par IP, ou aucune) passent par un seul mécanisme (`services/dailylimit.go` pour le plafond du jour) et seront réglables depuis le panneau ; en attendant, dans `internal/config`.
 - **Consommation des API externes** : une carte par service, puis sa page de détail : requêtes par résultat (réussies, depuis le cache sans appel, freinées, échouées), évolution (courbe sur 24 h ou 30 jours, en tranches qui glissent depuis maintenant), échecs par type, temps de réponse, part des visiteurs. La jauge « requêtes vs quota » n'apparaît que pour un service qui publie un quota (le premier : OpenRouteService). Les services comptent en requêtes, pas en tokens.
 - **Consommation par utilisateur** : tableau avec les requêtes du jour, des 7 et 30 derniers jours et le total, l'espace photo et les quotas. Il est triable, avec une mini-courbe et le détail par service.
 - **Alertes** : pic inhabituel sur la dernière heure, quota à 80 %.
@@ -59,7 +60,7 @@
 ### Lieux
 - Ajout **manuel** uniquement, aucun lieu affiché par défaut.
 - Trois façons d'ajouter : recherche par nom ou adresse (autocomplétion), lien Google Maps collé, clic sur la carte. Le **pin reste toujours déplaçable** pour confirmer la position.
-- **Recherche** : une barre sur la carte du pays trouve d'abord ses propres lieux, puis de nouveaux lieux en ligne (Photon, dès 3 lettres, autour du centre de la carte) ; ceux d'un autre pays sont seulement affichés. Un lieu a une **adresse** optionnelle : celle du lieu trouvé, ou l'adresse postale la plus proche du pin (100 m), numéro placé selon l'usage du pays.
+- **Recherche** : une barre sur la carte du pays trouve d'abord ses propres lieux, puis de nouveaux lieux en ligne (Photon, dès 3 lettres, autour du centre de la carte) ; ceux d'un autre pays sont seulement affichés. Un lien Google Maps collé dans la barre est reconnu (lien court du bouton « Partager », lien long, pin posé) et donne une seule proposition. Un lieu a une **adresse** optionnelle : celle du lieu trouvé, ou l'adresse postale la plus proche du pin (100 m), numéro placé selon l'usage du pays.
 - Obligatoire : nom, position, catégorie. Optionnel : « à faire absolument » (« must-do », une étoile ; sans elle, le lieu compte comme « peut-être »), prix estimé, horaires, notes, lien, photos, statut « visité » + note.
 - Horaires : simple information (OSM ou saisie), utilisée seulement pour alerter si un lieu risque d'être fermé.
 - Filtres par catégorie, « à faire absolument » et « masquer les lieux visités », appliqués à la liste comme à la carte.
@@ -133,6 +134,7 @@ SQLite et MongoDB ont été écartés. Le module Go sera `github.com/Minatr/trav
 | Transports en commun | Transitous (couverture variable selon les pays) |
 | Taux de change | Frankfurter (BCE) |
 | Carte d'un pays | Tuiles vectorielles OpenFreeMap (style sombre recoloré), sans clé |
+| Lien Google Maps collé | Lu dans le lien ; pour un lien court, le serveur lit seulement la redirection de Google (sans API) : 100 liens courts par compte sur 24 h, 60 par minute, cache 30 jours ; catégorie et adresse par Photon |
 | Explorer autour | Liens Google Maps (sans API) |
 | Photos | Cloudflare R2 |
 

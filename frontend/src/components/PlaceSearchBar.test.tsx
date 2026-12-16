@@ -87,7 +87,7 @@ describe('PlaceSearchBar', () => {
     fireEvent.focus(field)
 
     expect(onOpenChange).toHaveBeenCalledWith(true)
-    expect(screen.getByText('Type the name of a place or an address.')).toBeInTheDocument()
+    expect(screen.getByText('Type the name of a place or an address, or paste a Google Maps link.')).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(1)
     expect(screen.getByRole('option')).toHaveTextContent('Place a point on the map myself')
   })
@@ -201,6 +201,66 @@ describe('PlaceSearchBar', () => {
 
     fireEvent.change(field, { target: { value: 'louvre' } })
 
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reads a pasted Google Maps link and offers its place alone', async () => {
+    vi.useFakeTimers()
+    const linked = { name: 'Sainte-Chapelle', latitude: 48.855, longitude: 2.345, category: 'visit', country: 'FR' }
+    const fetchMock = stubFetch(Response.json(linked))
+    const { field, onChooseFound } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'Sainte-Chapelle https://maps.app.goo.gl/AbC123' } })
+    expect(screen.getByText('Reading the link…')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/places/google-link?url=Sainte-Chapelle+https%3A%2F%2Fmaps.app.goo.gl%2FAbC123&lang=en',
+    )
+    expect(screen.getByText('Google Maps link recognized')).toBeInTheDocument()
+    expect(screen.queryByText('In my places')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /Sainte-Chapelle/ }))
+    expect(onChooseFound).toHaveBeenCalledWith({ ...linked, address: undefined })
+  })
+
+  it('offers the saved place a link leads to, rather than a new one', async () => {
+    vi.useFakeTimers()
+    stubFetch(Response.json({ name: 'Musée du Louvre', latitude: 48.8601, longitude: 2.3401 }))
+    const { field, onChoose } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'https://maps.app.goo.gl/AbC123' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    expect(screen.getByText('Already in your places.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /Musée du Louvre/ }))
+    expect(onChoose).toHaveBeenCalledWith(place('Musée du Louvre'))
+  })
+
+  it('says when a link has no precise place', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubFetch(Response.json({ code: 'not_a_place', message: '' }, { status: 422 }))
+    const { field } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'https://www.google.com/maps/dir/Paris/Lyon' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    expect(screen.getByText(/This link has no precise place/)).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Place a point on the map myself/ })).toBeInTheDocument()
+  })
+
+  it('tells a link to another site at once, without asking', () => {
+    const fetchMock = stubFetch(Response.json([]))
+    const { field } = renderBar()
+    fireEvent.focus(field)
+
+    fireEvent.change(field, { target: { value: 'https://www.tripadvisor.fr/Attraction-Louvre' } })
+
+    expect(screen.getByText("This isn't a Google Maps link.")).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

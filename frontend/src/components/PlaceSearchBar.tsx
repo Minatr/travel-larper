@@ -3,13 +3,15 @@ import { Hand, LoaderCircle, MapPin, Search, Star, X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { type LinkedPlaceSearch, useLinkedPlace } from '../hooks/useLinkedPlace.ts'
 import { type OnlineSearch, useOnlineSearch } from '../hooks/useOnlineSearch.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { countryName } from '../lib/countryName.ts'
 import { sortFoundPlaces } from '../lib/foundPlaces.ts'
+import { type PastedLink, pastedLink } from '../lib/mapsLink.ts'
 import { PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { shownCategory } from '../lib/placeCategories.ts'
-import type { Position } from '../lib/placeDraft.ts'
+import { duplicateOf, type Position } from '../lib/placeDraft.ts'
 import { placesMatching, whereIs } from '../lib/placeSearch.ts'
 import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
@@ -40,9 +42,9 @@ type PlaceSearchBarProps = {
 
 /**
  * The search bar over a country's map: it finds the user's places by name, from the first letter; new places online
- * (OpenStreetMap), from the third, those of other countries only shown; and always ends on "Place a point on the map
- * myself". Arrow keys move through the list, Enter chooses, Escape closes it. A visitor, or an account not active, is
- * told why instead.
+ * (OpenStreetMap), from the third, those of other countries only shown; or the place of a Google Maps link pasted in
+ * it; and always ends on "Place a point on the map myself". Arrow keys move through the list, Enter chooses, Escape
+ * closes it. A visitor, or an account not active, is told why instead.
  */
 export function PlaceSearchBar({
   places,
@@ -63,11 +65,17 @@ export function PlaceSearchBar({
 
   const locked = places.kind === 'locked'
   const saved = places.kind === 'ready' ? places.places : []
-  const found = placesMatching(saved, query)
-  const searched = useOnlineSearch(query, !locked, center)
+  // A link is not searched by name: a Google Maps link is read instead, another site only told.
+  const pasted = pastedLink(query)
+  const searched = useOnlineSearch(query, !locked && pasted === null, center)
+  const linked = useLinkedPlace(query, !locked && pasted === 'googleMaps')
   const online = searched.kind === 'ready' && borders === null ? SORTING : searched
-  const { here, abroad } =
-    online.kind === 'ready' && borders !== null ? sortFoundPlaces(online.places, borders, saved) : NOTHING_FOUND
+  const link = linked.kind === 'ready' && borders === null ? SORTING : linked
+  const newPlaces = link.kind === 'ready' ? [link.place] : online.kind === 'ready' ? online.places : []
+  const { here, abroad } = borders !== null ? sortFoundPlaces(newPlaces, borders, saved) : NOTHING_FOUND
+  // The link's place already saved: that one is offered instead.
+  const alreadySaved = link.kind === 'ready' ? duplicateOf(saved, link.place.name, link.place, null) : null
+  const found = pasted === null ? placesMatching(saved, query) : alreadySaved === null ? [] : [alreadySaved]
   // The user's places, the new ones, then "Place a point myself": what the arrow keys go through.
   const choices: Choice[] = locked ? [] : [...found, ...here.map((place) => ({ found: place })), 'pick']
 
@@ -172,7 +180,7 @@ export function PlaceSearchBar({
             </div>
           ) : (
             <>
-              <Message places={places} query={query} found={found.length} online={online} />
+              <Message places={places} query={query} pasted={pasted} found={found.length} online={online} />
               <ul id={listId} role="listbox" aria-label={t('placeSearch.label')}>
                 {found.length > 0 && <GroupLabel>{t('placeSearch.mine')}</GroupLabel>}
                 {found.map((place, index) => (
@@ -197,7 +205,13 @@ export function PlaceSearchBar({
                     </span>
                   </Option>
                 ))}
-                <OnlineGroup online={online} here={here} abroad={abroad}>
+                <OnlineGroup
+                  online={pasted === 'googleMaps' ? link : online}
+                  link={pasted === 'googleMaps'}
+                  here={here}
+                  abroad={abroad}
+                  alreadySaved={alreadySaved !== null}
+                >
                   {here.map((place, index) => {
                     const position = found.length + index
                     return (
@@ -243,16 +257,26 @@ type Choice = Place | { found: FoundPlace } | 'pick'
 const SORTING = { kind: 'loading' } as const
 const NOTHING_FOUND = { here: [], abroad: [] }
 
+// Why the search, or the reading of a link, gave nothing.
+const FAILURE_TEXTS = {
+  dailyLimit: 'placeSearch.dailyLimit',
+  unavailable: 'placeSearch.unavailable',
+  notAPlace: 'placeSearch.link.notAPlace',
+} as const
+
 // What the list says above its options: how to search, that none of the user's places matches (while the query is too
-// short to search online, which then speaks for itself), or that the places are not there.
+// short to search online, which then speaks for itself), that a link is not Google Maps', or that the places are not
+// there.
 function Message({
   places,
   query,
+  pasted,
   found,
   online,
 }: {
   places: PlacesState
   query: string
+  pasted: PastedLink
   found: number
   online: OnlineSearch
 }) {
@@ -264,7 +288,9 @@ function Message({
     text = t('places.unavailable')
   } else if (query.trim() === '') {
     text = t('placeSearch.hint')
-  } else if (found === 0 && online.kind === 'idle') {
+  } else if (pasted === 'other') {
+    text = t('placeSearch.link.other')
+  } else if (pasted === null && found === 0 && online.kind === 'idle') {
     text = t('placeSearch.none')
   }
   return text === null ? null : <p className="px-2 py-2 text-[0.8125rem] text-card-muted-foreground">{text}</p>
@@ -304,17 +330,22 @@ function GroupLabel({ children }: { children: ReactNode }) {
   )
 }
 
-// The new places found online in the map's country (`children`), or what keeps them from showing: the search on its
-// way, nothing found, the search not answering.
+// The new places found online in the map's country, or the place of a Google Maps link (`children`), or what keeps
+// them from showing: the search (or the reading of the link) on its way, nothing found, a link to no place, the
+// search not answering, the link's place already saved.
 function OnlineGroup({
   online,
+  link,
   here,
   abroad,
+  alreadySaved,
   children,
 }: {
-  online: OnlineSearch
+  online: OnlineSearch | LinkedPlaceSearch
+  link: boolean
   here: FoundPlace[]
   abroad: FoundPlace[]
+  alreadySaved: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
@@ -326,17 +357,19 @@ function OnlineGroup({
     status = (
       <span className="flex items-center gap-2">
         <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
-        {t('placeSearch.searching')}
+        {t(link ? 'placeSearch.link.reading' : 'placeSearch.searching')}
       </span>
     )
   } else if (online.kind === 'failed') {
-    status = t(online.error === 'dailyLimit' ? 'placeSearch.dailyLimit' : 'placeSearch.unavailable')
+    status = t(FAILURE_TEXTS[online.error])
+  } else if (alreadySaved) {
+    status = t('placeSearch.link.alreadySaved')
   } else if (here.length === 0) {
     status = t(abroad.length === 0 ? 'placeSearch.nothingFound' : 'placeSearch.nothingHere')
   }
   return (
     <>
-      <GroupLabel>{t('placeSearch.new')}</GroupLabel>
+      <GroupLabel>{t(link ? 'placeSearch.link.recognized' : 'placeSearch.new')}</GroupLabel>
       {status !== null && (
         <li role="presentation" aria-live="polite" className="px-2 py-2 text-[0.8125rem] text-card-muted-foreground">
           {status}
@@ -347,8 +380,9 @@ function OnlineGroup({
   )
 }
 
-// A new place: its guessed category's dot (a pin when none), its name and address.
+// A new place: its guessed category's dot (a pin when none), its name and address. A dropped pin has no name.
 function FoundPlaceLine({ place, muted = false }: { place: FoundPlace; muted?: boolean }) {
+  const { t } = useTranslation()
   return (
     <>
       {place.category === undefined ? (
@@ -359,7 +393,7 @@ function FoundPlaceLine({ place, muted = false }: { place: FoundPlace; muted?: b
         <PlaceDot category={place.category} small />
       )}
       <span className={cn('min-w-0', muted && 'opacity-60')}>
-        <span className="block truncate font-semibold">{place.name}</span>
+        <span className="block truncate font-semibold">{place.name || t('placeSearch.link.unnamed')}</span>
         {place.address !== undefined && (
           <span className="block truncate text-xs text-card-muted-foreground">{place.address}</span>
         )}

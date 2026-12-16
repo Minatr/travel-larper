@@ -17,3 +17,6 @@ export type FoundPlace = components['schemas']['FoundPlace']
 
 /** The approximate address of a point: no label when nothing is known there. */
 export type PlaceAddress = components['schemas']['PlaceAddress']
+
+/** The place of a Google Maps link, not saved yet: a dropped pin has no name. */
+export type LinkedPlace = components['schemas']['LinkedPlace']

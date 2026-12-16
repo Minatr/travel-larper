@@ -94,8 +94,7 @@ func newTestPlaceSearch(photon *fakePhoton, counter *fakeCallCounter, calls *fak
 			MinQueryLength:  3,
 			MaxQueryLength:  100,
 			MaxResults:      10,
-			DailyLimit:      testDailyLimit,
-			DailyWindow:     24 * time.Hour,
+			Daily:           DailyLimit{Calls: testDailyLimit, Window: 24 * time.Hour},
 			AreaDecimals:    1,
 			AddressDecimals: 4,
 			HouseRadiusKm:   0.1,
@@ -186,8 +185,8 @@ func TestPlaceSearchDailyLimit(t *testing.T) {
 
 	_, err := service.Search(context.Background(), testSearcher, "louvre", paris, "fr")
 
-	if !errors.Is(err, ErrSearchDailyLimit) || photon.callCount() != 0 {
-		t.Fatalf("Search() error = %v after %d calls, want ErrSearchDailyLimit without a call", err,
+	if !errors.Is(err, ErrDailyLimit) || photon.callCount() != 0 {
+		t.Fatalf("Search() error = %v after %d calls, want ErrDailyLimit without a call", err,
 			photon.callCount())
 	}
 	since := before.Add(-24 * time.Hour)

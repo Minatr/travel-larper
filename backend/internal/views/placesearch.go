@@ -38,3 +38,22 @@ func NewPlaceAddress(address services.FoundAddress) api.PlaceAddress {
 	}
 	return view
 }
+
+// NewLinkedPlace builds the view of the place of a Google Maps link, without what is not known.
+func NewLinkedPlace(place services.LinkedPlace) api.LinkedPlace {
+	view := api.LinkedPlace{Latitude: place.Latitude, Longitude: place.Longitude}
+	if place.Name != "" {
+		view.Name = &place.Name
+	}
+	if place.Address != "" {
+		view.Address = &place.Address
+	}
+	if place.Country != "" {
+		view.Country = &place.Country
+	}
+	if place.Category != "" {
+		category := api.PlaceCategory(place.Category)
+		view.Category = &category
+	}
+	return view
+}
