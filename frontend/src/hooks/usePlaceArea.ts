@@ -1,11 +1,13 @@
 import type { MultiPolygon, Polygon } from 'geojson'
 import { useEffect, useMemo, useState } from 'react'
 
+import { hasMap } from '../lib/countryCode.ts'
 import type { CountryMap } from '../lib/countryMap.ts'
 import type { Bounds } from '../lib/geo.ts'
 import {
   countriesAround,
   countryOfMask,
+  inBorders,
   type NeighborBorders,
   type PlaceArea,
   placeArea,
@@ -43,6 +45,25 @@ async function globeShape(code: string): Promise<Polygon | MultiPolygon> {
     throw new Error(`${code} is not on the globe`)
   }
   return country.geometry
+}
+
+/**
+ * The country with a map whose borders hold `position`, other than `except`: the country of a place found abroad,
+ * whatever OpenStreetMap's code (GP for Guadeloupe, which belongs to France's map). Null at sea, or where no country
+ * has a map; a country whose borders fail to download is skipped.
+ */
+export async function countryAt(position: Position, except: string): Promise<string | null> {
+  const countries = await fetchCountries().catch((error: unknown): Countries | null => {
+    console.warn('countries failed to load to find a country', error)
+    return null
+  })
+  for (const code of countries === null ? [] : countriesAround(position, countries, except)) {
+    const borders = hasMap(code) ? await countryBorders(code).catch(() => null) : null
+    if (borders !== null && inBorders(position, borders)) {
+      return code
+    }
+  }
+  return null
 }
 
 /**
@@ -116,9 +137,9 @@ async function areaOf(position: Position, code: string, frames: Bounds[]): Promi
   })
   const country: PlaceCountry = { code, borders, frames }
   // Without frames, only the borders can tell it is inside.
-  const inBorders = placeArea(position, { ...country, frames: [] }, [])
-  if (inBorders.kind === 'inside') {
-    return inBorders
+  const withinBorders = placeArea(position, { ...country, frames: [] }, [])
+  if (withinBorders.kind === 'inside') {
+    return withinBorders
   }
   const countries = await fetchCountries().catch((error: unknown): Countries | null => {
     console.warn('countries failed to load for the place check', error)

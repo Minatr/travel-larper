@@ -52,6 +52,11 @@ export type PlaceDraftControls = {
   /** Puts the pin of a place found by the search at `position`, named, its category guessed when known. */
   startFound: (position: Position, name: string, category: PlaceCategory | null) => void
   /**
+   * Takes the new place on its way to the map of `country` (upper case), opened for it: its pin and what is typed
+   * stay; a place only offered there gets its pin. Not a place being changed, which stays in its country.
+   */
+  follow: (country: string) => void
+  /**
    * Saves the place, once its form is complete: adds it, or saves what changed. With the address found under its pin,
    * null when none is (yet) known.
    */
@@ -71,7 +76,7 @@ export type PlaceDraftOutcomes = {
 /**
  * Adds a place to the user's library on the map of `country` (upper case): offered at a point, placed, named, then
  * saved. Or changes one: its form first, its pin moved if need be, and only what changed saved. `outcomes` tells
- * what became of it. Opening another country drops the place on its way.
+ * what became of it. Opening another country drops the place on its way, unless it follows there.
  */
 export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): PlaceDraftControls {
   const [current, setCurrent] = useState<{ country: string; draft: PlaceDraft } | null>(null)
@@ -149,6 +154,15 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
     edit: (fields) => {
       if (draft?.step === 'form') {
         update({ ...draft, fields: { ...draft.fields, ...fields } })
+      }
+    },
+    follow: (next) => {
+      const placed = placedDraft(draft)
+      if (draft?.step === 'asking') {
+        // Offered on the neighbor's land: its pin goes there straight away.
+        setCurrent({ country: next, draft: { step: 'position', position: draft.position, fields: EMPTY_FIELDS } })
+      } else if (placed !== null && placed.editing === undefined) {
+        setCurrent({ country: next, draft: placed })
       }
     },
     startFound: (position, name, category) => {

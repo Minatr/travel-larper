@@ -110,6 +110,36 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toBeNull()
   })
 
+  it('takes the place on its way to the country opened for it', () => {
+    const { result, rerender } = renderDraft()
+    openForm(result)
+    act(() => result.current.edit({ name: 'Jet d’eau' }))
+    act(() => result.current.goTo('position'))
+
+    act(() => result.current.follow('CH'))
+    rerender({ code: 'CH' })
+
+    expect(result.current.draft).toEqual({
+      step: 'position',
+      position: LOUVRE,
+      fields: { name: 'Jet d’eau', category: null, mustDo: false },
+    })
+  })
+
+  it("puts the pin of a place offered on a neighbor's land in the country opened for it", () => {
+    const { result, rerender } = renderDraft()
+    act(() => result.current.ask(PARIS, { x: 100, y: 200 }))
+
+    act(() => result.current.follow('CH'))
+    rerender({ code: 'CH' })
+
+    expect(result.current.draft).toEqual({
+      step: 'position',
+      position: PARIS,
+      fields: { name: '', category: null, mustDo: false },
+    })
+  })
+
   it('drops an empty form at once', () => {
     const { result } = renderDraft()
     openForm(result)
@@ -191,6 +221,16 @@ describe('usePlaceDraft, changing a place', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it('stays in its country: a place being changed does not follow another one', () => {
+    const { result, rerender } = renderDraft()
+    act(() => result.current.startEdit(LOUVRE_PLACE))
+
+    act(() => result.current.follow('CH'))
+    rerender({ code: 'CH' })
+
+    expect(result.current.draft).toBeNull()
   })
 
   it('opens its form filled in, and goes from it to its position and back', () => {

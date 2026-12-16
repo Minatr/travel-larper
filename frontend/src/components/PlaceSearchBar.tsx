@@ -1,11 +1,12 @@
 import type { MultiPolygon, Polygon } from 'geojson'
 import { Hand, LoaderCircle, MapPin, Search, Star, X } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type LinkedPlaceSearch, useLinkedPlace } from '../hooks/useLinkedPlace.ts'
 import { type OnlineSearch, useOnlineSearch } from '../hooks/useOnlineSearch.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import { hasMap } from '../lib/countryCode.ts'
 import { countryName } from '../lib/countryName.ts'
 import { sortFoundPlaces } from '../lib/foundPlaces.ts'
 import { type PastedLink, pastedLink } from '../lib/mapsLink.ts'
@@ -16,7 +17,9 @@ import { placesMatching, whereIs } from '../lib/placeSearch.ts'
 import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
 import type { FoundPlace, Place } from '../models/place.ts'
+import { Flag, FlaggedCountry } from './Flag.tsx'
 import { LockedPlacesNotice } from './PlaceDraftCards.tsx'
+import { Button } from './ui/button.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 
 /** Props of {@link PlaceSearchBar}. */
@@ -34,6 +37,8 @@ type PlaceSearchBarProps = {
   center: () => Position | null
   /** Called with a new place found online, chosen in the list. */
   onChooseFound: (place: FoundPlace) => void
+  /** Called with a place found in another country, once the user agreed to open its map. */
+  onChooseAbroad: (place: FoundPlace) => void
   /** Called when the user chooses to place a point on the map themselves. */
   onPick: () => void
   /** Called when the list opens or closes: on a phone, the country's drawer folds out of its way. */
@@ -52,6 +57,7 @@ export function PlaceSearchBar({
   borders,
   center,
   onChooseFound,
+  onChooseAbroad,
   onPick,
   onOpenChange,
 }: PlaceSearchBarProps) {
@@ -95,6 +101,12 @@ export function PlaceSearchBar({
     } else {
       onChoose(choice)
     }
+  }
+  const chooseAbroad = (place: FoundPlace) => {
+    setOpen(false)
+    setQuery('')
+    inputRef.current?.blur()
+    onChooseAbroad(place)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Escape' && open) {
@@ -226,7 +238,7 @@ export function PlaceSearchBar({
                     )
                   })}
                 </OnlineGroup>
-                {abroad.length > 0 && <AbroadGroup places={abroad} />}
+                {abroad.length > 0 && <AbroadGroup places={abroad} onOpen={chooseAbroad} />}
                 <Option
                   id={optionId(found.length + here.length)}
                   active={active === found.length + here.length}
@@ -380,8 +392,9 @@ function OnlineGroup({
   )
 }
 
-// A new place: its guessed category's dot (a pin when none), its name and address. A dropped pin has no name.
-function FoundPlaceLine({ place, muted = false }: { place: FoundPlace; muted?: boolean }) {
+// A new place: its guessed category's dot (a pin when none), its name and address. A dropped pin has no name. Abroad,
+// the address starts with its country's flag and name.
+function FoundPlaceLine({ place, abroad = null }: { place: FoundPlace; abroad?: string | null }) {
   const { t } = useTranslation()
   return (
     <>
@@ -392,48 +405,69 @@ function FoundPlaceLine({ place, muted = false }: { place: FoundPlace; muted?: b
       ) : (
         <PlaceDot category={place.category} small />
       )}
-      <span className={cn('min-w-0', muted && 'opacity-60')}>
+      <span className={cn('min-w-0', abroad !== null && 'opacity-60')}>
         <span className="block truncate font-semibold">{place.name || t('placeSearch.link.unnamed')}</span>
-        {place.address !== undefined && (
-          <span className="block truncate text-xs text-card-muted-foreground">{place.address}</span>
+        {abroad !== null ? (
+          <span className="flex items-center gap-1.5 text-xs text-card-muted-foreground">
+            <Flag code={place.country} />
+            <span className="truncate">{[abroad, place.address].filter(Boolean).join(' · ')}</span>
+          </span>
+        ) : (
+          place.address !== undefined && (
+            <span className="block truncate text-xs text-card-muted-foreground">{place.address}</span>
+          )
         )}
       </span>
     </>
   )
 }
 
-// The places found in other countries: shown greyed with their country, not offered. Opening a neighbor's map is
-// TL-89's: meanwhile, choosing one says it is coming.
-function AbroadGroup({ places }: { places: FoundPlace[] }) {
+// The places found in other countries: shown greyed with their country. One whose country has a map offers to open it,
+// once confirmed: the map moves to another country.
+function AbroadGroup({ places, onOpen }: { places: FoundPlace[]; onOpen: (place: FoundPlace) => void }) {
   const { t, i18n } = useTranslation()
-  const [soon, setSoon] = useState(false)
+  const [asked, setAsked] = useState<FoundPlace | null>(null)
   return (
     <>
       <GroupLabel>{t('placeSearch.abroad')}</GroupLabel>
-      {places.map((place) => (
-        <li
-          key={`${place.name}|${place.latitude}|${place.longitude}`}
-          role="option"
-          aria-selected={false}
-          aria-disabled
-          // TODO(TL-89): offer to open its country's map.
-          onClick={() => setSoon(true)}
-          className="flex min-h-12 cursor-default items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm"
-        >
-          <FoundPlaceLine
-            place={{
-              ...place,
-              address: [countryName(place.country, i18n.language), place.address].filter(Boolean).join(' · '),
-            }}
-            muted
-          />
-        </li>
-      ))}
-      {soon && (
-        <li role="presentation" className="px-2 pb-2 text-[0.8125rem] text-card-muted-foreground">
-          {t('placeSearch.abroadSoon')}
-        </li>
-      )}
+      {places.map((place) => {
+        const country = countryName(place.country, i18n.language)
+        const openable = hasMap(place.country)
+        return (
+          <Fragment key={`${place.name}|${place.latitude}|${place.longitude}`}>
+            <li
+              role="option"
+              aria-selected={false}
+              aria-disabled
+              onClick={() => setAsked(openable ? place : null)}
+              className={cn(
+                'flex min-h-12 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm',
+                openable ? 'cursor-pointer hover:bg-card-foreground/8' : 'cursor-default',
+              )}
+            >
+              <FoundPlaceLine place={place} abroad={country} />
+            </li>
+            {asked === place && (
+              <li role="presentation" className="mx-2 mb-2 rounded-lg bg-card-foreground/6 p-2.5 text-[0.8125rem]">
+                <p className="text-card-muted-foreground">{t('placeSearch.abroadConfirm')}</p>
+                <FlaggedCountry code={place.country} className="mt-1 text-sm" />
+                <div className="mt-2 flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="min-h-10 flex-1 border-primary bg-transparent text-card-foreground hover:bg-card-foreground/8"
+                    onClick={() => setAsked(null)}
+                  >
+                    {t('placeSearch.abroadCancel')}
+                  </Button>
+                  <Button className="min-h-10 flex-1" onClick={() => onOpen(place)}>
+                    {t('placeSearch.abroadOpen')}
+                  </Button>
+                </div>
+              </li>
+            )}
+          </Fragment>
+        )
+      })}
     </>
   )
 }

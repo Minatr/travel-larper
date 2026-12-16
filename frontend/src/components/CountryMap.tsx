@@ -35,6 +35,10 @@ type CountryMapProps = {
   places: readonly Place[] | null
   /** The place being added: offered on a right click or a long press, then its pin dragged into place. */
   draft: PlaceDraftControls
+  /** The neighbor country whose land holds the place offered, when it has a map: its map is offered instead. */
+  askNeighbor: string | null
+  /** Called to open the map of the neighbor country `code`, the place on its way following there. */
+  onOpenNeighbor: (code: string) => void
   /** A place to glide to, chosen in the search bar. */
   focus: PlaceFocus | null
   /** The distant territory shown, or null for the mainland. */
@@ -55,6 +59,8 @@ export function CountryMap({
   onMove,
   places,
   draft,
+  askNeighbor,
+  onOpenNeighbor,
   focus,
   area,
   selectedId,
@@ -87,7 +93,9 @@ export function CountryMap({
         <PlaceAskCard
           point={draft.draft.point}
           position={draft.draft.position}
+          neighbor={askNeighbor}
           onAdd={draft.start}
+          onOpenNeighbor={onOpenNeighbor}
           onClose={draft.cancel}
         />
       )}

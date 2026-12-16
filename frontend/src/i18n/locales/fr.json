@@ -125,16 +125,18 @@
       "north": "N",
       "south": "S",
       "east": "E",
-      "west": "O"
+      "west": "O",
+      "neighbor": "Ce point est dans un autre pays",
+      "neighborLabel": "Ce point est dans un autre pays : {{name}}"
     },
     "position": {
       "title": "Position",
       "hint": "Glisse le pin si besoin",
       "confirm": "Valider la position",
-      "otherCountry": "Ce point est dans un autre pays : {{name}}",
+      "otherCountry": "Ce point est dans un autre pays",
       "openNeighbor": "Ouvrir sa carte",
-      "neighborSoon": "Bientôt : ouvrir un pays voisin depuis sa carte.",
-      "tooFar": "Ce point est trop loin du pays"
+      "tooFar": "Ce point est trop loin du pays",
+      "openHint": "Ouvre sa carte pour y ajouter le lieu."
     },
     "form": {
       "title": "Infos du lieu",
@@ -197,7 +199,6 @@
     "unavailable": "La recherche de lieux ne répond pas pour le moment. Réessaie dans quelques minutes ; si ça dure, préviens l'admin.",
     "dailyLimit": "Tu as fait beaucoup de recherches aujourd'hui, réessaie demain.",
     "abroad": "Dans d'autres pays",
-    "abroadSoon": "Bientôt : ouvrir un pays voisin depuis sa carte.",
     "link": {
       "recognized": "Lien Google Maps reconnu",
       "reading": "Lecture du lien…",
@@ -205,7 +206,11 @@
       "other": "Ce n'est pas un lien Google Maps.",
       "alreadySaved": "Déjà dans tes lieux.",
       "unnamed": "Point sans nom"
-    }
+    },
+    "abroadConfirm": "Ce lieu est dans un autre pays",
+    "abroadOpen": "Ouvrir sa carte",
+    "abroadCancel": "Annuler",
+    "abroadNoMap": "Le pays de ce lieu n'a pas de carte."
   },
   "placeSheet": {
     "back": "Mes lieux",

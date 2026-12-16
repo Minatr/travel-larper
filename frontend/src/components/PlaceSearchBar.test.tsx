@@ -54,7 +54,13 @@ const READY: PlacesState = {
 }
 
 function renderBar(places: PlacesState = READY, auth: AuthState = userWith('active')) {
-  const handlers = { onChoose: vi.fn(), onChooseFound: vi.fn(), onPick: vi.fn(), onOpenChange: vi.fn() }
+  const handlers = {
+    onChoose: vi.fn(),
+    onChooseFound: vi.fn(),
+    onChooseAbroad: vi.fn(),
+    onPick: vi.fn(),
+    onOpenChange: vi.fn(),
+  }
   render(
     <AuthContext
       value={{
@@ -262,5 +268,25 @@ describe('PlaceSearchBar', () => {
 
     expect(screen.getByText("This isn't a Google Maps link.")).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('opens the country of a place found abroad, once confirmed', async () => {
+    vi.useFakeTimers()
+    const geneva: FoundPlace = { name: 'Louvre Café', country: 'CH', longitude: 6.14, latitude: 46.2 }
+    stubFetch(Response.json([geneva]))
+    const { field, onChooseAbroad, onChooseFound } = renderBar()
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: 'louvre' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+
+    fireEvent.click(screen.getByRole('option', { name: /Louvre Café/ }))
+    expect(screen.getByText('This place is in another country')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText('This place is in another country')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /Louvre Café/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open its map' }))
+
+    expect(onChooseAbroad).toHaveBeenCalledWith(geneva)
+    expect(onChooseFound).not.toHaveBeenCalled()
   })
 })
