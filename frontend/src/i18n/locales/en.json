@@ -125,16 +125,18 @@
       "north": "N",
       "south": "S",
       "east": "E",
-      "west": "W"
+      "west": "W",
+      "neighbor": "This point is in another country",
+      "neighborLabel": "This point is in another country: {{name}}"
     },
     "position": {
       "title": "Position",
       "hint": "Drag the pin if needed",
       "confirm": "Confirm the position",
-      "otherCountry": "This point is in another country: {{name}}",
+      "otherCountry": "This point is in another country",
       "openNeighbor": "Open its map",
-      "neighborSoon": "Coming soon: opening a neighboring country from its map.",
-      "tooFar": "This point is too far from the country"
+      "tooFar": "This point is too far from the country",
+      "openHint": "Open its map to add the place there."
     },
     "form": {
       "title": "Place details",
@@ -197,7 +199,6 @@
     "unavailable": "The place search is not answering for now. Try again in a few minutes; if it lasts, tell the admin.",
     "dailyLimit": "You made a lot of searches today, try again tomorrow.",
     "abroad": "In other countries",
-    "abroadSoon": "Coming soon: opening a neighboring country from its map.",
     "link": {
       "recognized": "Google Maps link recognized",
       "reading": "Reading the link…",
@@ -205,7 +206,11 @@
       "other": "This isn't a Google Maps link.",
       "alreadySaved": "Already in your places.",
       "unnamed": "Point without a name"
-    }
+    },
+    "abroadConfirm": "This place is in another country",
+    "abroadOpen": "Open its map",
+    "abroadCancel": "Cancel",
+    "abroadNoMap": "This place's country has no map."
   },
   "placeSheet": {
     "back": "My places",

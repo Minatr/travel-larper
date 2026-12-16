@@ -1,6 +1,7 @@
 import type { MultiPolygon } from 'geojson'
-import type { ExpressionSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, GeoJSONSource } from 'maplibre-gl'
 import { type RefObject, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import {
   ABOVE_MASK_BORDER_LAYERS,
@@ -11,7 +12,7 @@ import {
   LAND_BORDER_LAYERS,
   OUTSIDE_LAND_COLOR,
 } from '../lib/countryMapTheme.ts'
-import { FRAME_PADDING_PX, MAP_STYLE_TIMEOUT_MS } from '../lib/countryTransition.ts'
+import { FRAME_PADDING_PX, GLIDE_CURVE, GLIDE_SPEED, MAP_STYLE_TIMEOUT_MS } from '../lib/countryTransition.ts'
 import { lockRotation, MapLibreMap, mapPixelRatio, UPRIGHT_OPTIONS } from '../lib/maplibre.ts'
 import type { CountryMap } from '../lib/countryMap.ts'
 import { type Bounds, FULL_TURN_DEGREES } from '../lib/geo.ts'
@@ -20,6 +21,11 @@ import { COUNTRY_MAP_STYLE_URL, type CountryMapLayer, countryMapPath } from '../
 
 /** Layers naming places: cities, regions, countries. */
 const PLACE_PREFIX = 'place_'
+/** Layers naming the countries, among them. */
+const COUNTRY_LABEL_PREFIX = 'place_country'
+
+/** The country a map draws: its code, for its files, and the area of its names. */
+type Country = { code: string; labelArea: MultiPolygon }
 
 const MASK_SOURCE = 'outside-country'
 const MASK_LAYER = 'outside-country-land'
@@ -46,13 +52,6 @@ const ISLANDS_OUTLINE_PX = 2.5
 const NO_CHECK = { validate: false }
 
 /**
- * Glide from one area to another: faster than MapLibre's default speed (1.2), and zooming out less over the sea than
- * its default curve (1.42; the lower, the less it zooms out).
- */
-const GLIDE_SPEED = 4
-const GLIDE_CURVE = 1.15
-
-/**
  * Closest zoom, about 20 cm a pixel: precise enough to put a pin on a door. Right at a border, the mask (to within
  * 40 m, 10 m in a small country) may then stray from the tiles' border line by a hundred pixels and more: accepted, as
  * the neighbours must stay dimmed however close the view.
@@ -67,7 +66,8 @@ const ZOOM_OUT_LEVELS = 0.5
 /**
  * Mounts a country's detailed map in `containerRef`, framed on `view` (the mainland or an inset). A mask dims the other
  * countries; the sea, land borders and the country's labels stay above it. The view stays around `view`; when it
- * changes, the map glides there. Calls `onReady` once fully drawn, or `onFailed` when its style cannot load
+ * changes, the map glides there; another country is drawn on the same map, without loading it again. Calls `onReady`
+ * once fully drawn, or `onFailed` when its style cannot load
  * (OpenFreeMap down or unreachable), and `onMove` with its camera once set up and after each move. Returns the map once
  * set up, for what is drawn on it (the places' pins), and null until then.
  */
@@ -80,6 +80,25 @@ export function useCountryMap(
   onMove: (camera: Camera) => void,
 ): MapLibreMap | null {
   const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
+  // The app's language, for the place names: read once the style is in.
+  const { i18n } = useTranslation()
+  const languageRef = useRef(i18n.language)
+  // The country drawn: read when the map is set up, then changed on the same map when another country opens from this
+  // one (TL-89), which glides there rather than loading again.
+  const countryRef = useRef<Country>({ code, labelArea })
+  const drawnRef = useRef<Country | null>(null)
+  // The style's own filters of the label layers, which the country's area narrows: kept to narrow them again.
+  const labelFiltersRef = useRef(new Map<string, ExpressionSpecification | null>())
+  useEffect(() => {
+    countryRef.current = { code, labelArea }
+    const drawn = drawnRef.current
+    if (readyMap !== null && drawn !== null && (drawn.code !== code || drawn.labelArea !== labelArea)) {
+      drawnRef.current = { code, labelArea }
+      readyMap.getSource<GeoJSONSource>(MASK_SOURCE)?.setData(layerUrl(code, 'mask'))
+      readyMap.getSource<GeoJSONSource>(ISLANDS_SOURCE)?.setData(layerUrl(code, 'islands'))
+      showLabelsWithin(readyMap, labelArea, labelFiltersRef.current)
+    }
+  }, [readyMap, code, labelArea])
   // Latest callbacks without re-creating the map when they change.
   const onReadyRef = useRef(onReady)
   const onFailedRef = useRef(onFailed)
@@ -184,9 +203,12 @@ export function useCountryMap(
       styleLoaded = true
       window.clearTimeout(styleTimer)
       recolor(map)
+      namePlacesIn(map, languageRef.current.startsWith('fr') ? 'fr' : 'en')
       // Added last, so above all; the sea and borders are then moved above it.
       // By URL: MapLibre's worker downloads and reads it, not the page (TL-90).
-      map.addSource(MASK_SOURCE, { type: 'geojson', data: layerUrl(code, 'mask') })
+      const country = countryRef.current
+      drawnRef.current = country
+      map.addSource(MASK_SOURCE, { type: 'geojson', data: layerUrl(country.code, 'mask') })
       map.addLayer({
         id: MASK_LAYER,
         type: 'fill',
@@ -198,9 +220,9 @@ export function useCountryMap(
           map.moveLayer(layer)
         }
       }
-      addIslands(map, layerUrl(code, 'islands'))
+      addIslands(map, layerUrl(country.code, 'islands'))
       closeCreditOnceOpened(map)
-      showLabelsWithin(map, labelArea)
+      showLabelsWithin(map, country.labelArea, labelFiltersRef.current)
 
       // Limits from the framed view, not the country: on a narrow phone the view is taller, and limits smaller than it
       // force a zoom in.
@@ -224,9 +246,23 @@ export function useCountryMap(
       setReadyMap(null)
       map.remove()
     }
-  }, [containerRef, code, labelArea])
+  }, [containerRef])
 
   return readyMap
+}
+
+// Place names in the app's language ("Bretagne" rather than the style's English "Brittany"), else in Latin letters:
+// one name a place, where the style writes some twice, in Latin and local letters.
+function namePlacesIn(map: MapLibreMap, language: string) {
+  const name: ExpressionSpecification = [
+    'coalesce',
+    ['get', `name:${language}`],
+    ['get', 'name:latin'],
+    ['get', 'name'],
+  ]
+  for (const id of symbolLayers(map).filter((layer) => layer.startsWith(PLACE_PREFIX))) {
+    map.setLayoutProperty(id, 'text-field', name, NO_CHECK)
+  }
 }
 
 function recolor(map: MapLibreMap) {
@@ -248,12 +284,23 @@ function recolor(map: MapLibreMap) {
 }
 
 // Place names go above the mask, so a name over the coast is not cut, but only inside the country: no Geneva on
-// France's map.
-function showLabelsWithin(map: MapLibreMap, area: MultiPolygon) {
+// France's map. The other way round for the names of countries: only the neighbors', dimmed, to tell where the land
+// around belongs. `styleFilters` keeps each layer's own filter, narrowed again when another country is drawn.
+function showLabelsWithin(
+  map: MapLibreMap,
+  area: MultiPolygon,
+  styleFilters: Map<string, ExpressionSpecification | null>,
+) {
   const labelLayers = symbolLayers(map).filter((id) => id.startsWith(PLACE_PREFIX))
   for (const id of labelLayers) {
-    addFilter(map, id, ['within', area])
-    map.moveLayer(id)
+    if (!styleFilters.has(id)) {
+      styleFilters.set(id, (map.getFilter(id) as ExpressionSpecification | null | undefined) ?? null)
+      map.moveLayer(id)
+    }
+    const within: ExpressionSpecification = ['within', area]
+    const extra: ExpressionSpecification = id.startsWith(COUNTRY_LABEL_PREFIX) ? ['!', within] : within
+    const own = styleFilters.get(id) ?? null
+    map.setFilter(id, own === null ? extra : ['all', own, extra], NO_CHECK)
   }
 }
 

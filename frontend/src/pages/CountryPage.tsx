@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
@@ -15,13 +15,14 @@ import { useCountry } from '../hooks/useCountry.ts'
 import { useFlashMessage } from '../hooks/useFlashMessage.ts'
 import { useKeyPress } from '../hooks/useKeyPress.ts'
 import { usePlaceAddress } from '../hooks/usePlaceAddress.ts'
-import { useCountryBorders, usePlaceArea } from '../hooks/usePlaceArea.ts'
+import { countryAt, useCountryBorders, usePlaceArea } from '../hooks/usePlaceArea.ts'
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
 import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
+import { hasMap } from '../lib/countryCode.ts'
 import { countryName } from '../lib/countryName.ts'
 import type { CountryPlace } from '../lib/authLinkState.ts'
 import { type CountryTransition, FADE_MS } from '../lib/countryTransition.ts'
@@ -30,6 +31,9 @@ import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
+
+// A country opened for a place: once its map is in, the place found there, or the position of the pin brought along.
+type Arrival = { code: string; found: FoundPlace | null; position: Position }
 
 /** Props of {@link CountryPage}. */
 type CountryPageProps = CountryTransition & {
@@ -48,6 +52,7 @@ type CountryPageProps = CountryTransition & {
  */
 export function CountryPage({ place, covered, alone, flying, onCountryShown, onMapMove }: CountryPageProps) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const { code } = place
   const country = useCountry(code)
   const placesControls = usePlaces(code.toUpperCase())
@@ -105,16 +110,94 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const [focus, setFocus] = useState<PlaceFocus | null>(null)
   const placeName = usePlaceName()
   const inset = findInset(code, place.territory)
+  // The map shown: while another country opened from this one loads, the previous one stays (useCountry).
   const map = country.kind === 'found' ? country.map : null
+  // The map of the country of the URL; null while it loads.
+  const currentMap = map !== null && map.code === code.toUpperCase() ? map : null
   // For the online search, which only an active account has.
-  const borders = useCountryBorders(map !== null && places.kind !== 'locked' ? code.toUpperCase() : null)
-  const pinArea = usePlaceArea(code.toUpperCase(), map, adding?.step === 'position' ? adding.position : null)
-  const pinAddress = usePlaceAddress(adding?.position ?? null, places.kind !== 'locked')
-  // A new array only when the area changes: the map glides on each new one.
-  const view = useMemo(
-    () => (map === null ? null : (map.insets.find((entry) => entry.inset.id === inset?.id)?.bounds ?? map.bounds)),
-    [map, inset?.id],
+  const borders = useCountryBorders(currentMap !== null && places.kind !== 'locked' ? code.toUpperCase() : null)
+  // Where the place offered, or its pin being placed, lies: in another country, that country's map is offered.
+  const asked = draft.draft?.step === 'asking' ? draft.draft.position : null
+  const pinArea = usePlaceArea(
+    code.toUpperCase(),
+    currentMap,
+    asked ?? (adding?.step === 'position' ? adding.position : null),
   )
+  const askNeighbor = asked !== null && pinArea?.kind === 'otherCountry' && hasMap(pinArea.code) ? pinArea.code : null
+  const pinAddress = usePlaceAddress(adding?.position ?? null, places.kind !== 'locked')
+  // A new array only when the area changes: the map glides on each new one. Kept while another country loads, so that
+  // the map stays where it is until it can glide there.
+  const currentView = useMemo(
+    () =>
+      currentMap === null
+        ? null
+        : (currentMap.insets.find((entry) => entry.inset.id === inset?.id)?.bounds ?? currentMap.bounds),
+    [currentMap, inset?.id],
+  )
+  const [view, setView] = useState(currentView)
+  if (currentView !== null && currentView !== view) {
+    setView(currentView)
+  }
+  // Glides the map to `position`, in a distant territory if need be, which then opens; in one flight (`fly`) in a
+  // country just opened for it.
+  const glideTo = (position: Position, fly = false) => {
+    const parts = currentMap?.insets.map((entry) => ({ id: entry.inset.id, bounds: insetArea(entry.inset) })) ?? []
+    // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
+    const area = areaOf(parts, position)
+    if (area !== (inset?.id ?? null)) {
+      void navigate({ search: area === null ? '' : `?territory=${area}` })
+    }
+    setFocus({ position, area, key: Date.now(), fly })
+  }
+  // A new place found online: the map glides to it, and its pin appears there.
+  const chooseFound = (found: FoundPlace, fly = false) => {
+    const position = { longitude: found.longitude, latitude: found.latitude }
+    glideTo(position, fly)
+    sheet.close()
+    draft.startFound(position, found.name, found.category ?? null)
+  }
+  // Another country opened for a place (TL-89): on the same map, which glides there once its files are in. Then the
+  // place found there, or the pin brought along, is shown.
+  const [arrival, setArrival] = useState<Arrival | null>(null)
+  const arrivedRef = useRef<Arrival | null>(null)
+  const arrive = useEffectEvent(({ found, position }: Arrival) => {
+    if (found === null) {
+      glideTo(position, true)
+    } else {
+      chooseFound(found, true)
+    }
+  })
+  useEffect(() => {
+    if (arrival !== null && currentMap?.code === arrival.code && arrivedRef.current !== arrival) {
+      arrivedRef.current = arrival
+      arrive(arrival)
+    }
+  }, [arrival, currentMap])
+  const openCountry = (next: Arrival) => {
+    setArrival(next)
+    void navigate(`/countries/${next.code}`)
+  }
+  // The pin put in a neighbor country: that country opens, the place on its way following there.
+  const openNeighbor = (next: string) => {
+    const position = asked ?? adding?.position ?? null
+    if (position !== null) {
+      draft.follow(next)
+      openCountry({ code: next, found: null, position })
+    }
+  }
+  // A place found in another country: that country opens, then the place's pin appears there as if found in it.
+  const chooseAbroad = (found: FoundPlace) => {
+    const position = { longitude: found.longitude, latitude: found.latitude }
+    void countryAt(position, code.toUpperCase()).then((next) => {
+      if (next === null) {
+        showFlash(t('placeSearch.abroadNoMap'))
+      } else {
+        sheet.close()
+        openCountry({ code: next, found, position })
+      }
+    })
+  }
+
   // The map's center, which the online search favors: read when a search starts, never a reason to render.
   const cameraRef = useRef<Camera | null>(null)
   const onMove = useCallback(
@@ -136,7 +219,6 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   }, [visible, onCountryShown])
   // Escape goes back to the globe, like the back link; during the flight, it undoes a click on the wrong country. While
   // a place is added, it drops that place instead; while a place's sheet is open, it closes it.
-  const navigate = useNavigate()
   useKeyPress(
     'Escape',
     () => {
@@ -189,18 +271,6 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     sheet.select(place.id)
   }
 
-  // A new place found online: the map glides to it, to a distant territory if need be, and its pin appears there.
-  const chooseFound = (found: FoundPlace) => {
-    const position = { longitude: found.longitude, latitude: found.latitude }
-    const area = areaOf(map?.insets.map(({ inset }) => ({ id: inset.id, bounds: insetArea(inset) })) ?? [], position)
-    if (area !== (inset?.id ?? null)) {
-      void navigate({ search: area === null ? '' : `?territory=${area}` })
-    }
-    setFocus({ position, area, key: Date.now() })
-    sheet.close()
-    draft.startFound(position, found.name, found.category ?? null)
-  }
-
   // Opened from the list: the map glides to it too.
   const openPlace = (id: string) => {
     const place = places.kind === 'ready' ? places.places.find((other) => other.id === id) : undefined
@@ -238,6 +308,8 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               onMove={onMove}
               places={places.kind === 'ready' ? places.places : null}
               draft={placeDraft}
+              askNeighbor={askNeighbor}
+              onOpenNeighbor={openNeighbor}
               focus={focus}
               selectedId={sheet.selected?.id ?? null}
               onSelectPlace={selectPlace}
@@ -269,6 +341,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 borders={borders}
                 center={mapCenter}
                 onChooseFound={chooseFound}
+                onChooseAbroad={chooseAbroad}
                 onPick={draft.pick}
                 onOpenChange={onSearchOpen}
               />
@@ -290,6 +363,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 // Moving the pin of a place being changed: going back keeps its form.
                 onCancel={adding.editing === undefined ? draft.cancel : () => draft.goTo('form')}
                 onConfirm={() => draft.goTo('form')}
+                onOpenNeighbor={adding.editing === undefined ? openNeighbor : null}
               />
             )}
             {flash !== null && <FlashMessage message={flash} />}

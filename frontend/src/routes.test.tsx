@@ -11,11 +11,12 @@ import { ME_URL, stubFetch, visitorResponse } from './test/fetch.ts'
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<RouterProvider router={router} />)
+  return router
 }
 
-// Serves one square country with the given code: in the countries file, and as its own detailed shape (with more parts
-// if given), turned into its map file. The visitor asks who they are on every page.
-function stubCountries(code: string, otherParts: number[][][][] = []) {
+// Serves one square country with the given code (or several, on the same square): in the countries file, and as its
+// own detailed shape (with more parts if given), turned into its map file. The visitor asks who they are on every page.
+function stubCountries(code: string, otherParts: number[][][][] = [], others: string[] = []) {
   const square: Polygon = {
     type: 'Polygon',
     coordinates: [
@@ -30,13 +31,11 @@ function stubCountries(code: string, otherParts: number[][][][] = []) {
   }
   const countries = {
     type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        properties: { code, colorGroup: 1 },
-        geometry: square,
-      },
-    ],
+    features: [code, ...others].map((each) => ({
+      type: 'Feature',
+      properties: { code: each, colorGroup: 1 },
+      geometry: square,
+    })),
   }
   // The country's map file, as `make geo` prepares it.
   const detailed: MultiPolygon = { type: 'MultiPolygon', coordinates: [square.coordinates, ...otherParts] }
@@ -60,7 +59,7 @@ function stubCountries(code: string, otherParts: number[][][][] = []) {
                 languages: [{ code: 'fr', name: 'French' }],
                 summary: { status: 'available', text: 'A country of Western Europe.', url: 'https://w/France' },
               })
-            : url === `/geo/maps/${code}.json`
+            : [code, ...others].some((each) => url === `/geo/maps/${each}.json`)
               ? Response.json(mapFile)
               : url === '/geo/countries.json'
                 ? new Response(JSON.stringify(countries))
@@ -111,6 +110,18 @@ describe('routes', () => {
     const account = screen.getByRole('navigation')
     expect(within(account).getByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(account).toHaveClass('max-sm:invisible')
+  })
+
+  it('opens another country on the same map, which stays meanwhile', async () => {
+    stubCountries('FR', [], ['CH'])
+    const router = renderAt('/countries/FR')
+    const france = await screen.findByRole('region', { name: 'Map of France' })
+
+    await router.navigate('/countries/CH')
+
+    // The same map, not built again: it glides to the country once its files are in.
+    expect(await screen.findByRole('heading', { name: 'Switzerland' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Map of Switzerland' })).toBe(france)
   })
 
   it("shows the country's facts and Wikivoyage summary in its panel", async () => {

@@ -65,6 +65,7 @@ function controls(overrides: Partial<PlaceDraftControls> = {}): PlaceDraftContro
     placeAt: vi.fn(),
     startEdit: vi.fn(),
     startFound: vi.fn(),
+    follow: vi.fn(),
     move: vi.fn(),
     goTo: vi.fn(),
     edit: vi.fn(),
@@ -104,7 +105,13 @@ describe('PlaceAskCard', () => {
     const onClose = vi.fn()
     renderWith(
       userWith('active'),
-      <PlaceAskCard point={{ x: 100, y: 300 }} position={PARIS} onAdd={onAdd} onClose={onClose} />,
+      <PlaceAskCard
+        point={{ x: 100, y: 300 }}
+        position={PARIS}
+        onAdd={onAdd}
+        onOpenNeighbor={vi.fn()}
+        onClose={onClose}
+      />,
     )
 
     expect(screen.getByRole('dialog', { name: 'Add a place here?' })).toHaveTextContent('48.8606° N · 2.3376° E')
@@ -115,10 +122,37 @@ describe('PlaceAskCard', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('offers the map of the neighbor whose land holds the point, rather than to add it here', () => {
+    const onOpenNeighbor = vi.fn()
+    renderWith(
+      userWith('active'),
+      <PlaceAskCard
+        point={{ x: 100, y: 300 }}
+        position={PARIS}
+        neighbor="ES"
+        onAdd={vi.fn()}
+        onOpenNeighbor={onOpenNeighbor}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('dialog', { name: 'This point is in another country: Spain' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open its map' }))
+
+    expect(onOpenNeighbor).toHaveBeenCalledWith('ES')
+  })
+
   it('invites a visitor to log in', () => {
     renderWith(
       { status: 'anonymous' },
-      <PlaceAskCard point={{ x: 100, y: 300 }} position={PARIS} onAdd={vi.fn()} onClose={vi.fn()} />,
+      <PlaceAskCard
+        point={{ x: 100, y: 300 }}
+        position={PARIS}
+        onAdd={vi.fn()}
+        onOpenNeighbor={vi.fn()}
+        onClose={vi.fn()}
+      />,
     )
 
     expect(screen.getByText('Log in to save your places')).toBeInTheDocument()
@@ -128,7 +162,13 @@ describe('PlaceAskCard', () => {
   it('tells a pending account why it cannot add a place', () => {
     renderWith(
       userWith('pending'),
-      <PlaceAskCard point={{ x: 100, y: 300 }} position={PARIS} onAdd={vi.fn()} onClose={vi.fn()} />,
+      <PlaceAskCard
+        point={{ x: 100, y: 300 }}
+        position={PARIS}
+        onAdd={vi.fn()}
+        onOpenNeighbor={vi.fn()}
+        onClose={vi.fn()}
+      />,
     )
 
     expect(screen.getByText('An admin must approve your account before you can keep places.')).toBeInTheDocument()
@@ -248,8 +288,9 @@ describe('PlacePositionCard', () => {
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
-  it('refuses a point in another country, and says its map is coming', () => {
+  it('refuses a point in another country, and offers to open its map', () => {
     const onConfirm = vi.fn()
+    const onOpenNeighbor = vi.fn()
     renderWith(
       userWith('active'),
       <PlacePositionCard
@@ -257,15 +298,31 @@ describe('PlacePositionCard', () => {
         area={{ kind: 'otherCountry', code: 'CH' }}
         onCancel={vi.fn()}
         onConfirm={onConfirm}
+        onOpenNeighbor={onOpenNeighbor}
       />,
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent('This point is in another country: Switzerland')
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm the position' }))
+    expect(screen.getByRole('status')).toHaveTextContent('This point is in another countrySwitzerlandOpen its map')
+    expect(screen.queryByRole('button', { name: 'Confirm the position' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open its map' }))
 
     expect(onConfirm).not.toHaveBeenCalled()
-    expect(screen.getByText('Coming soon: opening a neighboring country from its map.')).toBeInTheDocument()
+    expect(onOpenNeighbor).toHaveBeenCalledWith('CH')
+  })
+
+  it('does not offer the map of another country to a place being changed', () => {
+    renderWith(
+      userWith('active'),
+      <PlacePositionCard
+        address={NO_ADDRESS}
+        area={{ kind: 'otherCountry', code: 'CH' }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This point is in another countrySwitzerland')
+    expect(screen.queryByRole('button', { name: 'Open its map' })).not.toBeInTheDocument()
   })
 
   it('refuses a point at sea too far from the country', () => {

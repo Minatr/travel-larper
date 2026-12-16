@@ -14,6 +14,8 @@ export const COUNTRY_LAND_COLOR = '#26354f'
 export const INSET_LAND_COLOR = '#376396'
 /** Land of the other countries, under the mask. */
 export const OUTSIDE_LAND_COLOR = '#111823'
+/** Names of the neighbor countries, on their dimmed land: barely above it, to be found without being looked at. */
+const NEIGHBOR_NAME_COLOR = '#3b475d'
 
 // Paint property name, as setPaintProperty takes it (e.g. 'fill-color').
 type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1]
@@ -67,13 +69,21 @@ export const COUNTRY_MAP_COLORS: [string, PaintProperty, string][] = [
   ['place_suburb', 'text-halo-color', COUNTRY_LAND_COLOR],
   ['place_state', 'text-color', '#6b778b'],
   ['place_state', 'text-halo-color', COUNTRY_LAND_COLOR],
+  // The neighbors' names, on their dimmed land: discreet, as nothing happens on a click there.
+  ['place_country_major', 'text-color', NEIGHBOR_NAME_COLOR],
+  ['place_country_major', 'text-halo-color', OUTSIDE_LAND_COLOR],
+  ['place_country_minor', 'text-color', NEIGHBOR_NAME_COLOR],
+  ['place_country_minor', 'text-halo-color', OUTSIDE_LAND_COLOR],
   ['highway_name_other', 'text-color', '#6b778b'],
   ['highway_name_other', 'text-halo-color', COUNTRY_LAND_COLOR],
   ['highway_name_motorway', 'text-color', '#7d889a'],
 ]
 
-/** Hidden layers: woods use a texture that cannot be recolored. */
-export const COUNTRY_MAP_HIDDEN_LAYERS = ['landcover_wood']
+/**
+ * Hidden layers: woods use a texture that cannot be recolored; the names of the smallest countries (San Marino, the
+ * Vatican), which crowd the neighbors' names.
+ */
+export const COUNTRY_MAP_HIDDEN_LAYERS = ['landcover_wood', 'place_country_other']
 
 /**
  * Border layers kept to land borders: at sea, OpenStreetMap borders follow the territorial waters, ringing every

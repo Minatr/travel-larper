@@ -11,6 +11,7 @@ import type { PlaceArea } from '../lib/placeArea.ts'
 import { formatDegrees, type Position } from '../lib/placeDraft.ts'
 import { isTouchScreen } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
+import { FlaggedCountry } from './Flag.tsx'
 import { SignInInvite } from './SignInInvite.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -26,18 +27,23 @@ const TIP_MARGIN_PX = 18
 
 /**
  * "Add a place here?", pointing at `point` on the map (in pixels), after a right click or a long press: a ring marks
- * the spot, the card's tip points at it, and the spot's coordinates are printed on the card. A visitor is invited to
- * log in instead, and an account not active is told why it cannot.
+ * the spot, the card's tip points at it, and the spot's coordinates are printed on the card. On the land of a
+ * `neighbor` that has a map, it offers to open that map instead. A visitor is invited to log in instead, and an account
+ * not active is told why it cannot.
  */
 export function PlaceAskCard({
   point,
   position,
+  neighbor = null,
   onAdd,
+  onOpenNeighbor,
   onClose,
 }: {
   point: { x: number; y: number }
   position: Position
+  neighbor?: string | null
   onAdd: () => void
+  onOpenNeighbor: (code: string) => void
   onClose: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -71,18 +77,36 @@ export function PlaceAskCard({
   const longitude = `${formatDegrees(position.longitude, i18n.language)}° ${t(position.longitude < 0 ? 'placeDraft.ask.west' : 'placeDraft.ask.east')}`
 
   const locked = auth.status !== 'authenticated' || auth.user.status !== 'active'
+  const title =
+    neighbor === null
+      ? t('placeDraft.ask.title')
+      : t('placeDraft.ask.neighborLabel', { name: countryName(neighbor, i18n.language) })
   let body
   if (!locked) {
     body = (
       <>
-        <p className="font-semibold">{t('placeDraft.ask.title')}</p>
+        {neighbor === null ? (
+          <p className="font-semibold">{title}</p>
+        ) : (
+          <>
+            <p className="text-[0.8125rem] text-card-muted-foreground">{t('placeDraft.ask.neighbor')}</p>
+            <FlaggedCountry code={neighbor} className="mt-1" />
+          </>
+        )}
         <div className="mt-3 flex gap-2">
           <Button ref={firstButtonRef} variant="outline" className={OUTLINE_BUTTON} onClick={onClose}>
             {t('placeDraft.ask.no')}
           </Button>
-          <Button className="min-h-11 flex-1" onClick={onAdd}>
-            {t('placeDraft.ask.yes')}
-          </Button>
+          {neighbor === null ? (
+            <Button className="min-h-11 flex-1" onClick={onAdd}>
+              {t('placeDraft.ask.yes')}
+            </Button>
+          ) : (
+            <Button className="min-h-11 flex-[1.6]" onClick={() => onOpenNeighbor(neighbor)}>
+              {t('placeDraft.position.openNeighbor')}
+              <ArrowRight aria-hidden className="text-ink" />
+            </Button>
+          )}
         </div>
       </>
     )
@@ -98,13 +122,7 @@ export function PlaceAskCard({
         style={{ left: point.x, top: point.y }}
         className="pointer-events-none absolute z-20 size-3.5 -translate-1/2 rounded-full border-[3px] border-selection bg-selection/30 shadow-[0_0_0_4px_rgb(45_212_191/0.25)]"
       />
-      <div
-        ref={cardRef}
-        role="dialog"
-        aria-label={t('placeDraft.ask.title')}
-        style={style}
-        className={cn(PAPER_CARD, 'absolute z-20')}
-      >
+      <div ref={cardRef} role="dialog" aria-label={title} style={style} className={cn(PAPER_CARD, 'absolute z-20')}>
         {/* The tip: a square turned on its corner, half hidden under the card. */}
         <span
           aria-hidden
@@ -141,24 +159,27 @@ export function PlaceAskCard({
 
 /**
  * The "Position" step's card, at the bottom of the map: drag the pin if needed, then confirm. Not where the pin cannot
- * go (`area`, null while checked): on another country's land, which offers that country's map, or at sea too far out.
+ * go (`area`, null while checked): on another country's land, which offers to open that country's map (with
+ * `onOpenNeighbor`: not for a place being changed, which stays in its country), or at sea too far out.
  */
 export function PlacePositionCard({
   area,
   address,
   onCancel,
   onConfirm,
+  onOpenNeighbor = null,
 }: {
   area: PlaceArea | null
   /** The address under the pin, to check it. */
   address: PinAddress
   onCancel: () => void
   onConfirm: () => void
+  onOpenNeighbor?: ((code: string) => void) | null
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const blocked = area?.kind !== 'inside'
-  // The neighbor's map is for TL-89: meanwhile, its button says it is coming.
-  const [neighborSoon, setNeighborSoon] = useState(false)
+  // A neighbor with a map: not a mistake, its map is the way on.
+  const neighbor = area?.kind === 'otherCountry' && hasMap(area.code) && onOpenNeighbor !== null ? area.code : null
   return (
     <div
       data-covers-map
@@ -168,27 +189,19 @@ export function PlacePositionCard({
         'sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[440px] sm:-translate-x-1/2',
       )}
     >
-      {area?.kind === 'otherCountry' ? (
+      {neighbor !== null ? (
+        <div role="status">
+          <p className="text-[0.8125rem] text-card-muted-foreground">{t('placeDraft.position.otherCountry')}</p>
+          <FlaggedCountry code={neighbor} className="mt-1" />
+          <p className="mt-1 text-[0.8125rem] text-card-muted-foreground">{t('placeDraft.position.openHint')}</p>
+        </div>
+      ) : area?.kind === 'otherCountry' ? (
         <div role="alert">
           <p className="flex gap-2 font-semibold text-destructive">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {t('placeDraft.position.otherCountry', { name: countryName(area.code, i18n.language) })}
+            {t('placeDraft.position.otherCountry')}
           </p>
-          {hasMap(area.code) &&
-            (neighborSoon ? (
-              <p className="mt-1 text-[0.8125rem] text-card-muted-foreground">
-                {t('placeDraft.position.neighborSoon')}
-              </p>
-            ) : (
-              <button
-                type="button"
-                // TODO(TL-89): open the neighbor's map, the pin following if possible.
-                onClick={() => setNeighborSoon(true)}
-                className="mt-1 min-h-10 text-[0.8125rem] font-semibold underline underline-offset-2"
-              >
-                {t('placeDraft.position.openNeighbor')}
-              </button>
-            ))}
+          <FlaggedCountry code={area.code} className="mt-1" />
         </div>
       ) : area?.kind === 'tooFar' ? (
         <p role="alert" className="flex gap-2 font-semibold text-destructive">
@@ -203,18 +216,25 @@ export function PlacePositionCard({
         <Button variant="outline" className={OUTLINE_BUTTON} onClick={onCancel}>
           {t('placeDraft.cancel')}
         </Button>
-        <Button
-          aria-disabled={blocked}
-          className="min-h-11 flex-[1.6] aria-disabled:opacity-50"
-          onClick={() => {
-            if (!blocked) {
-              onConfirm()
-            }
-          }}
-        >
-          {t('placeDraft.position.confirm')}
-          <ArrowRight aria-hidden className="text-ink" />
-        </Button>
+        {neighbor !== null && onOpenNeighbor !== null ? (
+          <Button className="min-h-11 flex-[1.6]" onClick={() => onOpenNeighbor(neighbor)}>
+            {t('placeDraft.position.openNeighbor')}
+            <ArrowRight aria-hidden className="text-ink" />
+          </Button>
+        ) : (
+          <Button
+            aria-disabled={blocked}
+            className="min-h-11 flex-[1.6] aria-disabled:opacity-50"
+            onClick={() => {
+              if (!blocked) {
+                onConfirm()
+              }
+            }}
+          >
+            {t('placeDraft.position.confirm')}
+            <ArrowRight aria-hidden className="text-ink" />
+          </Button>
+        )}
       </div>
     </div>
   )

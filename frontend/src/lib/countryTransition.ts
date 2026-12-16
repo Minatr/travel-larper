@@ -43,3 +43,11 @@ export type CountryTransition = {
   /** Called with the map's camera once it is set up, and after each move: the globe flies back from there. */
   onMapMove: (camera: Camera) => void
 }
+
+/**
+ * Glide from one area of a country's map to another, or to a place in a country just opened: faster than MapLibre's
+ * default speed (1.2), and zooming out less over the sea than its default curve (1.42; the lower, the less it zooms
+ * out).
+ */
+export const GLIDE_SPEED = 4
+export const GLIDE_CURVE = 1.15
