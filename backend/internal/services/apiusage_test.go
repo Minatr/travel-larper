@@ -67,8 +67,13 @@ func TestAPIUsageServiceList(t *testing.T) {
 
 	usages, err := newUsageService(store).List(context.Background(), UsageLastDay)
 
-	if err != nil || len(usages) != 1 || usages[0].Service != APIServiceWikivoyage {
-		t.Fatalf("List() = %+v, %v, want Wikivoyage alone", usages, err)
+	if err != nil || len(usages) != 2 || usages[0].Service != APIServiceWikivoyage ||
+		usages[1].Service != APIServicePhoton {
+		t.Fatalf("List() = %+v, %v, want Wikivoyage then Photon", usages, err)
+	}
+	// Photon, never called over the period, is listed all the same.
+	if usages[1].Totals != (UsageCounts{}) || len(usages[1].Slices) != 3 {
+		t.Fatalf("Photon = %+v, want three empty slices", usages[1])
 	}
 	// The oldest slice first, an empty one counting zero.
 	want := []UsageCounts{{Failed: 1}, {}, {OK: 2, CacheHit: 5}}
@@ -126,10 +131,11 @@ func TestAPIUsageServiceRefusals(t *testing.T) {
 	if _, err := service.List(context.Background(), "7d"); !errors.Is(err, ErrUnknownUsagePeriod) {
 		t.Fatalf("List(7d) error = %v, want ErrUnknownUsagePeriod", err)
 	}
-	if _, err := service.Detail(context.Background(), "photon", UsageLastDay); !errors.Is(err, ErrUnknownAPIService) {
-		t.Fatalf("Detail(photon) error = %v, want ErrUnknownAPIService", err)
+	_, err := service.Detail(context.Background(), "nominatim", UsageLastDay)
+	if !errors.Is(err, ErrUnknownAPIService) {
+		t.Fatalf("Detail(nominatim) error = %v, want ErrUnknownAPIService", err)
 	}
-	_, err := service.Detail(context.Background(), APIServiceWikivoyage, "7d")
+	_, err = service.Detail(context.Background(), APIServiceWikivoyage, "7d")
 	if !errors.Is(err, ErrUnknownUsagePeriod) {
 		t.Fatalf("Detail(7d) error = %v, want ErrUnknownUsagePeriod", err)
 	}

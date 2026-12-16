@@ -466,6 +466,12 @@
           "what": "Résumé des fiches pays",
           "use": "Le court texte de présentation affiché dans la fiche d'un pays, en anglais ou en français.",
           "policy": "Pas de quota : Wikivoyage demande seulement de ne pas envoyer trop de requêtes d'un coup."
+        },
+        "photon": {
+          "name": "Photon",
+          "what": "Recherche de lieux et adresses",
+          "use": "Trouve les nouveaux lieux par nom ou par adresse dans la barre de recherche d'un pays, et l'adresse sous un pin, dans OpenStreetMap.",
+          "policy": "Pas de quota : le serveur public de komoot demande seulement un usage raisonnable. Chaque compte a droit à 500 requêtes sur 24 heures, 60 par minute."
         }
       },
       "detail": {

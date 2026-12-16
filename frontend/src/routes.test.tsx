@@ -103,8 +103,8 @@ describe('routes', () => {
     expect(screen.getByRole('heading', { name: 'France' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
     // The header's account button stays on a computer; on a phone, the search bar takes the whole row.
-    const account = (await screen.findByRole('link', { name: 'Log in', hidden: true })).closest('nav')
-    expect(account).not.toHaveAttribute('inert')
+    const account = screen.getByRole('navigation')
+    expect(within(account).getByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(account).toHaveClass('max-sm:invisible')
   })
 

@@ -466,6 +466,12 @@
           "what": "Country sheet summaries",
           "use": "The short introduction shown on a country's sheet, in English or in French.",
           "policy": "No quota: Wikivoyage only asks not to send too many requests at once."
+        },
+        "photon": {
+          "name": "Photon",
+          "what": "Place search and addresses",
+          "use": "Finds new places by name or address in a country's search bar, and the address under a pin, in OpenStreetMap.",
+          "policy": "No quota: komoot's public server only asks for fair use. Each account may make 500 requests over 24 hours, 60 a minute."
         }
       },
       "detail": {

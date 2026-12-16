@@ -142,7 +142,7 @@ describe('admin API section', () => {
 
   it('says when a service is not counted', async () => {
     stubApi({})
-    renderAt('/admin/api/photon')
+    renderAt('/admin/api/nominatim')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This service is not counted.')
   })

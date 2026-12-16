@@ -30,7 +30,7 @@ const (
 // APIServices lists every service the app calls, in the order the admin panel shows them: a service gets its place
 // there as soon as it is counted, even before its first call.
 func APIServices() []APIService {
-	return []APIService{APIServiceWikivoyage}
+	return []APIService{APIServiceWikivoyage, APIServicePhoton}
 }
 
 // APICallOutcome is how a request to an external service ended: answered, served by the cache instead, failed, or
