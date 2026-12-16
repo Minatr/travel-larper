@@ -37,13 +37,16 @@ type CountryPageProps = CountryTransition & {
   place: CountryPlace
   /** A tag is open over the page: the page stays, out of reach, and Escape is the tag's. */
   covered: boolean
+  /** No globe under the page (a country opened from its URL): its dark ground shows at once, the map fading in. */
+  alone: boolean
 }
 
 /**
  * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
- * above the globe, invisible until the map is ready. GlobePage draws it, from the URL or under a tag.
+ * above the globe, invisible until the map is ready (only its dark ground when opened from its URL, without a globe
+ * under it). GlobePage draws it, from the URL or under a tag.
  */
-export function CountryPage({ place, covered, flying, onCountryShown, onMapMove }: CountryPageProps) {
+export function CountryPage({ place, covered, alone, flying, onCountryShown, onMapMove }: CountryPageProps) {
   const { t, i18n } = useTranslation()
   const { code } = place
   const country = useCountry(code)
@@ -223,7 +226,7 @@ export function CountryPage({ place, covered, flying, onCountryShown, onMapMove 
   const built = !flying
   return (
     <>
-      <Overlay visible={visible} covered={covered}>
+      <Overlay visible={visible} covered={covered} ground={alone}>
         {built && map !== null && view !== null && territoryProps !== null && (
           <>
             <CountryMap
@@ -308,17 +311,31 @@ export function CountryPage({ place, covered, flying, onCountryShown, onMapMove 
 
 // Covers the globe. Even invisible, it catches clicks: no second country opens during the transition. Its content is
 // inert meanwhile, and under a tag: no click, no focus with Tab, nothing read by screen readers. `isolate` keeps the
-// panels' layers inside it, under the tag drawn after it.
-function Overlay({ visible, covered, children }: { visible: boolean; covered: boolean; children: ReactNode }) {
+// panels' layers inside it, under the tag drawn after it. With `ground`, its dark ground shows before its content.
+function Overlay({
+  visible,
+  covered,
+  ground = false,
+  children,
+}: {
+  visible: boolean
+  covered: boolean
+  ground?: boolean
+  children: ReactNode
+}) {
+  const fade = `opacity ${FADE_MS}ms ease-out`
   return (
-    <div
-      className="absolute inset-0 isolate bg-background"
-      style={{
-        opacity: visible ? 1 : 0,
-        transition: `opacity ${FADE_MS}ms ease-out`,
-      }}
-    >
-      <div inert={!visible || covered} className="absolute inset-0">
+    <div className="absolute inset-0 isolate">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-background"
+        style={{ opacity: visible || ground ? 1 : 0, transition: fade }}
+      />
+      <div
+        inert={!visible || covered}
+        className="absolute inset-0"
+        style={{ opacity: visible ? 1 : 0, transition: fade }}
+      >
         {children}
       </div>
     </div>

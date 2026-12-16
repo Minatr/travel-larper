@@ -99,8 +99,13 @@ describe('routes', () => {
 
     renderAt('/countries/FR')
 
-    expect(await screen.findByRole('region', { name: 'Map of France' })).toBeInTheDocument()
+    const map = await screen.findByRole('region', { name: 'Map of France' })
     expect(screen.getByRole('heading', { name: 'France' })).toBeInTheDocument()
+    // Opened from its URL: no globe yet, and the dark ground at once while the map loads, out of sight.
+    expect(screen.queryByRole('region', { name: 'World globe' })).not.toBeInTheDocument()
+    const content = map.closest('[inert]')
+    expect(content).toHaveStyle({ opacity: '0' })
+    expect(content?.previousElementSibling).toHaveStyle({ opacity: '1' })
     expect(screen.getByRole('link', { name: 'Back to the globe' })).toHaveAttribute('href', '/')
     // The header's account button stays on a computer; on a phone, the search bar takes the whole row.
     const account = screen.getByRole('navigation')

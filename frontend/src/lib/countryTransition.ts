@@ -20,6 +20,12 @@ export const FADE_MS = 150
 export const MAP_WAIT_MS = 2500
 
 /**
+ * Longest wait, once a country opened from its URL shows, before the globe is built under it: at the browser's first
+ * idle moment, or past this delay.
+ */
+export const GLOBE_IDLE_WAIT_MS = 2000
+
+/**
  * Longest wait for the map's style (OpenFreeMap) before telling the map is unavailable: a service that never answers
  * would otherwise leave it blank. Long, as the loading message shows meanwhile.
  */
