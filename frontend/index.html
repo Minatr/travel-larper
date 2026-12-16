@@ -9,6 +9,11 @@
     -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0d0f13" />
+    <!--
+      Dark from the first frame: the browser paints its own dark background until the app's CSS loads, instead of a
+      white flash on reload. A meta rather than an inline style, which the CSP would have to allow.
+    -->
+    <meta name="color-scheme" content="dark" />
     <title>Travel Larper</title>
   </head>
   <body>

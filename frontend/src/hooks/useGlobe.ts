@@ -539,6 +539,11 @@ export function useGlobe(
         map.jumpTo(camera)
       }
     }
+    // Built under a page already shown (a country opened from its URL): takes its place at once.
+    if (shownRef.current) {
+      followRef.current()
+      followMapRef.current()
+    }
 
     // Starts from the map's camera: the globe, still flat, takes its place unseen, however the map was moved. Then
     // backs away over the place shown (the country, or the territory the page ended on), the more as it is small

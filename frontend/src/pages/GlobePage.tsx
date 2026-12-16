@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useMatch, useNavigate } from 'react-router'
 
 import { Globe } from '../components/Globe.tsx'
 import { useShownCountry } from '../hooks/useShownCountry.ts'
+import { GLOBE_IDLE_WAIT_MS } from '../lib/countryTransition.ts'
 import type { Camera } from '../lib/mercatorCamera.ts'
 import type { InsetId } from '../lib/territories.ts'
 import { CountryPage } from './CountryPage.tsx'
@@ -30,6 +31,18 @@ export function GlobePage() {
   const mapCameraRef = useRef<Camera | null>(null)
   // Set by the globe, to follow that camera under the page.
   const followMapRef = useRef<() => void>(() => {})
+  // Opened from a country's URL, the globe waits for its map to show: built together, it slowed the map and showed
+  // first. Built at once for the globe itself.
+  const [globeBuilt, setGlobeBuilt] = useState(!countryOpen)
+  if (!globeBuilt && !countryOpen) {
+    setGlobeBuilt(true)
+  }
+  useEffect(() => {
+    if (globeBuilt || !countryShown) {
+      return
+    }
+    return whenIdle(() => setGlobeBuilt(true))
+  }, [globeBuilt, countryShown])
 
   function openCountry(code: string, territory: InsetId | null) {
     mapCameraRef.current = null
@@ -49,15 +62,17 @@ export function GlobePage() {
     <div className="globe-space relative flex-1">
       {/* No box of its own (`contents`): the globe keeps its layout. */}
       <div inert={tagOpen} className="contents">
-        <Globe
-          onOpenCountry={openCountry}
-          onLanded={onLanded}
-          countryOpen={countryOpen}
-          countryShown={countryOpen && countryShown}
-          openPlace={shownCountry}
-          mapCameraRef={mapCameraRef}
-          followMapRef={followMapRef}
-        />
+        {globeBuilt && (
+          <Globe
+            onOpenCountry={openCountry}
+            onLanded={onLanded}
+            countryOpen={countryOpen}
+            countryShown={countryOpen && countryShown}
+            openPlace={shownCountry}
+            mapCameraRef={mapCameraRef}
+            followMapRef={followMapRef}
+          />
+        )}
       </div>
       {/*
         Drawn here rather than in the outlet: always at this place in the tree, the page is not rebuilt (nor its map
@@ -67,6 +82,7 @@ export function GlobePage() {
         <CountryPage
           place={shownCountry}
           covered={tagOpen}
+          alone={!globeBuilt}
           flying={flying}
           onCountryShown={onCountryShown}
           onMapMove={onMapMove}
@@ -75,4 +91,16 @@ export function GlobePage() {
       <Outlet />
     </div>
   )
+}
+
+// Calls `callback` at the browser's first idle moment, or after GLOBE_IDLE_WAIT_MS; returns how to cancel it. Safari
+// has no requestIdleCallback: the delay alone there.
+function whenIdle(callback: () => void): () => void {
+  const idle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+  if (idle !== undefined) {
+    const id = window.requestIdleCallback(callback, { timeout: GLOBE_IDLE_WAIT_MS })
+    return () => window.cancelIdleCallback(id)
+  }
+  const id = window.setTimeout(callback, GLOBE_IDLE_WAIT_MS)
+  return () => window.clearTimeout(id)
 }

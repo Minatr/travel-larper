@@ -143,3 +143,22 @@ describe('a tag over a country page', () => {
     expect(screen.queryByRole('heading', { name: 'Page not found', hidden: true })).not.toBeInTheDocument()
   })
 })
+
+describe('a country opened from its URL', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('builds the globe on the way back to it', async () => {
+    stubFetch(new Response(null, { status: 404 }))
+    const router = renderAt('/countries/FR')
+    await screen.findByRole('heading', { name: 'Page not found' })
+
+    expect(screen.queryByRole('region', { name: 'World globe' })).not.toBeInTheDocument()
+
+    await router.navigate('/')
+
+    expect(await screen.findByRole('region', { name: 'World globe' })).toBeInTheDocument()
+  })
+})
