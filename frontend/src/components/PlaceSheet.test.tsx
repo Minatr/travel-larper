@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { Place } from '../models/place.ts'
@@ -39,7 +39,21 @@ function renderSheet(overrides: Partial<PlaceSheetControls> = {}) {
   return { ...sheet, onEdit }
 }
 
+const SHEET: PlaceSheetControls = {
+  selected: LOUVRE,
+  select: () => {},
+  close: () => {},
+  toggle: () => {},
+  remove: () => {},
+  removing: false,
+  error: null,
+}
+
 describe('PlaceSheet', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('shows the place, and ticks "must-do" and "visited"', () => {
     const sheet = renderSheet()
 
@@ -73,5 +87,27 @@ describe('PlaceSheet', () => {
     renderSheet({ error: 'save' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Try again.')
+  })
+
+  it('shows the address, and copies it', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const place = { ...LOUVRE, address: 'Rue de Rivoli, Paris', city: 'Paris' }
+    render(<PlaceSheet place={place} sheet={{ ...SHEET, selected: place }} onEdit={vi.fn()} />)
+
+    expect(screen.getByText('Rue de Rivoli, Paris')).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy the address' }))
+      await Promise.resolve()
+    })
+
+    expect(writeText).toHaveBeenCalledWith('Rue de Rivoli, Paris')
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+
+  it('shows no address when none is known', () => {
+    renderSheet()
+
+    expect(screen.queryByRole('button', { name: 'Copy the address' })).not.toBeInTheDocument()
   })
 })

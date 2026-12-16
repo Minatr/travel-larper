@@ -13,11 +13,14 @@ export function searchable(text: string): string {
     .toLowerCase()
 }
 
+/** What the search reads of a place: its name, and its address when known ("Chez Paul", "12 Rue Mercière, Lyon"). */
+type Searchable = { name: string; address?: string; city?: string }
+
 /**
- * The places whose name holds `query`, whatever the case and the accents: those whose name starts with it first, then
- * the others, each group in the list's order; 8 at most. None for a blank query.
+ * The places whose name or address holds `query`, whatever the case and the accents: those whose name starts with it
+ * first, then the others, each group in the list's order; 8 at most. None for a blank query.
  */
-export function placesMatching<T extends { name: string }>(places: readonly T[], query: string): T[] {
+export function placesMatching<T extends Searchable>(places: readonly T[], query: string): T[] {
   const wanted = searchable(query.trim())
   if (wanted === '') {
     return []
@@ -28,11 +31,20 @@ export function placesMatching<T extends { name: string }>(places: readonly T[],
     const name = searchable(place.name)
     if (name.startsWith(wanted)) {
       starting.push(place)
-    } else if (name.includes(wanted)) {
+    } else if (name.includes(wanted) || searchable(place.address ?? '').includes(wanted)) {
       containing.push(place)
     }
   }
   return [...starting, ...containing].slice(0, MAX_FOUND_PLACES)
+}
+
+/**
+ * Where a place found for `query` lies, to show under its name: its address when that is what matched (its name does
+ * not tell why it was found), else its town; undefined when unknown.
+ */
+export function whereIs(place: Searchable, query: string): string | undefined {
+  const byName = searchable(place.name).includes(searchable(query.trim()))
+  return byName ? place.city : place.address
 }
 
 /**

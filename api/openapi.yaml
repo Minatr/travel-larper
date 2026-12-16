@@ -436,6 +436,64 @@ paths:
                 $ref: "#/components/schemas/Place"
         default:
           $ref: "#/components/responses/Error"
+  /places/search:
+    get:
+      operationId: searchPlaces
+      summary: Find new places by name or address, nearest to the map's center first (Photon, cached).
+      description: >-
+        Searches OpenStreetMap through Photon, in every country: the app tells those of the map's country from the
+        others. Query shorter than 3 or longer than 100 characters, position out of range: invalid_parameter (400).
+        Photon down or busy: search_unavailable (503). Too many searches in a minute: rate_limited (429); the day's
+        calls used up: daily_limit (429).
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Name or address, as typed; trimmed.
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 100
+        - $ref: "#/components/parameters/Latitude"
+        - $ref: "#/components/parameters/Longitude"
+        - $ref: "#/components/parameters/PlaceLanguage"
+      responses:
+        "200":
+          description: At most 10 places; an empty list when nothing matches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FoundPlace"
+        default:
+          $ref: "#/components/responses/Error"
+  /places/address:
+    get:
+      operationId: getPlaceAddress
+      summary: Return the approximate address of a point (Photon, cached).
+      description: >-
+        Position out of range: invalid_parameter (400). Photon down or busy: search_unavailable (503). Too many calls in
+        a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Latitude"
+        - $ref: "#/components/parameters/Longitude"
+        - $ref: "#/components/parameters/PlaceLanguage"
+      responses:
+        "200":
+          description: The address, missing when nothing is known around the point (at sea).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceAddress"
+        default:
+          $ref: "#/components/responses/Error"
   /places/{id}:
     patch:
       operationId: updatePlace
@@ -498,6 +556,35 @@ components:
       description: The session cookie (HttpOnly, SameSite=Lax, Secure in production).
       schema:
         type: string
+  parameters:
+    Latitude:
+      name: lat
+      in: query
+      required: true
+      description: Latitude, in degrees.
+      schema:
+        type: number
+        format: double
+        minimum: -90
+        maximum: 90
+    Longitude:
+      name: lon
+      in: query
+      required: true
+      description: Longitude, in degrees.
+      schema:
+        type: number
+        format: double
+        minimum: -180
+        maximum: 180
+    PlaceLanguage:
+      name: lang
+      in: query
+      required: true
+      description: Language of the names and addresses, where OpenStreetMap has them.
+      schema:
+        type: string
+        enum: [en, fr]
   responses:
     Error:
       description: Any error, in the shared Error format.
@@ -540,6 +627,8 @@ components:
             - admin_account_protected
             - note_too_long
             - invalid_place
+            - search_unavailable
+            - daily_limit
             - not_found
             - method_not_allowed
             - request_too_large
@@ -900,12 +989,51 @@ components:
         longitude:
           type: number
           format: double
+        address:
+          description: Full address, found from its position; missing when none is known.
+          type: string
+        city:
+          description: Town of the address, for the lists; missing when none is known.
+          type: string
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+    FoundPlace:
+      description: A place found in OpenStreetMap, not saved yet.
+      type: object
+      required: [name, latitude, longitude, country]
+      properties:
+        name:
+          type: string
+        address:
+          description: Street and town, as far as known (« rue de Rivoli, Paris »); missing when unknown.
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        country:
+          description: >-
+            ISO 3166-1 alpha-2 code from OpenStreetMap, upper case; a distant territory may have its own (GP).
+          type: string
+        category:
+          description: Guessed from its OpenStreetMap type; missing when the type means none.
+          allOf:
+            - $ref: "#/components/schemas/PlaceCategory"
+    PlaceAddress:
+      type: object
+      properties:
+        label:
+          description: Street and town, as far as known (« rue Mercière, Lyon »).
+          type: string
+        city:
+          description: The town alone (« Lyon »), when known.
+          type: string
     PlaceInput:
       type: object
       required: [country, name, category, latitude, longitude]
@@ -934,8 +1062,16 @@ components:
           format: double
           minimum: -180
           maximum: 180
+        address:
+          description: Full address, found from the position (PlaceAddress); trimmed, in characters.
+          type: string
+          maxLength: 300
+        city:
+          description: Town of the address, for the lists; trimmed, in characters.
+          type: string
+          maxLength: 100
     PlaceUpdate:
-      description: Only the fields sent change. latitude and longitude go together.
+      description: Only the fields sent change. latitude and longitude go together, address and city too.
       type: object
       properties:
         name:
@@ -959,6 +1095,14 @@ components:
           format: double
           minimum: -180
           maximum: 180
+        address:
+          description: Full address, sent again when the place moves; empty clears it (nothing known there).
+          type: string
+          maxLength: 300
+        city:
+          description: Town of the address, sent with it; empty clears it.
+          type: string
+          maxLength: 100
     CurrentUser:
       type: object
       required: [id, displayName, email, status, role]

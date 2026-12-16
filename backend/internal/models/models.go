@@ -41,6 +41,8 @@ type Place struct {
 	Location    interface{}
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Address     *string
+	City        *string
 }
 
 type Session struct {

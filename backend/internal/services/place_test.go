@@ -13,7 +13,11 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
-const testPlaceNameMaxLength = 10
+const (
+	testPlaceNameMaxLength    = 10
+	testPlaceAddressMaxLength = 30
+	testPlaceCityMaxLength    = 10
+)
 
 var (
 	placeOwner = uuid.New()
@@ -72,7 +76,11 @@ func (f *fakePlaceStore) DeletePlace(_ context.Context, arg models.DeletePlacePa
 }
 
 func newTestPlaceService(store *fakePlaceStore) *PlaceService {
-	return NewPlaceService(store, fakeCatalog{"FR": {}}, testPlaceNameMaxLength)
+	return NewPlaceService(store, fakeCatalog{"FR": {}}, PlaceLimits{
+		Name:    testPlaceNameMaxLength,
+		Address: testPlaceAddressMaxLength,
+		City:    testPlaceCityMaxLength,
+	})
 }
 
 func ptr[T any](value T) *T {
@@ -163,6 +171,11 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 		{name: "latitude past the pole", change: func(p *NewPlace) { p.Latitude = 90.5 }},
 		{name: "longitude out of range", change: func(p *NewPlace) { p.Longitude = -180.5 }},
 		{name: "not a number", change: func(p *NewPlace) { p.Latitude = math.NaN() }},
+		{
+			name:   "address too long",
+			change: func(p *NewPlace) { p.Address = strings.Repeat("a", testPlaceAddressMaxLength+1) },
+		},
+		{name: "town too long", change: func(p *NewPlace) { p.City = strings.Repeat("a", testPlaceCityMaxLength+1) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,6 +190,40 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The address and its town are kept trimmed, and none at all rather than empty.
+func TestPlaceServiceCreateWithAnAddress(t *testing.T) {
+	tests := []struct {
+		name, address, city   string
+		wantAddress, wantCity *string
+	}{
+		{name: "known", address: " 12 Rue Mercière, Lyon ", city: "Lyon", wantAddress: ptr("12 Rue Mercière, Lyon"),
+			wantCity: ptr("Lyon")},
+		{name: "unknown", address: "  ", city: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakePlaceStore{}
+			place := NewPlace{
+				Country: "FR", Name: "Chez Paul", Category: "other", Latitude: 45.76, Longitude: 4.83,
+				Address: tt.address, City: tt.city,
+			}
+
+			if _, err := newTestPlaceService(store).Create(context.Background(), placeOwner, place); err != nil {
+				t.Fatalf("Create() = %v, want the place saved", err)
+			}
+			got := store.gotCreate
+			if !samePointee(got.Address, tt.wantAddress) || !samePointee(got.City, tt.wantCity) {
+				t.Fatalf("saved address %v, town %v; want %v, %v", store.gotCreate.Address, store.gotCreate.City,
+					tt.wantAddress, tt.wantCity)
+			}
+		})
+	}
+}
+
+func samePointee(got, want *string) bool {
+	return (got == nil) == (want == nil) && (got == nil || *got == *want)
 }
 
 func TestPlaceServiceCreateRemovesNULCharacters(t *testing.T) {
@@ -222,8 +269,24 @@ func TestPlaceServiceUpdate(t *testing.T) {
 		got.Latitude == nil || got.Longitude == nil {
 		t.Fatalf("store got %+v, want the trimmed name, visited and the position", got)
 	}
-	if got.Category != nil || got.MustDo != nil {
+	if got.Category != nil || got.MustDo != nil || got.Address != nil || got.City != nil {
 		t.Fatalf("store got %+v, want the fields not sent left as they are (nil)", got)
+	}
+}
+
+// Moved where nothing is known: the address and its town are sent empty, which clears them.
+func TestPlaceServiceUpdateClearsTheAddress(t *testing.T) {
+	store := &fakePlaceStore{found: true}
+
+	_, err := newTestPlaceService(store).Update(context.Background(), placeOwner, placeID, PlaceChanges{
+		Latitude:  ptr(43.2),
+		Longitude: ptr(5.3),
+		Address:   ptr(""),
+		City:      ptr(" "),
+	})
+
+	if err != nil || !samePointee(store.gotUpdate.Address, ptr("")) || !samePointee(store.gotUpdate.City, ptr("")) {
+		t.Fatalf("Update() = %v, store got %+v; want an empty address and town", err, store.gotUpdate)
 	}
 }
 
@@ -239,6 +302,12 @@ func TestPlaceServiceUpdateErrors(t *testing.T) {
 		{name: "unknown category", changes: PlaceChanges{Category: ptr("museum")}, wantErr: ErrInvalidPlace},
 		{name: "latitude alone", changes: PlaceChanges{Latitude: ptr(45.76)}, wantErr: ErrInvalidPlace},
 		{name: "longitude alone", changes: PlaceChanges{Longitude: ptr(4.82)}, wantErr: ErrInvalidPlace},
+		{name: "address without its town", changes: PlaceChanges{Address: ptr("Lyon")}, wantErr: ErrInvalidPlace},
+		{
+			name:    "address too long",
+			changes: PlaceChanges{Address: ptr(strings.Repeat("a", testPlaceAddressMaxLength+1)), City: ptr("")},
+			wantErr: ErrInvalidPlace,
+		},
 		{
 			name:    "position out of range",
 			changes: PlaceChanges{Latitude: ptr(91.0), Longitude: ptr(4.82)},

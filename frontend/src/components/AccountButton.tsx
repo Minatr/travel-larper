@@ -1,13 +1,13 @@
 import { ChevronRight, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { useShownCountry } from '../hooks/useShownCountry.ts'
 import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
 import { linkStateOver } from '../lib/authLinkState.ts'
-import { redirectQuery } from '../lib/redirect.ts'
+import { afterLogout, redirectQuery } from '../lib/redirect.ts'
 import { cn } from '../lib/utils.ts'
 import { ACCOUNT_PATH, ADMIN_PATH, type CurrentUser, type InactiveAccountStatus } from '../models/auth.ts'
 
@@ -36,6 +36,15 @@ export function AccountButton() {
   const loginTarget = AUTH_PATHS.includes(pathname) ? `/login${search}` : `/login${redirectQuery(pathname + search)}`
   // From a tag over a country page, the tag opened stays over it.
   const over = useShownCountry()
+  const navigate = useNavigate()
+  // Leaves a page that needs an account first: logged out there, it would ask to log in again.
+  const logOut = () => {
+    const target = afterLogout(pathname)
+    if (target !== null) {
+      void navigate(target, { replace: true })
+    }
+    void signOut()
+  }
 
   switch (state.status) {
     case 'loading':
@@ -53,7 +62,7 @@ export function AccountButton() {
         </Link>
       )
     case 'authenticated':
-      return <UserMenu user={state.user} onSignOut={() => void signOut()} />
+      return <UserMenu user={state.user} onSignOut={logOut} />
   }
 }
 

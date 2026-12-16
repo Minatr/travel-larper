@@ -11,3 +11,9 @@ export type PlaceInput = components['schemas']['PlaceInput']
 
 /** The fields of a place to change: only those given change. */
 export type PlaceUpdate = components['schemas']['PlaceUpdate']
+
+/** A place found in OpenStreetMap by the search, not saved yet. */
+export type FoundPlace = components['schemas']['FoundPlace']
+
+/** The approximate address of a point: no label when nothing is known there. */
+export type PlaceAddress = components['schemas']['PlaceAddress']

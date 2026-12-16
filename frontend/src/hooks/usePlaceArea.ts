@@ -46,6 +46,39 @@ async function globeShape(code: string): Promise<Polygon | MultiPolygon> {
 }
 
 /**
+ * The borders of the country `code`, as its map's mask has them (see {@link countryBorders}): null while they download,
+ * and without a code (nothing to search for). Its globe shape when they fail to.
+ */
+export function useCountryBorders(code: string | null): Polygon | MultiPolygon | null {
+  const [result, setResult] = useState<{ code: string; borders: Polygon | MultiPolygon } | null>(null)
+
+  useEffect(() => {
+    if (code === null) {
+      return
+    }
+    let current = true
+    void countryBorders(code)
+      .catch((error: unknown) => {
+        console.warn(`${code} borders failed to load, the globe's shape is used`, error)
+        return globeShape(code)
+      })
+      .then(
+        (borders) => {
+          if (current) {
+            setResult({ code, borders })
+          }
+        },
+        (error: unknown) => console.warn(`${code} shape failed to load`, error),
+      )
+    return () => {
+      current = false
+    }
+  }, [code])
+
+  return result !== null && result.code === code ? result.borders : null
+}
+
+/**
  * Whether a place of the country `code` may go at `position` (see {@link placeArea}); null without a position, and
  * while the borders it needs download: the country's, then those of the countries around a point outside it. One that
  * fails to download is left out: its land then counts as sea.

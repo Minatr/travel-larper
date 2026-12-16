@@ -19,13 +19,18 @@ import (
 // APIService names an external service in the api_calls table: a fixed list, one entry per service the app calls.
 type APIService string
 
-// APIServiceWikivoyage is the summary of a country's Wikivoyage article.
-const APIServiceWikivoyage APIService = "wikivoyage"
+// External services, as named in api_calls.
+const (
+	// APIServiceWikivoyage is the summary of a country's Wikivoyage article.
+	APIServiceWikivoyage APIService = "wikivoyage"
+	// APIServicePhoton is the search for new places, and the address under a pin.
+	APIServicePhoton APIService = "photon"
+)
 
 // APIServices lists every service the app calls, in the order the admin panel shows them: a service gets its place
 // there as soon as it is counted, even before its first call.
 func APIServices() []APIService {
-	return []APIService{APIServiceWikivoyage}
+	return []APIService{APIServiceWikivoyage, APIServicePhoton}
 }
 
 // APICallOutcome is how a request to an external service ended: answered, served by the cache instead, failed, or

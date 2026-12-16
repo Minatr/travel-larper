@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
-import { areaOf, MAX_FOUND_PLACES, placesMatching, searchable } from './placeSearch.ts'
+import { areaOf, MAX_FOUND_PLACES, placesMatching, searchable, whereIs } from './placeSearch.ts'
 
 describe('searchable', () => {
   it('ignores the case and the accents', () => {
     expect(searchable('Église Saint-Étienne')).toBe('eglise saint-etienne')
+  })
+})
+
+describe('placesMatching, by address', () => {
+  const paul = { name: 'Chez Paul', address: '12 Rue Mercière, Lyon', city: 'Lyon' }
+
+  it('finds a place renamed after its address, and says where it is', () => {
+    expect(placesMatching([paul], 'rue merciere')).toEqual([paul])
+    expect(whereIs(paul, 'rue merciere')).toBe('12 Rue Mercière, Lyon')
+    // Found by its name: its town is enough.
+    expect(whereIs(paul, 'paul')).toBe('Lyon')
   })
 })
 

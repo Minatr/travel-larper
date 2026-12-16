@@ -1,4 +1,4 @@
-// Package external calls the free third-party services (Wikivoyage for now). Each client paces its own calls and
+// Package external calls the free third-party services (Wikivoyage, Photon). Each client paces its own calls and
 // reports a refusal for rate limiting as a RateLimitedError; the services above cache the answers.
 package external
 

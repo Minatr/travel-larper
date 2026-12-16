@@ -34,11 +34,14 @@ type Place struct {
 	Visited   bool
 	Latitude  float64
 	Longitude float64
+	// Address and City are found from the position when it is placed; empty when none is known.
+	Address   string
+	City      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// NewPlace is what a user gives to add a place.
+// NewPlace is what a user gives to add a place. Address and City may be empty.
 type NewPlace struct {
 	Country   string
 	Name      string
@@ -46,9 +49,12 @@ type NewPlace struct {
 	MustDo    bool
 	Latitude  float64
 	Longitude float64
+	Address   string
+	City      string
 }
 
-// PlaceChanges holds the fields of a place to change; nil leaves a field as it is. Latitude and Longitude go together.
+// PlaceChanges holds the fields of a place to change; nil leaves a field as it is. Latitude and Longitude go together;
+// an empty Address or City clears it.
 type PlaceChanges struct {
 	Name      *string
 	Category  *string
@@ -56,6 +62,13 @@ type PlaceChanges struct {
 	Visited   *bool
 	Latitude  *float64
 	Longitude *float64
+	Address   *string
+	City      *string
+}
+
+// PlaceLimits bound a place's text fields, in characters (internal/config).
+type PlaceLimits struct {
+	Name, Address, City int
 }
 
 // PlaceStore reads and writes the places of the users' libraries.
@@ -69,14 +82,14 @@ type PlaceStore interface {
 // PlaceService keeps the places of the users' libraries. A user only ever reaches their own places: someone else's
 // place is reported as ErrPlaceNotFound, like an unknown one.
 type PlaceService struct {
-	store         PlaceStore
-	catalog       CountryCatalog
-	maxNameLength int
+	store   PlaceStore
+	catalog CountryCatalog
+	limits  PlaceLimits
 }
 
-// NewPlaceService creates a PlaceService; a place's name holds maxNameLength characters at most.
-func NewPlaceService(store PlaceStore, catalog CountryCatalog, maxNameLength int) *PlaceService {
-	return &PlaceService{store: store, catalog: catalog, maxNameLength: maxNameLength}
+// NewPlaceService creates a PlaceService.
+func NewPlaceService(store PlaceStore, catalog CountryCatalog, limits PlaceLimits) *PlaceService {
+	return &PlaceService{store: store, catalog: catalog, limits: limits}
 }
 
 // List returns the places of userID in the country `code`, oldest first.
@@ -95,11 +108,11 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 	return places, nil
 }
 
-// Create adds a place to the library of userID. Its name is cleaned (cleanName).
+// Create adds a place to the library of userID. Its texts are cleaned (cleanText).
 func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPlace) (Place, error) {
-	name := cleanName(place.Name)
+	name, address, city := cleanText(place.Name), cleanText(place.Address), cleanText(place.City)
 	if _, ok := s.catalog.Country(place.Country); !ok || !s.validName(name) || !validCategory(place.Category) ||
-		!validPosition(place.Latitude, place.Longitude) {
+		!validPosition(place.Latitude, place.Longitude) || !s.validAddress(address, city) {
 		return Place{}, ErrInvalidPlace
 	}
 	row, err := s.store.CreatePlace(ctx, models.CreatePlaceParams{
@@ -110,6 +123,8 @@ func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPl
 		MustDo:      place.MustDo,
 		Longitude:   place.Longitude,
 		Latitude:    place.Latitude,
+		Address:     nonEmpty(address),
+		City:        nonEmpty(city),
 	})
 	if err != nil {
 		return Place{}, fmt.Errorf("create place: %w", err)
@@ -157,7 +172,7 @@ func (s *PlaceService) updateParams(userID, id uuid.UUID, changes PlaceChanges) 
 		Longitude: changes.Longitude,
 	}
 	if changes.Name != nil {
-		name := cleanName(*changes.Name)
+		name := cleanText(*changes.Name)
 		if !s.validName(name) {
 			return models.UpdatePlaceParams{}, ErrInvalidPlace
 		}
@@ -173,18 +188,43 @@ func (s *PlaceService) updateParams(userID, id uuid.UUID, changes PlaceChanges) 
 	if changes.Latitude != nil && !validPosition(*changes.Latitude, *changes.Longitude) {
 		return models.UpdatePlaceParams{}, ErrInvalidPlace
 	}
+	// An address without its town, or the reverse, would describe two places.
+	if (changes.Address == nil) != (changes.City == nil) {
+		return models.UpdatePlaceParams{}, ErrInvalidPlace
+	}
+	if changes.Address != nil {
+		// Empty, not nil: the query clears an empty one.
+		address, city := cleanText(*changes.Address), cleanText(*changes.City)
+		if !s.validAddress(address, city) {
+			return models.UpdatePlaceParams{}, ErrInvalidPlace
+		}
+		params.Address, params.City = &address, &city
+	}
 	return params, nil
 }
 
-// cleanName trims a name and removes its NUL characters, which PostgreSQL refuses in a text: removed rather than
+// cleanText trims a text and removes its NUL characters, which PostgreSQL refuses in a text: removed rather than
 // refused, as in the notes, since nobody types one on purpose.
-func cleanName(name string) string {
-	return strings.TrimSpace(strings.ReplaceAll(name, nulCharacter, ""))
+func cleanText(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(text, nulCharacter, ""))
 }
 
 // validName checks a cleaned name. Characters, not bytes: an accent or an emoji counts as one.
 func (s *PlaceService) validName(name string) bool {
-	return name != "" && utf8.RuneCountInString(name) <= s.maxNameLength
+	return name != "" && utf8.RuneCountInString(name) <= s.limits.Name
+}
+
+// validAddress checks a cleaned address and town, which may be empty.
+func (s *PlaceService) validAddress(address, city string) bool {
+	return utf8.RuneCountInString(address) <= s.limits.Address && utf8.RuneCountInString(city) <= s.limits.City
+}
+
+// nonEmpty is nil for an empty text: the database keeps no empty address (NULL instead).
+func nonEmpty(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 func validCategory(category string) bool {
@@ -208,7 +248,17 @@ func newPlace(row models.ListPlacesRow) Place {
 		Visited:   row.Visited,
 		Latitude:  row.Latitude,
 		Longitude: row.Longitude,
+		Address:   orEmpty(row.Address),
+		City:      orEmpty(row.City),
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 	}
+}
+
+// orEmpty is the text of a nullable column, empty for NULL.
+func orEmpty(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }

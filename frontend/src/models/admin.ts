@@ -52,7 +52,7 @@ export type ApiServiceUsageDetail = components['schemas']['ApiServiceUsageDetail
 export type ApiErrorKind = components['schemas']['ApiErrorKind']
 
 /** The services the panel has texts for; the API may name a newer one, shown by its raw name until it has some. */
-export const API_SERVICE_NAMES = ['wikivoyage'] as const
+export const API_SERVICE_NAMES = ['wikivoyage', 'photon'] as const
 
 /** An external service the panel knows. */
 export type ApiServiceName = (typeof API_SERVICE_NAMES)[number]

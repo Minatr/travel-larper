@@ -56,6 +56,10 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusBadRequest, "The note is too long."
 	case api.ErrorCodeInvalidPlace:
 		return http.StatusBadRequest, "The place is invalid: check its name, category and position."
+	case api.ErrorCodeSearchUnavailable:
+		return http.StatusServiceUnavailable, "The place search is not answering for now."
+	case api.ErrorCodeDailyLimit:
+		return http.StatusTooManyRequests, "Too many searches today, try again tomorrow."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

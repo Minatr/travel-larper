@@ -1,7 +1,8 @@
-import { Check, ChevronLeft, CircleAlert, Pencil, Star } from 'lucide-react'
+import { Check, ChevronLeft, CircleAlert, Copy, MapPin, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import { OUTLINE_BUTTON, PRINTED_LABEL } from '../lib/paperStyles.ts'
 import { shownCategory } from '../lib/placeCategories.ts'
@@ -89,6 +90,7 @@ export function PlaceSheet({
 
   return (
     <div className="pt-1">
+      {place.address !== undefined && <AddressLine address={place.address} />}
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.9375rem] font-semibold">
         <input
           type="checkbox"
@@ -150,6 +152,27 @@ export function PlaceSheet({
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+// A place's address, with a button to copy it: for a taxi, a GPS, a message.
+function AddressLine({ address }: { address: string }) {
+  const { t } = useTranslation()
+  const { copy, copied } = useCopyToClipboard()
+  return (
+    <div className="mb-2 flex items-start gap-2 text-sm">
+      <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-card-muted-foreground" />
+      <p className="min-w-0 flex-1 select-text [overflow-wrap:anywhere]">{address}</p>
+      <button
+        type="button"
+        onClick={() => copy(address)}
+        aria-label={t(copied ? 'placeSheet.copied' : 'placeSheet.copyAddress')}
+        title={t(copied ? 'placeSheet.copied' : 'placeSheet.copyAddress')}
+        className="-my-2.5 -mr-2 grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-card-foreground/8"
+      >
+        {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+      </button>
     </div>
   )
 }

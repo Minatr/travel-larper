@@ -40,15 +40,33 @@ describe('placeChanges', () => {
     expect(placeChanges(louvre, { name: ' Louvre ', category: 'visit', mustDo: false }, position)).toEqual({})
   })
 
-  it('sends only what changed, and the position as a pair', () => {
+  it('sends only what changed, and the position as a pair with its address', () => {
     const fields = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: true }
+    const address = { label: 'Rue de Rivoli, Paris', city: 'Paris' }
 
-    expect(placeChanges(louvre, fields, { latitude: 48.861, longitude: 2.34 })).toEqual({
+    expect(placeChanges(louvre, fields, { latitude: 48.861, longitude: 2.34 }, address)).toEqual({
       name: 'Musée du Louvre',
       mustDo: true,
       latitude: 48.861,
       longitude: 2.34,
+      address: 'Rue de Rivoli, Paris',
+      city: 'Paris',
     })
+  })
+
+  it('clears the address of a place moved where none is known', () => {
+    const fields = { name: louvre.name, category: louvre.category, mustDo: louvre.mustDo }
+
+    expect(placeChanges(louvre, fields, { latitude: 43.2, longitude: 5.3 }, null)).toMatchObject({
+      address: '',
+      city: '',
+    })
+  })
+
+  it('leaves the address alone while the pin stays', () => {
+    const fields = { name: 'Musée du Louvre', category: louvre.category, mustDo: louvre.mustDo }
+
+    expect(placeChanges(louvre, fields, louvre, null)).toEqual({ name: 'Musée du Louvre' })
   })
 })
 
@@ -63,6 +81,13 @@ describe('hasInput', () => {
     [{ ...EMPTY_FIELDS, mustDo: true }, true],
   ])('finds something typed in a new place %o: %s', (fields, expected) => {
     expect(hasInput({ step: 'form', position, fields })).toBe(expected)
+  })
+
+  it('finds nothing typed in a place found by the search, until its fields change', () => {
+    const found = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
+
+    expect(hasInput({ step: 'form', position, fields: found, found })).toBe(false)
+    expect(hasInput({ step: 'form', position, fields: { ...found, mustDo: true }, found })).toBe(true)
   })
 })
 

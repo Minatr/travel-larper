@@ -217,6 +217,33 @@ describe('CountryInfoPanel', () => {
     expect(handle).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('shows the notes and the places at once, while the fact sheet still loads', async () => {
+    // The fact sheet never answers (Wikivoyage slow): the notes answer.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/countries/FR/notes'
+          ? Promise.resolve(Response.json({ note: 'Navigo', updatedAt: '2026-11-30T12:00:00Z' }))
+          : new Promise<Response>(() => {}),
+      ),
+    )
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [place('Louvre')] })
+
+    expect(await screen.findByRole('textbox', { name: 'My notes' })).toHaveValue('Navigo')
+    expect(screen.getAllByText('Louvre').length).toBeGreaterThan(0)
+    expect(screen.getByRole('status', { name: 'Loading the country sheet…' })).toBeInTheDocument()
+  })
+
+  it('still invites a visitor to log in when the backend cannot answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    renderPanel()
+
+    const notes = await screen.findByRole('region', { name: 'My notes' })
+    expect(within(notes).getByRole('link', { name: 'Log in' })).toBeInTheDocument()
+  })
+
   it('invites a visitor to log in for notes, after the summary, coming back here', async () => {
     stubInfo({ status: 'available', text: 'A country.', url: 'https://w/France' })
     renderPanel()

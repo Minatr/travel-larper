@@ -5,9 +5,9 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/services"
 )
 
-// NewPlace builds the view of a place, for its owner only.
+// NewPlace builds the view of a place, for its owner only: without an address or a town when none is known.
 func NewPlace(place services.Place) api.Place {
-	return api.Place{
+	view := api.Place{
 		Id:        place.ID,
 		Country:   place.Country,
 		Name:      place.Name,
@@ -19,6 +19,13 @@ func NewPlace(place services.Place) api.Place {
 		CreatedAt: place.CreatedAt.UTC(),
 		UpdatedAt: place.UpdatedAt.UTC(),
 	}
+	if place.Address != "" {
+		view.Address = &place.Address
+	}
+	if place.City != "" {
+		view.City = &place.City
+	}
+	return view
 }
 
 // NewPlaces builds the view of a list of places: an empty list rather than null when there is none.

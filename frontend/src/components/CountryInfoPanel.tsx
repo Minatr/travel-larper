@@ -312,31 +312,16 @@ function Body({ state, code, places, onSeePlaces }: BodyProps) {
     places.kind === 'ready' && places.places.length > 0 ? (
       <PlacesSummary places={places.places} labelClassName={PRINTED_LABEL} onSeeAll={onSeePlaces} />
     ) : null
-  if (state.kind === 'loading') {
-    return (
-      <div role="status" aria-label={t('countryInfo.loading')} className="mt-3.5 flex flex-col gap-2">
-        <Skeleton className="w-3/5" />
-        <Skeleton className="w-2/5" />
-        <hr className="my-1.5 border-card-foreground/12" />
-        <Skeleton className="w-full" />
-        <Skeleton className="w-full" />
-        <Skeleton className="w-2/3" />
-      </div>
-    )
-  }
-  if (state.kind === 'failed') {
-    // The notes do not depend on the fact sheet: still there when it fails.
-    return (
-      <div className="mt-3.5">
-        <Notice>{t('countryInfo.unavailable')}</Notice>
-        {placesSummary && <div className="mt-3">{placesSummary}</div>}
-        {notes && notesFirst && <div className="mt-3">{notes}</div>}
-      </div>
-    )
-  }
+  // Only the facts and the summary wait for the fact sheet (Wikivoyage may take seconds): the rest shows at once.
   return (
     <>
-      <Facts info={state.info} />
+      {state.kind === 'loading' && <FactsSkeleton />}
+      {state.kind === 'loaded' && <Facts info={state.info} />}
+      {state.kind === 'failed' && (
+        <div className="mt-3.5">
+          <Notice>{t('countryInfo.unavailable')}</Notice>
+        </div>
+      )}
       {placesSummary && (
         <>
           <hr className="my-3 border-card-foreground/12" />
@@ -349,8 +334,12 @@ function Body({ state, code, places, onSeePlaces }: BodyProps) {
           {notes}
         </>
       )}
-      <hr className="my-3 border-card-foreground/12" />
-      <Summary info={state.info} />
+      {state.kind !== 'failed' && (
+        <>
+          <hr className="my-3 border-card-foreground/12" />
+          {state.kind === 'loaded' ? <Summary info={state.info} /> : <SummarySkeleton />}
+        </>
+      )}
       {notes && !notesFirst && (
         <>
           <hr className="my-3 border-card-foreground/12" />
@@ -358,6 +347,26 @@ function Body({ state, code, places, onSeePlaces }: BodyProps) {
         </>
       )}
     </>
+  )
+}
+
+function FactsSkeleton() {
+  const { t } = useTranslation()
+  return (
+    <div role="status" aria-label={t('countryInfo.loading')} className="mt-3.5 flex flex-col gap-2">
+      <Skeleton className="w-3/5" />
+      <Skeleton className="w-2/5" />
+    </div>
+  )
+}
+
+function SummarySkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-2">
+      <Skeleton className="w-full" />
+      <Skeleton className="w-full" />
+      <Skeleton className="w-2/3" />
+    </div>
   )
 }
 

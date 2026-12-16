@@ -10,7 +10,8 @@ import {
   placedDraft,
   type Position,
 } from '../lib/placeDraft.ts'
-import type { Place, PlaceUpdate } from '../models/place.ts'
+import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
+import type { KnownAddress } from '../services/placeFinder.ts'
 import { createPlace, type PlaceSaveError, updatePlace } from '../services/places.ts'
 
 /** The add flow of a place, from {@link usePlaceDraft}. */
@@ -48,8 +49,13 @@ export type PlaceDraftControls = {
   edit: (fields: Partial<DraftFields>) => void
   /** Opens the form of an existing place, to change it. */
   startEdit: (place: Place) => void
-  /** Saves the place, once its form is complete: adds it, or saves what changed. */
-  save: () => void
+  /** Puts the pin of a place found by the search at `position`, named, its category guessed when known. */
+  startFound: (position: Position, name: string, category: PlaceCategory | null) => void
+  /**
+   * Saves the place, once its form is complete: adds it, or saves what changed. With the address found under its pin,
+   * null when none is (yet) known.
+   */
+  save: (address: KnownAddress | null) => void
 }
 
 /** What becomes of a place once saved, from {@link usePlaceDraft}. */
@@ -145,6 +151,10 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         update({ ...draft, fields: { ...draft.fields, ...fields } })
       }
     },
+    startFound: (position, name, category) => {
+      const found = { ...EMPTY_FIELDS, name, category }
+      update({ step: 'position', position, fields: found, found })
+    },
     startEdit: (place) =>
       update({
         step: 'form',
@@ -152,7 +162,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         fields: fieldsOf(place),
         editing: place,
       }),
-    save: () => {
+    save: (address) => {
       if (draft?.step !== 'form' || saving) {
         return
       }
@@ -162,7 +172,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         return
       }
       if (editing !== undefined) {
-        saveChanges(editing, placeChanges(editing, fields, position))
+        saveChanges(editing, placeChanges(editing, fields, position, address))
         return
       }
       setSaving(true)
@@ -173,6 +183,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         mustDo: fields.mustDo,
         latitude: position.latitude,
         longitude: position.longitude,
+        ...(address === null ? {} : { address: address.label, ...(address.city === '' ? {} : { city: address.city }) }),
       }).then((result) => {
         setSaving(false)
         if (result.ok) {

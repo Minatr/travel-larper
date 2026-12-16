@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { useTranslation } from 'react-i18next'
 
 import { useAuth } from '../hooks/useAuth.ts'
+import type { PinAddress } from '../hooks/usePlaceAddress.ts'
 import { hasMap } from '../lib/countryCode.ts'
 import { countryName } from '../lib/countryName.ts'
 import { OUTLINE_BUTTON, PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
@@ -144,10 +145,13 @@ export function PlaceAskCard({
  */
 export function PlacePositionCard({
   area,
+  address,
   onCancel,
   onConfirm,
 }: {
   area: PlaceArea | null
+  /** The address under the pin, to check it. */
+  address: PinAddress
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -194,6 +198,7 @@ export function PlacePositionCard({
       ) : (
         <p className="font-semibold">{t('placeDraft.position.hint')}</p>
       )}
+      <PinAddressLine address={address} />
       <div className="mt-3 flex gap-2">
         <Button variant="outline" className={OUTLINE_BUTTON} onClick={onCancel}>
           {t('placeDraft.cancel')}
@@ -212,6 +217,24 @@ export function PlacePositionCard({
         </Button>
       </div>
     </div>
+  )
+}
+
+/** The address under the pin, "Near: rue Mercière, Lyon", once known; nothing when none is. */
+export function PinAddressLine({ address }: { address: PinAddress }) {
+  const { t } = useTranslation()
+  if (address.kind === 'none') {
+    return null
+  }
+  return (
+    <p aria-live="polite" className="mt-1 flex items-center gap-1.5 text-[0.8125rem] text-card-muted-foreground">
+      <MapPin aria-hidden className="size-3.5 shrink-0" />
+      <span className="truncate">
+        {address.kind === 'found'
+          ? t('placeDraft.address', { address: address.label })
+          : t('placeDraft.addressLoading')}
+      </span>
+    </p>
   )
 }
 
