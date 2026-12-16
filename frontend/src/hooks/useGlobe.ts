@@ -237,6 +237,9 @@ export function useGlobe(
     const shapes = new Map<string, Country>()
 
     let selection = EMPTY_SELECTION
+    // Style and countries loaded; and a way back asked before.
+    let loaded = false
+    let returnPending = false
     // Whether the page open showed since the globe flew to it.
     let pageShown = false
     let shown = new Set<string>()
@@ -501,6 +504,16 @@ export function useGlobe(
       // Escape during the flight in: ends it first, as its end (moveend) marks the globe as landed.
       map.stop()
       flying = true
+      // A globe built late, under a country opened from its URL, may still be loading: it flies back once loaded
+      // rather than show up already back.
+      if (loaded) {
+        flyBackNow()
+      } else {
+        returnPending = true
+      }
+    }
+
+    function flyBackNow() {
       const { camera, code } = returnView()
       flyBack(map, camera, code, globeOverflow(map.getContainer()), GLOBE_RETURN_MS, landed)
     }
@@ -589,13 +602,20 @@ export function useGlobe(
     // Sources exist once the style is loaded: countries and pointer handlers are added then.
     map.once('load', () => {
       void countriesLoaded.then((countries) => {
-        if (countries === null || disposed) {
+        if (disposed) {
           return
         }
-        for (const feature of countries.features) {
-          shapes.set(feature.properties.code, feature)
+        if (countries !== null) {
+          for (const feature of countries.features) {
+            shapes.set(feature.properties.code, feature)
+          }
+          map.getSource<GeoJSONSource>(COUNTRIES_SOURCE)?.setData(countries)
         }
-        map.getSource<GeoJSONSource>(COUNTRIES_SOURCE)?.setData(countries)
+        loaded = true
+        if (returnPending) {
+          returnPending = false
+          flyBackNow()
+        }
       })
 
       if (canHover) {

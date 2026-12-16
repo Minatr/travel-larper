@@ -182,7 +182,7 @@
     "label": "Rechercher un lieu",
     "placeholder": "Rechercher un lieu ou une adresse",
     "clear": "Effacer",
-    "hint": "Tape le nom d'un lieu ou une adresse.",
+    "hint": "Tape le nom d'un lieu ou une adresse, ou colle un lien Google Maps.",
     "none": "Aucun de tes lieux ne correspond.",
     "mine": "Dans mes lieux",
     "pick": "Placer moi-même un point sur la carte",
@@ -197,7 +197,15 @@
     "unavailable": "La recherche de lieux ne répond pas pour le moment. Réessaie dans quelques minutes ; si ça dure, préviens l'admin.",
     "dailyLimit": "Tu as fait beaucoup de recherches aujourd'hui, réessaie demain.",
     "abroad": "Dans d'autres pays",
-    "abroadSoon": "Bientôt : ouvrir un pays voisin depuis sa carte."
+    "abroadSoon": "Bientôt : ouvrir un pays voisin depuis sa carte.",
+    "link": {
+      "recognized": "Lien Google Maps reconnu",
+      "reading": "Lecture du lien…",
+      "notAPlace": "Ce lien ne contient pas de lieu précis. Ouvre le lieu lui-même dans Google Maps et copie son lien.",
+      "other": "Ce n'est pas un lien Google Maps.",
+      "alreadySaved": "Déjà dans tes lieux.",
+      "unnamed": "Point sans nom"
+    }
   },
   "placeSheet": {
     "back": "Mes lieux",
@@ -472,6 +480,12 @@
           "what": "Recherche de lieux et adresses",
           "use": "Trouve les nouveaux lieux par nom ou par adresse dans la barre de recherche d'un pays, et l'adresse sous un pin, dans OpenStreetMap.",
           "policy": "Pas de quota : le serveur public de komoot demande seulement un usage raisonnable. Chaque compte a droit à 500 requêtes sur 24 heures, 60 par minute."
+        },
+        "google_maps": {
+          "name": "Google Maps",
+          "what": "Liens Google Maps partagés",
+          "use": "Où mène un lien court du bouton « Partager » de Google Maps, collé dans la barre de recherche d'un pays : seule la redirection est lue, sans API.",
+          "policy": "Pas de quota ni de clé : une redirection ne coûte rien. Chaque compte peut lire 100 liens courts sur 24 heures, et 60 par minute avec la recherche de lieux ; un lien est gardé 30 jours."
         }
       },
       "detail": {

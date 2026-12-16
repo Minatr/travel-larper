@@ -169,6 +169,13 @@ func TestRoutes(t *testing.T) {
 			wantErrorCode: api.ErrorCodeUnauthorized,
 		},
 		{
+			name:          "Google Maps link without a session",
+			method:        http.MethodGet,
+			path:          "/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2Fx&lang=fr",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
 			name:          "country fact sheet without its language",
 			method:        http.MethodGet,
 			path:          "/api/countries/FR",
@@ -459,6 +466,7 @@ func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
 		{http.MethodDelete, placePath, ""},
 		{http.MethodGet, "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/address?lat=48.86&lon=2.34&lang=fr", ""},
+		{http.MethodGet, "/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2Fx&lang=fr", ""},
 	}
 
 	for _, req := range requests {

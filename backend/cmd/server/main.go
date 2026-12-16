@@ -133,7 +133,7 @@ func buildHandler(
 		City:    config.PlaceCityMaxLength,
 	})
 	placeController := controllers.NewPlaceController(placeService, logger)
-	placeSearchController := buildPlaceSearchController(queries, apiCallRecorder, logger)
+	placeSearchController, placeLinkController := buildPlaceSearchControllers(queries, apiCallRecorder, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -166,6 +166,7 @@ func buildHandler(
 		CountryNoteController:  countryNoteController,
 		PlaceController:        placeController,
 		PlaceSearchController:  placeSearchController,
+		PlaceLinkController:    placeLinkController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 		APIUsageController:     apiUsageController,
@@ -184,11 +185,11 @@ func buildHandler(
 	}), nil
 }
 
-// buildPlaceSearchController wires the search for new places: Photon, its caches and limits, and the count of its
-// calls, which the daily limit reads back.
-func buildPlaceSearchController(
+// buildPlaceSearchControllers wires the search for new places: Photon, its caches and limits, and the count of its
+// calls, which the daily limit reads back; and the Google Maps links, completed by that search.
+func buildPlaceSearchControllers(
 	queries *models.Queries, calls services.APICallSink, logger *slog.Logger,
-) *controllers.PlaceSearchController {
+) (*controllers.PlaceSearchController, *controllers.PlaceLinkController) {
 	photon := external.NewPhoton(external.PhotonURL, external.Options{
 		Timeout:          config.ExternalRequestTimeout,
 		MinInterval:      config.PhotonMinInterval,
@@ -202,11 +203,13 @@ func buildPlaceSearchController(
 		calls,
 		queries,
 		services.PlaceSearchLimits{
-			MinQueryLength:  config.PlaceSearchMinQueryLength,
-			MaxQueryLength:  config.PlaceSearchMaxQueryLength,
-			MaxResults:      config.PlaceSearchMaxResults,
-			DailyLimit:      config.PlaceSearchDailyLimit,
-			DailyWindow:     config.PlaceSearchDailyWindow,
+			MinQueryLength: config.PlaceSearchMinQueryLength,
+			MaxQueryLength: config.PlaceSearchMaxQueryLength,
+			MaxResults:     config.PlaceSearchMaxResults,
+			Daily: services.DailyLimit{
+				Calls:  config.PlaceSearchDailyLimit,
+				Window: config.PlaceSearchDailyWindow,
+			},
 			AreaDecimals:    config.PlaceSearchAreaDecimals,
 			AddressDecimals: config.PlaceAddressDecimals,
 			HouseRadiusKm:   config.PlaceAddressHouseRadiusKm,
@@ -219,7 +222,25 @@ func buildPlaceSearchController(
 		},
 		logger,
 	)
-	return controllers.NewPlaceSearchController(service, logger)
+	google := external.NewGoogleMaps(external.Options{
+		Timeout:          config.ExternalRequestTimeout,
+		MinInterval:      config.GoogleMapsMinInterval,
+		MaxWait:          config.GoogleMapsMaxWait,
+		DefaultBackoff:   config.ExternalDefaultBackoff,
+		UserAgent:        config.ExternalUserAgent,
+		MaxResponseBytes: config.ExternalMaxResponseBytes,
+	})
+	links := services.NewPlaceLinkService(google, service, calls, queries, services.PlaceLinkSettings{
+		MaxLength:         config.GoogleLinkMaxLength,
+		MatchRadiusMeters: config.GoogleLinkMatchRadiusMeters,
+		CacheTTL:          config.GoogleLinkCacheTTL,
+		CacheMaxEntries:   config.GoogleLinkCacheMaxEntries,
+		Daily: services.DailyLimit{
+			Calls:  config.GoogleLinkDailyLimit,
+			Window: config.GoogleLinkDailyWindow,
+		},
+	}, logger)
+	return controllers.NewPlaceSearchController(service, logger), controllers.NewPlaceLinkController(links, logger)
 }
 
 // buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.

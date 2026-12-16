@@ -25,12 +25,14 @@ const (
 	APIServiceWikivoyage APIService = "wikivoyage"
 	// APIServicePhoton is the search for new places, and the address under a pin.
 	APIServicePhoton APIService = "photon"
+	// APIServiceGoogleMaps is where a Google Maps short link leads: a redirect read, no API.
+	APIServiceGoogleMaps APIService = "google_maps"
 )
 
 // APIServices lists every service the app calls, in the order the admin panel shows them: a service gets its place
 // there as soon as it is counted, even before its first call.
 func APIServices() []APIService {
-	return []APIService{APIServiceWikivoyage, APIServicePhoton}
+	return []APIService{APIServiceWikivoyage, APIServicePhoton, APIServiceGoogleMaps}
 }
 
 // APICallOutcome is how a request to an external service ended: answered, served by the cache instead, failed, or

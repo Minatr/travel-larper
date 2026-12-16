@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Minatr/travel-larper/backend/internal/external"
-	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
 // photonHouseLayer is Photon's layer of the points that have a postal address (a number in a street).
@@ -26,8 +25,6 @@ var (
 	ErrInvalidSearch = errors.New("invalid place search")
 	// ErrSearchUnavailable is Photon failing, busy or pausing us, with nothing cached to answer instead.
 	ErrSearchUnavailable = errors.New("place search unavailable")
-	// ErrSearchDailyLimit is an account that used up its calls to Photon over the last 24 hours.
-	ErrSearchDailyLimit = errors.New("place search daily limit reached")
 )
 
 // PhotonSource finds places of OpenStreetMap, and the address of a point (external.Photon).
@@ -40,11 +37,6 @@ type PhotonSource interface {
 		[]external.PhotonPlace,
 		error,
 	)
-}
-
-// APICallCounter counts the calls an account made to a service, for its daily limit.
-type APICallCounter interface {
-	CountUserAPICallsSince(ctx context.Context, arg models.CountUserAPICallsSinceParams) (int64, error)
 }
 
 // FoundPlace is a place found in OpenStreetMap, not saved yet. Address and Category are empty when unknown.
@@ -69,9 +61,8 @@ type FoundAddress struct {
 type PlaceSearchLimits struct {
 	MinQueryLength, MaxQueryLength int
 	MaxResults                     int
-	// DailyLimit caps the calls to Photon of one account over DailyWindow; the answers of the cache do not count.
-	DailyLimit  int
-	DailyWindow time.Duration
+	// Daily caps the calls to Photon of one account.
+	Daily DailyLimit
 	// AreaDecimals and AddressDecimals round a position in the cache keys of a search and of an address.
 	AreaDecimals, AddressDecimals int
 	// HouseRadiusKm is how near a postal address must be to stand for a point's; past it, the nearest place does.
@@ -91,12 +82,11 @@ type PlaceSearchCaching struct {
 type PlaceSearchService struct {
 	photon    PhotonSource
 	calls     APICallSink
-	counter   APICallCounter
+	daily     dailyLimiter
 	limits    PlaceSearchLimits
 	logger    *slog.Logger
 	searches  *sourceCache[[]FoundPlace]
 	addresses *sourceCache[FoundAddress]
-	now       func() time.Time
 }
 
 // NewPlaceSearchService creates a PlaceSearchService.
@@ -109,16 +99,15 @@ func NewPlaceSearchService(
 	logger *slog.Logger,
 ) *PlaceSearchService {
 	return &PlaceSearchService{
-		photon:  photon,
-		calls:   calls,
-		counter: counter,
-		limits:  limits,
-		logger:  logger,
+		photon: photon,
+		calls:  calls,
+		daily:  newDailyLimiter(counter, APIServicePhoton, limits.Daily),
+		limits: limits,
+		logger: logger,
 		searches: newSourceCache[[]FoundPlace](caching.SearchTTL, caching.StaleTTL, time.Now).
 			withMaxEntries(caching.MaxEntries),
 		addresses: newSourceCache[FoundAddress](caching.AddressTTL, caching.StaleTTL, time.Now).
 			withMaxEntries(caching.MaxEntries),
-		now: time.Now,
 	}
 }
 
@@ -199,7 +188,7 @@ func callPhoton[V any](
 	call func(context.Context) (V, error),
 ) (V, error) {
 	value, hit, err := cache.get(ctx, key, func(ctx context.Context) (V, error) {
-		if err := s.checkDailyLimit(ctx, userID); err != nil {
+		if err := s.daily.check(ctx, userID); err != nil {
 			var zero V
 			return zero, err
 		}
@@ -223,28 +212,11 @@ func callPhoton[V any](
 	switch {
 	case err == nil:
 		return value, nil
-	case errors.Is(err, ErrSearchDailyLimit):
+	case errors.Is(err, ErrDailyLimit):
 		return value, err
 	default:
 		return value, fmt.Errorf("%w: %w", ErrSearchUnavailable, err)
 	}
-}
-
-// checkDailyLimit refuses a call past the account's daily limit. Counted in the database, which keeps every call: the
-// rows of the last calls may still be on their way (APICallRecorder), a few calls over at most.
-func (s *PlaceSearchService) checkDailyLimit(ctx context.Context, userID uuid.UUID) error {
-	count, err := s.counter.CountUserAPICallsSince(ctx, models.CountUserAPICallsSinceParams{
-		UserID:  &userID,
-		Service: string(APIServicePhoton),
-		Since:   s.now().Add(-s.limits.DailyWindow),
-	})
-	if err != nil {
-		return fmt.Errorf("count photon calls: %w", err)
-	}
-	if count >= int64(s.limits.DailyLimit) {
-		return ErrSearchDailyLimit
-	}
-	return nil
 }
 
 // roundedPosition writes position with decimals: near points share a cache key.

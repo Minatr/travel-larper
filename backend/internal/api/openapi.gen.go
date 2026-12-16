@@ -202,6 +202,7 @@ const (
 	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
 	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
 	ErrorCodeMethodNotAllowed        ErrorCode = "method_not_allowed"
+	ErrorCodeNotAPlace               ErrorCode = "not_a_place"
 	ErrorCodeNotFound                ErrorCode = "not_found"
 	ErrorCodeNoteTooLong             ErrorCode = "note_too_long"
 	ErrorCodePasswordTooLong         ErrorCode = "password_too_long"
@@ -250,6 +251,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidTwoFactorCode:
 		return true
 	case ErrorCodeMethodNotAllowed:
+		return true
+	case ErrorCodeNotAPlace:
 		return true
 	case ErrorCodeNotFound:
 		return true
@@ -414,6 +417,24 @@ func (e GetPlaceAddressParamsLang) Valid() bool {
 	case GetPlaceAddressParamsLangEn:
 		return true
 	case GetPlaceAddressParamsLangFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetGoogleMapsPlaceParamsLang.
+const (
+	GetGoogleMapsPlaceParamsLangEn GetGoogleMapsPlaceParamsLang = "en"
+	GetGoogleMapsPlaceParamsLangFr GetGoogleMapsPlaceParamsLang = "fr"
+)
+
+// Valid indicates whether the value is a known member of the GetGoogleMapsPlaceParamsLang enum.
+func (e GetGoogleMapsPlaceParamsLang) Valid() bool {
+	switch e {
+	case GetGoogleMapsPlaceParamsLangEn:
+		return true
+	case GetGoogleMapsPlaceParamsLangFr:
 		return true
 	default:
 		return false
@@ -689,6 +710,18 @@ type HealthDatabase string
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// LinkedPlace The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there.
+type LinkedPlace struct {
+	Address  *string        `json:"address,omitempty"`
+	Category *PlaceCategory `json:"category,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code from OpenStreetMap, upper case.
+	Country   *string `json:"country,omitempty"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Name      *string `json:"name,omitempty"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string `json:"email"`
@@ -857,6 +890,18 @@ type GetPlaceAddressParams struct {
 // GetPlaceAddressParamsLang defines parameters for GetPlaceAddress.
 type GetPlaceAddressParamsLang string
 
+// GetGoogleMapsPlaceParams defines parameters for GetGoogleMapsPlace.
+type GetGoogleMapsPlaceParams struct {
+	// Url The text pasted, holding the link; words around it are ignored (a link shared by Android).
+	Url string `form:"url" json:"url"`
+
+	// Lang Language of the names and addresses, where OpenStreetMap has them.
+	Lang GetGoogleMapsPlaceParamsLang `form:"lang" json:"lang"`
+}
+
+// GetGoogleMapsPlaceParamsLang defines parameters for GetGoogleMapsPlace.
+type GetGoogleMapsPlaceParamsLang string
+
 // SearchPlacesParams defines parameters for SearchPlaces.
 type SearchPlacesParams struct {
 	// Q Name or address, as typed; trimmed.
@@ -955,6 +1000,9 @@ type ServerInterface interface {
 	// GetPlaceAddress Return the approximate address of a point (Photon, cached).
 	// (GET /places/address)
 	GetPlaceAddress(w http.ResponseWriter, r *http.Request, params GetPlaceAddressParams)
+	// GetGoogleMapsPlace Read the place of a Google Maps link (short links asked to Google, cached).
+	// (GET /places/google-link)
+	GetGoogleMapsPlace(w http.ResponseWriter, r *http.Request, params GetGoogleMapsPlaceParams)
 	// SearchPlaces Find new places by name or address, nearest to the map's center first (Photon, cached).
 	// (GET /places/search)
 	SearchPlaces(w http.ResponseWriter, r *http.Request, params SearchPlacesParams)
@@ -1075,6 +1123,12 @@ func (_ Unimplemented) CreatePlace(w http.ResponseWriter, r *http.Request) {
 // GetPlaceAddress Return the approximate address of a point (Photon, cached).
 // (GET /places/address)
 func (_ Unimplemented) GetPlaceAddress(w http.ResponseWriter, r *http.Request, params GetPlaceAddressParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGoogleMapsPlace Read the place of a Google Maps link (short links asked to Google, cached).
+// (GET /places/google-link)
+func (_ Unimplemented) GetGoogleMapsPlace(w http.ResponseWriter, r *http.Request, params GetGoogleMapsPlaceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1589,6 +1643,52 @@ func (siw *ServerInterfaceWrapper) GetPlaceAddress(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetGoogleMapsPlace operation middleware
+func (siw *ServerInterfaceWrapper) GetGoogleMapsPlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGoogleMapsPlaceParams
+
+	// ------------- Required query parameter "url" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "url", r.URL.Query(), &params.Url, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "url"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "url", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGoogleMapsPlace(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchPlaces operation middleware
 func (siw *ServerInterfaceWrapper) SearchPlaces(w http.ResponseWriter, r *http.Request) {
 
@@ -1882,6 +1982,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/places/address", wrapper.GetPlaceAddress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/places/google-link", wrapper.GetGoogleMapsPlace)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/places/{id}", wrapper.DeletePlace)

@@ -28,6 +28,7 @@ const (
 	countryInfoRoute     = basePath + "/countries/{code}"
 	placeSearchRoute     = basePath + "/places/search"
 	placeAddressRoute    = basePath + "/places/address"
+	placeLinkRoute       = basePath + "/places/google-link"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -59,6 +60,7 @@ type Controllers struct {
 	*controllers.CountryNoteController
 	*controllers.PlaceController
 	*controllers.PlaceSearchController
+	*controllers.PlaceLinkController
 	*controllers.TwoFactorController
 	*controllers.AccountAdminController
 	*controllers.APIUsageController
@@ -83,8 +85,8 @@ type Options struct {
 	TwoFactorRateLimitPerMinute int
 	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
 	CountryInfoRateLimitPerMinute int
-	// PlaceSearchRateLimitPerMinute is per account, for the search for new places and the address together: both call
-	// Photon.
+	// PlaceSearchRateLimitPerMinute is per account, for the search for new places, the address and the Google Maps
+	// links together: each calls Photon or Google.
 	PlaceSearchRateLimitPerMinute int
 }
 
@@ -120,7 +122,7 @@ func Routes(
 		// check, the admin check and the rate limits by account.
 		Middlewares: []api.MiddlewareFunc{
 			middleware.UserRateLimit(
-				[]string{placeSearchRoute, placeAddressRoute},
+				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute},
 				options.PlaceSearchRateLimitPerMinute,
 				time.Minute,
 				logger,

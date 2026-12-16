@@ -87,7 +87,7 @@ func (c *PlaceSearchController) writeError(w http.ResponseWriter, action string,
 	switch {
 	case errors.Is(err, services.ErrInvalidSearch):
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidParameter)
-	case errors.Is(err, services.ErrSearchDailyLimit):
+	case errors.Is(err, services.ErrDailyLimit):
 		views.WriteError(w, c.logger, api.ErrorCodeDailyLimit)
 	case errors.Is(err, services.ErrSearchUnavailable):
 		views.WriteError(w, c.logger, api.ErrorCodeSearchUnavailable)

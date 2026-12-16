@@ -60,6 +60,8 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusServiceUnavailable, "The place search is not answering for now."
 	case api.ErrorCodeDailyLimit:
 		return http.StatusTooManyRequests, "Too many searches today, try again tomorrow."
+	case api.ErrorCodeNotAPlace:
+		return http.StatusUnprocessableEntity, "This link shows no precise place."
 	case api.ErrorCodeNotFound:
 		return http.StatusNotFound, "Resource not found."
 	case api.ErrorCodeMethodNotAllowed:

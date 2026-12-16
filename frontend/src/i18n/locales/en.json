@@ -182,7 +182,7 @@
     "label": "Search for a place",
     "placeholder": "Search for a place or an address",
     "clear": "Clear",
-    "hint": "Type the name of a place or an address.",
+    "hint": "Type the name of a place or an address, or paste a Google Maps link.",
     "none": "None of your places matches.",
     "mine": "In my places",
     "pick": "Place a point on the map myself",
@@ -197,7 +197,15 @@
     "unavailable": "The place search is not answering for now. Try again in a few minutes; if it lasts, tell the admin.",
     "dailyLimit": "You made a lot of searches today, try again tomorrow.",
     "abroad": "In other countries",
-    "abroadSoon": "Coming soon: opening a neighboring country from its map."
+    "abroadSoon": "Coming soon: opening a neighboring country from its map.",
+    "link": {
+      "recognized": "Google Maps link recognized",
+      "reading": "Reading the link…",
+      "notAPlace": "This link has no precise place. Open the place itself in Google Maps and copy its link.",
+      "other": "This isn't a Google Maps link.",
+      "alreadySaved": "Already in your places.",
+      "unnamed": "Point without a name"
+    }
   },
   "placeSheet": {
     "back": "My places",
@@ -472,6 +480,12 @@
           "what": "Place search and addresses",
           "use": "Finds new places by name or address in a country's search bar, and the address under a pin, in OpenStreetMap.",
           "policy": "No quota: komoot's public server only asks for fair use. Each account may make 500 requests over 24 hours, 60 a minute."
+        },
+        "google_maps": {
+          "name": "Google Maps",
+          "what": "Shared Google Maps links",
+          "use": "Where a short link of the Google Maps \"Share\" button leads, pasted in a country's search bar: only the redirect is read, no API.",
+          "policy": "No quota and no key: a redirect costs nothing. Each account may read 100 short links over 24 hours, and 60 a minute together with the place search; a link is kept 30 days."
         }
       },
       "detail": {

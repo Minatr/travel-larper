@@ -17,8 +17,9 @@ Tout est perdu au redémarrage : ce sont des caches et des compteurs, jamais des
 | Cache des résumés Wikivoyage | `services/countryinfo.go` | pays × 2 langues (~500 entrées) | ~1 Mo |
 | Cache des recherches de lieux (Photon) | `services/placesearch.go` | 10 000 recherches, 7 jours | ~25-30 Mo |
 | Cache des adresses sous le pin (Photon) | `services/placesearch.go` | 10 000 positions, 7 jours | ~1-2 Mo |
+| Cache des liens courts Google Maps (lien court → lien long) | `services/placelink.go` | 10 000 liens, 30 jours | ~3-5 Mo |
 
-**Total au pire : ~110 Mo**, dont 76 Mo seulement pendant des connexions simultanées. Le processus Go lui-même ajoute quelques dizaines de Mo.
+**Total au pire : ~115 Mo**, dont 76 Mo seulement pendant des connexions simultanées. Le processus Go lui-même ajoute quelques dizaines de Mo.
 
 ## Base de données (PostgreSQL)
 
@@ -37,12 +38,11 @@ Servis par le reverse proxy, sur disque, jamais en mémoire du backend.
 
 | Quoi | Taille |
 | --- | --- |
-| `public/geo/borders/` (masque de la carte d'un pays) | ~16 Mo |
-| `public/geo/countries/` (formes détaillées) | ~9 Mo |
+| `public/geo/maps/` (cadre, côte et masque de la carte de chaque pays) | ~27 Mo |
 | `public/geo/countries.json` (globe) | ~0,3 Mo |
 | Code de l'appli (`npm run build`) | quelques Mo |
 
-Un visiteur ne télécharge que ce qu'il ouvre : le globe, puis la forme et le masque d'un pays à la fois.
+Un visiteur ne télécharge que ce qu'il ouvre : le globe, puis les fichiers de la carte d'un pays à la fois.
 
 ## Stockage externe
 

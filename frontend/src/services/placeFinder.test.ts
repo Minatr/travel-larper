@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchPlaceAddress, searchPlaces } from './placeFinder.ts'
+import { fetchPlaceAddress, readMapsLink, searchPlaces } from './placeFinder.ts'
 
 const PARIS = { longitude: 2.35, latitude: 48.86 }
 
@@ -72,5 +72,38 @@ describe('fetchPlaceAddress', () => {
 
     answer(Response.json({}))
     expect(await fetchPlaceAddress(PARIS, 'fr', new AbortController().signal)).toEqual({ ok: true, value: null })
+  })
+})
+
+describe('readMapsLink', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('asks for the place of the link pasted', async () => {
+    const fetchMock = answer(Response.json({ name: 'Louvre', latitude: 48.86, longitude: 2.33 }))
+
+    const result = await readMapsLink('https://maps.app.goo.gl/AbC', 'fr', new AbortController().signal)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2FAbC&lang=fr',
+      expect.objectContaining({}),
+    )
+    expect(result).toEqual({ ok: true, value: { name: 'Louvre', latitude: 48.86, longitude: 2.33 } })
+  })
+
+  it.each([
+    [Response.json({ code: 'not_a_place', message: '' }, { status: 422 }), 'notAPlace'],
+    [Response.json({ code: 'daily_limit', message: '' }, { status: 429 }), 'dailyLimit'],
+    [Response.json({ code: 'search_unavailable', message: '' }, { status: 503 }), 'unavailable'],
+  ])('says why it gave no place', async (response, error) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answer(response)
+
+    expect(await readMapsLink('https://maps.app.goo.gl/AbC', 'en', new AbortController().signal)).toEqual({
+      ok: false,
+      error,
+    })
   })
 })

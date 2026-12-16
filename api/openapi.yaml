@@ -494,6 +494,39 @@ paths:
                 $ref: "#/components/schemas/PlaceAddress"
         default:
           $ref: "#/components/responses/Error"
+  /places/google-link:
+    get:
+      operationId: getGoogleMapsPlace
+      summary: Read the place of a Google Maps link (short links asked to Google, cached).
+      description: >-
+        Reads the name and position from the link; for a short link (maps.app.goo.gl), only the redirect Google
+        answers is read, never followed. Category, address and country come from a place Photon finds under that name
+        right there, when there is one. No Google Maps link in the text, or longer than 2000 characters:
+        invalid_parameter (400). A link to no precise place (a route, a list, a search, a mere view): not_a_place
+        (422). Google not answering for a short link: search_unavailable (503). Too many calls in a minute:
+        rate_limited (429); the day's calls to Google used up: daily_limit (429).
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: The text pasted, holding the link; words around it are ignored (a link shared by Android).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2000
+        - $ref: "#/components/parameters/PlaceLanguage"
+      responses:
+        "200":
+          description: The place of the link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkedPlace"
+        default:
+          $ref: "#/components/responses/Error"
   /places/{id}:
     patch:
       operationId: updatePlace
@@ -629,6 +662,7 @@ components:
             - invalid_place
             - search_unavailable
             - daily_limit
+            - not_a_place
             - not_found
             - method_not_allowed
             - request_too_large
@@ -1023,6 +1057,29 @@ components:
           type: string
         category:
           description: Guessed from its OpenStreetMap type; missing when the type means none.
+          allOf:
+            - $ref: "#/components/schemas/PlaceCategory"
+    LinkedPlace:
+      description: >-
+        The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are
+        known only when Photon finds a place of that name right there.
+      type: object
+      required: [latitude, longitude]
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        country:
+          description: ISO 3166-1 alpha-2 code from OpenStreetMap, upper case.
+          type: string
+        category:
           allOf:
             - $ref: "#/components/schemas/PlaceCategory"
     PlaceAddress:

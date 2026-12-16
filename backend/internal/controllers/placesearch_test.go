@@ -120,7 +120,7 @@ func TestPlaceSearchControllerErrors(t *testing.T) {
 		wantCode   api.ErrorCode
 	}{
 		{"invalid", services.ErrInvalidSearch, http.StatusBadRequest, api.ErrorCodeInvalidParameter},
-		{"daily limit", services.ErrSearchDailyLimit, http.StatusTooManyRequests, api.ErrorCodeDailyLimit},
+		{"daily limit", services.ErrDailyLimit, http.StatusTooManyRequests, api.ErrorCodeDailyLimit},
 		{
 			"Photon down",
 			errors.Join(services.ErrSearchUnavailable, errors.New("connection reset")),

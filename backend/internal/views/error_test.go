@@ -29,6 +29,7 @@ func TestWriteError(t *testing.T) {
 		{code: api.ErrorCodeAdminAccountProtected, wantStatus: http.StatusForbidden},
 		{code: api.ErrorCodeInvalidPlace, wantStatus: http.StatusBadRequest},
 		{code: api.ErrorCodeSearchUnavailable, wantStatus: http.StatusServiceUnavailable},
+		{code: api.ErrorCodeNotAPlace, wantStatus: http.StatusUnprocessableEntity},
 		{code: api.ErrorCodeDailyLimit, wantStatus: http.StatusTooManyRequests},
 		{code: api.ErrorCodeNotFound, wantStatus: http.StatusNotFound},
 		{code: api.ErrorCodeMethodNotAllowed, wantStatus: http.StatusMethodNotAllowed},
