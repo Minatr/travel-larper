@@ -666,7 +666,7 @@ export interface components {
             /** @description Set when hoursStatus is found or manual. */
             hours?: components["schemas"]["PlaceHours"];
             hoursStatus?: components["schemas"]["HoursStatus"];
-            /** @description IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours. */
+            /** @description IANA time zone of the position (Europe/Paris), to tell whether it is open now. */
             timeZone?: string;
             /** Format: date-time */
             createdAt: string;

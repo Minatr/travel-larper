@@ -20,6 +20,8 @@ type PlaceKeeper interface {
 	Create(ctx context.Context, userID uuid.UUID, place services.NewPlace) (services.Place, error)
 	Update(ctx context.Context, userID, id uuid.UUID, changes services.PlaceChanges) (services.Place, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
+	SetHours(ctx context.Context, userID, id uuid.UUID, days [][]services.TimeRange) (services.Place, error)
+	DeleteHours(ctx context.Context, userID, id uuid.UUID) (services.Place, error)
 }
 
 // PlaceController serves the places of the session user's library. RequireSession and RequireActiveAccount guard its
@@ -132,15 +134,44 @@ func (c *PlaceController) DeletePlace(w http.ResponseWriter, r *http.Request, id
 }
 
 // SetPlaceHours sets the hours of one of the session user's places by hand.
-func (c *PlaceController) SetPlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
-	// TODO(TL-36): set the hours by hand, in the next step of the ticket.
-	w.WriteHeader(http.StatusNotImplemented)
+func (c *PlaceController) SetPlaceHours(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	var body api.PlaceHours
+	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+		views.WriteError(w, c.logger, errorCode)
+		return
+	}
+	days := make([][]services.TimeRange, 0, len(body.Days))
+	for _, ranges := range body.Days {
+		day := make([]services.TimeRange, 0, len(ranges))
+		for _, timeRange := range ranges {
+			day = append(day, services.TimeRange{Opens: timeRange.Opens, Closes: timeRange.Closes})
+		}
+		days = append(days, day)
+	}
+	place, err := c.places.SetHours(r.Context(), user.ID, id, days)
+	if err != nil {
+		c.writeError(w, "set place hours", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
 }
 
 // DeletePlaceHours forgets the hours of one of the session user's places.
-func (c *PlaceController) DeletePlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
-	// TODO(TL-36): forget the hours, in the next step of the ticket.
-	w.WriteHeader(http.StatusNotImplemented)
+func (c *PlaceController) DeletePlaceHours(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	place, err := c.places.DeleteHours(r.Context(), user.ID, id)
+	if err != nil {
+		c.writeError(w, "delete place hours", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
 }
 
 // LookupPlaceHours looks the hours of one of the session user's places up in OpenStreetMap.

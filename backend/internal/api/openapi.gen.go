@@ -805,7 +805,7 @@ type Place struct {
 	// PriceCurrency ISO 4217 code, set with priceCents.
 	PriceCurrency *string `json:"priceCurrency,omitempty"`
 
-	// TimeZone IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours.
+	// TimeZone IANA time zone of the position (Europe/Paris), to tell whether it is open now.
 	TimeZone  *string   `json:"timeZone,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Visited   bool      `json:"visited"`

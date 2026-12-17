@@ -155,6 +155,13 @@ func TestRoutes(t *testing.T) {
 			wantErrorCode: api.ErrorCodeUnauthorized,
 		},
 		{
+			name:          "place hours without a session",
+			method:        http.MethodPut,
+			path:          "/api/places/" + uuid.NewString() + "/hours",
+			wantStatus:    http.StatusUnauthorized,
+			wantErrorCode: api.ErrorCodeUnauthorized,
+		},
+		{
 			name:          "place search without a session",
 			method:        http.MethodGet,
 			path:          "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr",
@@ -464,6 +471,8 @@ func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
 		{http.MethodPost, "/api/places", `{"country":"FR","name":"Fourvière","category":"visit"}`},
 		{http.MethodPatch, placePath, `{"visited":true}`},
 		{http.MethodDelete, placePath, ""},
+		{http.MethodPut, placePath + "/hours", `{"days":[[],[],[],[],[],[],[]]}`},
+		{http.MethodDelete, placePath + "/hours", ""},
 		{http.MethodGet, "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/address?lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2Fx&lang=fr", ""},

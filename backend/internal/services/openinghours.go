@@ -36,6 +36,8 @@ var (
 	osmDayItem                = regexp.MustCompile(`^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$`)
 	osmTimeItem               = regexp.MustCompile(`^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$`)
 	osmWeekdays               = []string{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
+	// clockPattern is a time as the API writes it, "09:30".
+	clockPattern = regexp.MustCompile(`^(\d{2}):(\d{2})$`)
 )
 
 // osmPublicHolidays is OpenStreetMap's selector of the public holidays: their rules are skipped, the app knowing no
@@ -183,6 +185,49 @@ func osmMinutes(hours, minutes string, maximum int) (int, bool) {
 	minute, minuteErr := strconv.Atoi(minutes)
 	total := hour*60 + minute
 	return total, hourErr == nil && minuteErr == nil && minute < 60 && total <= maximum
+}
+
+// validHours checks hours set by hand, Monday first: seven days of at most PlaceHoursMaxRanges ranges each, in order
+// and apart; only the last range of a day may end the next day.
+func validHours(days [][]TimeRange) (OpeningHours, bool) {
+	var week [7][]minuteRange
+	if len(days) != len(week) {
+		return OpeningHours{}, false
+	}
+	for day, ranges := range days {
+		if len(ranges) > config.PlaceHoursMaxRanges {
+			return OpeningHours{}, false
+		}
+		for index, timeRange := range ranges {
+			parsed, ok := parseClockRange(timeRange)
+			if !ok {
+				return OpeningHours{}, false
+			}
+			if index > 0 {
+				previous := week[day][index-1]
+				if previous.closes <= previous.opens || parsed.opens < previous.closes {
+					return OpeningHours{}, false
+				}
+			}
+			week[day] = append(week[day], parsed)
+		}
+	}
+	return formatWeek(week), true
+}
+
+// parseClockRange reads a range of hours set by hand: opening from 00:00 to 23:59, closing up to 24:00, apart.
+func parseClockRange(timeRange TimeRange) (minuteRange, bool) {
+	opens, opensOK := parseClock(timeRange.Opens, minutesPerDay-1)
+	closes, closesOK := parseClock(timeRange.Closes, minutesPerDay)
+	return minuteRange{opens: opens, closes: closes}, opensOK && closesOK && opens != closes
+}
+
+func parseClock(clock string, maximum int) (int, bool) {
+	match := clockPattern.FindStringSubmatch(clock)
+	if match == nil {
+		return 0, false
+	}
+	return osmMinutes(match[1], match[2], maximum)
 }
 
 func allWeek(timeRange minuteRange) OpeningHours {

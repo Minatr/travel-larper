@@ -38,17 +38,21 @@ var (
 	}
 )
 
-// fakePlaceStore records what it is asked and answers rows, found or deleted; err fails every call.
+// fakePlaceStore records what it is asked and answers rows, found or deleted; err fails every call. GetOwnPlace
+// answers placeRow with timeZone.
 type fakePlaceStore struct {
 	rows      []models.ListPlacesRow
 	found     bool
 	deleted   int64
 	err       error
+	timeZone  *string
 	calls     int
 	gotList   models.ListPlacesParams
 	gotCreate models.CreatePlaceParams
 	gotUpdate models.UpdatePlaceParams
 	gotDelete models.DeletePlaceParams
+	gotGet    models.GetPlaceParams
+	gotHours  models.SetPlaceHoursParams
 }
 
 func (f *fakePlaceStore) ListPlaces(_ context.Context, arg models.ListPlacesParams) ([]models.ListPlacesRow, error) {
@@ -78,7 +82,45 @@ func (f *fakePlaceStore) DeletePlace(_ context.Context, arg models.DeletePlacePa
 	return f.deleted, f.err
 }
 
+func (f *fakePlaceStore) GetOwnPlace(
+	_ context.Context,
+	arg models.GetPlaceParams,
+) (models.GetPlaceRow, bool, error) {
+	f.calls++
+	f.gotGet = arg
+	row := placeRow
+	row.TimeZone = f.timeZone
+	return models.GetPlaceRow(row), f.found, f.err
+}
+
+func (f *fakePlaceStore) SetOwnPlaceHours(
+	_ context.Context,
+	arg models.SetPlaceHoursParams,
+) (models.SetPlaceHoursRow, bool, error) {
+	f.calls++
+	f.gotHours = arg
+	return models.SetPlaceHoursRow(placeRow), f.found, f.err
+}
+
+// fakeTimeZones answers zone for any position, or err, and records the last position asked.
+type fakeTimeZones struct {
+	zone                string
+	err                 error
+	calls               int
+	latitude, longitude float64
+}
+
+func (z *fakeTimeZones) TimeZoneAt(latitude, longitude float64) (string, error) {
+	z.calls++
+	z.latitude, z.longitude = latitude, longitude
+	return z.zone, z.err
+}
+
 func newTestPlaceService(store *fakePlaceStore) *PlaceService {
+	return newTestPlaceServiceWithZones(store, &fakeTimeZones{zone: "Europe/Paris"})
+}
+
+func newTestPlaceServiceWithZones(store *fakePlaceStore, timeZones *fakeTimeZones) *PlaceService {
 	return NewPlaceService(store, fakeCatalog{"FR": {}}, PlaceLimits{
 		Name:       testPlaceNameMaxLength,
 		Address:    testPlaceAddressMaxLength,
@@ -86,7 +128,7 @@ func newTestPlaceService(store *fakePlaceStore) *PlaceService {
 		Website:    testPlaceWebsiteMaxLength,
 		Notes:      testPlaceNotesMaxLength,
 		PriceCents: testPlacePriceMaxCents,
-	})
+	}, timeZones)
 }
 
 // priced sets a new place's price.
@@ -162,8 +204,9 @@ func TestPlaceServiceCreate(t *testing.T) {
 		MustDo:      true,
 		Latitude:    45.7623,
 		Longitude:   4.8227,
+		TimeZone:    store.gotCreate.TimeZone,
 	}
-	if store.gotCreate != want {
+	if !samePointee(store.gotCreate.TimeZone, ptr("Europe/Paris")) || store.gotCreate != want {
 		t.Fatalf("store got %+v, want %+v (name trimmed)", store.gotCreate, want)
 	}
 }
@@ -528,5 +571,191 @@ func TestPlaceServiceDelete(t *testing.T) {
 	if err := newTestPlaceService(failing).Delete(context.Background(), placeOwner, placeID); err == nil ||
 		errors.Is(err, ErrPlaceNotFound) {
 		t.Fatalf("Delete() = %v, want the store's error", err)
+	}
+}
+
+func TestPlaceServiceTimeZones(t *testing.T) {
+	zones := &fakeTimeZones{zone: "America/Martinique"}
+	store := &fakePlaceStore{found: true}
+	service := newTestPlaceServiceWithZones(store, zones)
+
+	visited := PlaceChanges{Visited: ptr(true)}
+	if _, err := service.Update(context.Background(), placeOwner, placeID, visited); err != nil ||
+		zones.calls != 0 || store.gotUpdate.TimeZone != nil {
+		t.Fatalf("Update() without moving = %v, %d lookups, zone %v; want the zone left as it is", err, zones.calls,
+			store.gotUpdate.TimeZone)
+	}
+	moved := PlaceChanges{Latitude: ptr(14.6), Longitude: ptr(-61.07)}
+	if _, err := service.Update(context.Background(), placeOwner, placeID, moved); err != nil ||
+		zones.latitude != 14.6 || zones.longitude != -61.07 ||
+		!samePointee(store.gotUpdate.TimeZone, ptr("America/Martinique")) {
+		t.Fatalf("Update() moving = %v, zone %v asked at %v,%v; want the new position's zone", err,
+			store.gotUpdate.TimeZone, zones.latitude, zones.longitude)
+	}
+
+	// Out at sea: no zone, and the query keeps the one it has.
+	zones.zone = ""
+	if _, err := service.Update(context.Background(), placeOwner, placeID, moved); err != nil ||
+		store.gotUpdate.TimeZone != nil {
+		t.Fatalf("Update() moving out at sea = %v, zone %v; want none sent", err, store.gotUpdate.TimeZone)
+	}
+
+	failing := newTestPlaceServiceWithZones(&fakePlaceStore{}, &fakeTimeZones{err: errors.New("no data")})
+	valid := NewPlace{Country: "FR", Name: "Fourvière", Category: "visit", Latitude: 45.76, Longitude: 4.82}
+	if _, err := failing.Create(context.Background(), placeOwner, valid); err == nil {
+		t.Fatal("Create() with no time zones = nil error, want the finder's error")
+	}
+}
+
+// between is an opening range.
+func between(opens, closes string) TimeRange {
+	return TimeRange{Opens: opens, Closes: closes}
+}
+
+// fullWeek is seven days of the same ranges.
+func fullWeek(ranges ...TimeRange) [][]TimeRange {
+	days := make([][]TimeRange, 7)
+	for day := range days {
+		days[day] = ranges
+	}
+	return days
+}
+
+func TestPlaceServiceSetHours(t *testing.T) {
+	store := &fakePlaceStore{found: true, timeZone: ptr("Europe/Paris")}
+	zones := &fakeTimeZones{zone: "Europe/Madrid"}
+	days := fullWeek(between("12:00", "14:30"), between("19:00", "23:00"))
+	days[6] = nil
+
+	place, err := newTestPlaceServiceWithZones(store, zones).SetHours(context.Background(), placeOwner, placeID, days)
+
+	if err != nil || place.ID != placeID {
+		t.Fatalf("SetHours() = %+v, %v; want the saved place", place, err)
+	}
+	got := store.gotHours
+	if store.gotGet != (models.GetPlaceParams{ID: placeID, UserID: placeOwner}) || got.ID != placeID ||
+		got.UserID != placeOwner {
+		t.Fatalf("store asked for %+v then %v of %v, want the place of its owner", store.gotGet, got.ID, got.UserID)
+	}
+	if !samePointee(got.HoursStatus, ptr("manual")) || !samePointee(got.TimeZone, ptr("Europe/Paris")) ||
+		zones.calls != 0 {
+		t.Fatalf("store got status %v, zone %v after %d lookups; want manual and the place's own zone",
+			got.HoursStatus, got.TimeZone, zones.calls)
+	}
+	want := `{"days":[` + strings.Repeat(
+		`[{"opens":"12:00","closes":"14:30"},{"opens":"19:00","closes":"23:00"}],`, 6) + `[]]}`
+	if string(got.Hours) != want {
+		t.Fatalf("store got hours %s, want %s (Sunday closed as [])", got.Hours, want)
+	}
+}
+
+// A place saved before time zones were kept gets its own with its hours.
+func TestPlaceServiceSetHoursFindsTheTimeZone(t *testing.T) {
+	store := &fakePlaceStore{found: true}
+	zones := &fakeTimeZones{zone: "Europe/Paris"}
+	days := fullWeek(between("09:00", "18:00"))
+
+	if _, err := newTestPlaceServiceWithZones(store, zones).SetHours(
+		context.Background(), placeOwner, placeID, days,
+	); err != nil || zones.latitude != placeRow.Latitude || !samePointee(store.gotHours.TimeZone, ptr("Europe/Paris")) {
+		t.Fatalf("SetHours() = %v, zone %v; want the zone of the place's position", err, store.gotHours.TimeZone)
+	}
+}
+
+func TestPlaceServiceSetHoursErrors(t *testing.T) {
+	nineToSix := between("09:00", "18:00")
+	tests := []struct {
+		name    string
+		days    [][]TimeRange
+		store   *fakePlaceStore
+		wantErr error
+	}{
+		{name: "six days", days: fullWeek(nineToSix)[:6], wantErr: ErrInvalidPlace},
+		{
+			name: "three ranges a day",
+			days: fullWeek(
+				between("08:00", "10:00"), between("12:00", "14:00"),
+				between("18:00", "20:00"),
+			),
+			wantErr: ErrInvalidPlace,
+		},
+		{name: "not a time", days: fullWeek(between("9h", "18:00")), wantErr: ErrInvalidPlace},
+		{name: "opening at 24:00", days: fullWeek(between("24:00", "02:00")), wantErr: ErrInvalidPlace},
+		{name: "closing past 24:00", days: fullWeek(between("22:00", "26:00")), wantErr: ErrInvalidPlace},
+		{name: "minutes past 59", days: fullWeek(between("09:60", "18:00")), wantErr: ErrInvalidPlace},
+		{name: "empty range", days: fullWeek(between("09:00", "09:00")), wantErr: ErrInvalidPlace},
+		{
+			name:    "ranges overlapping",
+			days:    fullWeek(between("09:00", "14:00"), between("12:00", "18:00")),
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "ranges out of order",
+			days:    fullWeek(between("19:00", "23:00"), between("12:00", "14:00")),
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			// Only the last range may end the next day.
+			name:    "first range past midnight",
+			days:    fullWeek(between("22:00", "02:00"), between("10:00", "12:00")),
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "place of another user",
+			days:    fullWeek(nineToSix),
+			store:   &fakePlaceStore{found: false},
+			wantErr: ErrPlaceNotFound,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := tt.store
+			if store == nil {
+				store = &fakePlaceStore{found: true}
+			}
+
+			_, err := newTestPlaceService(store).SetHours(context.Background(), placeOwner, placeID, tt.days)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("SetHours() = %v, want %v", err, tt.wantErr)
+			}
+			if store.gotHours.ID != uuid.Nil {
+				t.Fatalf("store saved %+v, want nothing saved", store.gotHours)
+			}
+		})
+	}
+}
+
+func TestPlaceServiceSetHoursAccepts(t *testing.T) {
+	for name, days := range map[string][][]TimeRange{
+		"all day":                         fullWeek(between("00:00", "24:00")),
+		"until the next day":              fullWeek(between("23:00", "06:00")),
+		"lunch, then the night":           fullWeek(between("12:00", "14:00"), between("20:00", "02:00")),
+		"closed every day":                fullWeek(),
+		"second range at the first's end": fullWeek(between("09:00", "12:00"), between("12:00", "18:00")),
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &fakePlaceStore{found: true, timeZone: ptr("Europe/Paris")}
+			service := newTestPlaceService(store)
+			if _, err := service.SetHours(context.Background(), placeOwner, placeID, days); err != nil {
+				t.Fatalf("SetHours() = %v, want the hours saved", err)
+			}
+		})
+	}
+}
+
+func TestPlaceServiceDeleteHours(t *testing.T) {
+	store := &fakePlaceStore{found: true}
+	if _, err := newTestPlaceService(store).DeleteHours(context.Background(), placeOwner, placeID); err != nil {
+		t.Fatalf("DeleteHours() = %v, want nil", err)
+	}
+	if got := store.gotHours; got.ID != placeID || got.UserID != placeOwner || got.Hours != nil ||
+		got.HoursStatus != nil || got.TimeZone != nil {
+		t.Fatalf("store got %+v, want the hours and their status cleared, the zone kept", got)
+	}
+
+	_, err := newTestPlaceService(&fakePlaceStore{}).DeleteHours(context.Background(), placeOwner, placeID)
+	if !errors.Is(err, ErrPlaceNotFound) {
+		t.Fatalf("DeleteHours() of another user's place = %v, want ErrPlaceNotFound", err)
 	}
 }

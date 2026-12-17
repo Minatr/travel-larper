@@ -15,13 +15,13 @@ import (
 const createPlace = `-- name: CreatePlace :one
 INSERT INTO places (
   user_id, country_code, name, category, must_do, location, address, city, price_cents, price_currency, website,
-  notes, osm_ref
+  notes, osm_ref, time_zone
 )
 VALUES (
   $1, $2, $3, $4, $5,
   ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography,
   $8, $9, $10, $11, $12,
-  $13, $14
+  $13, $14, $15
 )
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
@@ -44,6 +44,7 @@ type CreatePlaceParams struct {
 	Website       *string
 	Notes         *string
 	OsmRef        *string
+	TimeZone      *string
 }
 
 type CreatePlaceRow struct {
@@ -85,6 +86,7 @@ func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (Creat
 		arg.Website,
 		arg.Notes,
 		arg.OsmRef,
+		arg.TimeZone,
 	)
 	var i CreatePlaceRow
 	err := row.Scan(
@@ -128,6 +130,72 @@ func (q *Queries) DeletePlace(ctx context.Context, arg DeletePlaceParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getPlace = `-- name: GetPlace :one
+SELECT id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
+  updated_at
+FROM places
+WHERE id = $1 AND user_id = $2
+`
+
+type GetPlaceParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type GetPlaceRow struct {
+	ID            uuid.UUID
+	CountryCode   string
+	Name          string
+	Category      string
+	MustDo        bool
+	Visited       bool
+	Latitude      float64
+	Longitude     float64
+	Address       *string
+	City          *string
+	PriceCents    *int64
+	PriceCurrency *string
+	Website       *string
+	Notes         *string
+	Hours         []byte
+	HoursStatus   *string
+	TimeZone      *string
+	OsmRef        *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// A place of the user: none for someone else's, like an unknown one.
+func (q *Queries) GetPlace(ctx context.Context, arg GetPlaceParams) (GetPlaceRow, error) {
+	row := q.db.QueryRow(ctx, getPlace, arg.ID, arg.UserID)
+	var i GetPlaceRow
+	err := row.Scan(
+		&i.ID,
+		&i.CountryCode,
+		&i.Name,
+		&i.Category,
+		&i.MustDo,
+		&i.Visited,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Address,
+		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const listPlaces = `-- name: ListPlaces :many
@@ -211,6 +279,86 @@ func (q *Queries) ListPlaces(ctx context.Context, arg ListPlacesParams) ([]ListP
 	return items, nil
 }
 
+const setPlaceHours = `-- name: SetPlaceHours :one
+UPDATE places SET
+  hours = $1::jsonb,
+  hours_status = $2::text,
+  time_zone = COALESCE($3::text, time_zone),
+  updated_at = now()
+WHERE id = $4 AND user_id = $5
+RETURNING id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
+  updated_at
+`
+
+type SetPlaceHoursParams struct {
+	Hours       []byte
+	HoursStatus *string
+	TimeZone    *string
+	ID          uuid.UUID
+	UserID      uuid.UUID
+}
+
+type SetPlaceHoursRow struct {
+	ID            uuid.UUID
+	CountryCode   string
+	Name          string
+	Category      string
+	MustDo        bool
+	Visited       bool
+	Latitude      float64
+	Longitude     float64
+	Address       *string
+	City          *string
+	PriceCents    *int64
+	PriceCurrency *string
+	Website       *string
+	Notes         *string
+	Hours         []byte
+	HoursStatus   *string
+	TimeZone      *string
+	OsmRef        *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// Sets the hours of a place of the user, and their status; NULL for both forgets them. A NULL time zone keeps the
+// one it has.
+func (q *Queries) SetPlaceHours(ctx context.Context, arg SetPlaceHoursParams) (SetPlaceHoursRow, error) {
+	row := q.db.QueryRow(ctx, setPlaceHours,
+		arg.Hours,
+		arg.HoursStatus,
+		arg.TimeZone,
+		arg.ID,
+		arg.UserID,
+	)
+	var i SetPlaceHoursRow
+	err := row.Scan(
+		&i.ID,
+		&i.CountryCode,
+		&i.Name,
+		&i.Category,
+		&i.MustDo,
+		&i.Visited,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Address,
+		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updatePlace = `-- name: UpdatePlace :one
 UPDATE places SET
   name = COALESCE($1::text, name),
@@ -234,8 +382,9 @@ UPDATE places SET
   END,
   website = CASE WHEN $11::text IS NULL THEN website ELSE NULLIF($11::text, '') END,
   notes = CASE WHEN $12::text IS NULL THEN notes ELSE NULLIF($12::text, '') END,
+  time_zone = COALESCE($13::text, time_zone),
   updated_at = now()
-WHERE id = $13 AND user_id = $14
+WHERE id = $14 AND user_id = $15
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
   address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
@@ -255,6 +404,7 @@ type UpdatePlaceParams struct {
 	PriceCents    *int64
 	Website       *string
 	Notes         *string
+	TimeZone      *string
 	ID            uuid.UUID
 	UserID        uuid.UUID
 }
@@ -300,6 +450,7 @@ func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (Updat
 		arg.PriceCents,
 		arg.Website,
 		arg.Notes,
+		arg.TimeZone,
 		arg.ID,
 		arg.UserID,
 	)

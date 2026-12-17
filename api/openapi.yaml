@@ -1122,7 +1122,7 @@ components:
         hoursStatus:
           $ref: "#/components/schemas/HoursStatus"
         timeZone:
-          description: IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours.
+          description: IANA time zone of the position (Europe/Paris), to tell whether it is open now.
           type: string
         createdAt:
           type: string

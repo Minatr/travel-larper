@@ -116,19 +116,32 @@ type PlaceStore interface {
 	CreatePlace(ctx context.Context, arg models.CreatePlaceParams) (models.CreatePlaceRow, error)
 	UpdateOwnPlace(ctx context.Context, arg models.UpdatePlaceParams) (models.UpdatePlaceRow, bool, error)
 	DeletePlace(ctx context.Context, arg models.DeletePlaceParams) (int64, error)
+	GetOwnPlace(ctx context.Context, arg models.GetPlaceParams) (models.GetPlaceRow, bool, error)
+	SetOwnPlaceHours(ctx context.Context, arg models.SetPlaceHoursParams) (models.SetPlaceHoursRow, bool, error)
 }
+
+// The statuses of a place's hours (places.hours_status), as HoursStatus in openapi.yaml.
+const (
+	hoursStatusManual = "manual"
+)
 
 // PlaceService keeps the places of the users' libraries. A user only ever reaches their own places: someone else's
 // place is reported as ErrPlaceNotFound, like an unknown one.
 type PlaceService struct {
-	store   PlaceStore
-	catalog CountryCatalog
-	limits  PlaceLimits
+	store     PlaceStore
+	catalog   CountryCatalog
+	limits    PlaceLimits
+	timeZones TimeZoneFinder
 }
 
 // NewPlaceService creates a PlaceService.
-func NewPlaceService(store PlaceStore, catalog CountryCatalog, limits PlaceLimits) *PlaceService {
-	return &PlaceService{store: store, catalog: catalog, limits: limits}
+func NewPlaceService(
+	store PlaceStore,
+	catalog CountryCatalog,
+	limits PlaceLimits,
+	timeZones TimeZoneFinder,
+) *PlaceService {
+	return &PlaceService{store: store, catalog: catalog, limits: limits, timeZones: timeZones}
 }
 
 // List returns the places of userID in the country `code`, oldest first.
@@ -160,6 +173,10 @@ func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPl
 		!s.validDetails(place, website, notes) {
 		return Place{}, ErrInvalidPlace
 	}
+	timeZone, err := s.timeZones.TimeZoneAt(place.Latitude, place.Longitude)
+	if err != nil {
+		return Place{}, err
+	}
 	row, err := s.store.CreatePlace(ctx, models.CreatePlaceParams{
 		UserID:      userID,
 		CountryCode: place.Country,
@@ -176,6 +193,7 @@ func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPl
 		// Both or neither: validOptionalPrice checked it.
 		PriceCents:    place.PriceCents,
 		PriceCurrency: place.PriceCurrency,
+		TimeZone:      nonEmpty(timeZone),
 	})
 	if err != nil {
 		return Place{}, fmt.Errorf("create place: %w", err)
@@ -188,6 +206,14 @@ func (s *PlaceService) Update(ctx context.Context, userID, id uuid.UUID, changes
 	params, err := s.updateParams(userID, id, changes)
 	if err != nil {
 		return Place{}, err
+	}
+	if changes.Latitude != nil {
+		// Moved: its time zone may change too (a pin set right across a border). None found keeps the old one.
+		timeZone, err := s.timeZones.TimeZoneAt(*changes.Latitude, *changes.Longitude)
+		if err != nil {
+			return Place{}, err
+		}
+		params.TimeZone = nonEmpty(timeZone)
 	}
 	row, found, err := s.store.UpdateOwnPlace(ctx, params)
 	if err != nil {
@@ -209,6 +235,53 @@ func (s *PlaceService) Delete(ctx context.Context, userID, id uuid.UUID) error {
 		return ErrPlaceNotFound
 	}
 	return nil
+}
+
+// SetHours sets the opening hours of the place `id` of userID by hand, Monday first: a lookup never replaces them. A
+// place saved before time zones were kept gets its own now.
+func (s *PlaceService) SetHours(ctx context.Context, userID, id uuid.UUID, days [][]TimeRange) (Place, error) {
+	hours, ok := validHours(days)
+	if !ok {
+		return Place{}, ErrInvalidPlace
+	}
+	row, found, err := s.store.GetOwnPlace(ctx, models.GetPlaceParams{ID: id, UserID: userID})
+	if err != nil {
+		return Place{}, fmt.Errorf("set hours: %w", err)
+	}
+	if !found {
+		return Place{}, ErrPlaceNotFound
+	}
+	timeZone := orEmpty(row.TimeZone)
+	if timeZone == "" {
+		if timeZone, err = s.timeZones.TimeZoneAt(row.Latitude, row.Longitude); err != nil {
+			return Place{}, err
+		}
+	}
+	encoded, err := json.Marshal(hours)
+	if err != nil {
+		return Place{}, fmt.Errorf("encode hours: %w", err)
+	}
+	status := hoursStatusManual
+	return s.saveHours(ctx, models.SetPlaceHoursParams{
+		ID: id, UserID: userID, Hours: encoded, HoursStatus: &status, TimeZone: nonEmpty(timeZone),
+	})
+}
+
+// DeleteHours forgets the opening hours of the place `id` of userID, found or set by hand, so that a lookup can find
+// them again.
+func (s *PlaceService) DeleteHours(ctx context.Context, userID, id uuid.UUID) (Place, error) {
+	return s.saveHours(ctx, models.SetPlaceHoursParams{ID: id, UserID: userID})
+}
+
+func (s *PlaceService) saveHours(ctx context.Context, params models.SetPlaceHoursParams) (Place, error) {
+	row, found, err := s.store.SetOwnPlaceHours(ctx, params)
+	if err != nil {
+		return Place{}, fmt.Errorf("save hours: %w", err)
+	}
+	if !found {
+		return Place{}, ErrPlaceNotFound
+	}
+	return newPlace(models.ListPlacesRow(row))
 }
 
 // updateParams checks the changes and turns them into the query's arguments, or returns ErrInvalidPlace.

@@ -83,6 +83,7 @@ func TestPlaces(t *testing.T) {
 	}
 
 	testPlaceDetails(t, queries, bob, created.ID)
+	testPlaceHours(t, queries, bob, alice, created.ID)
 
 	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: alice}); err != nil ||
 		deleted != 0 {
@@ -116,6 +117,46 @@ func testPlaceDetails(t *testing.T, queries *models.Queries, owner, id uuid.UUID
 		cleared.Notes == nil {
 		t.Fatalf("UpdateOwnPlace() clearing = %+v, %v, %v; want no price nor website, the notes kept", cleared, found,
 			err)
+	}
+}
+
+// testPlaceHours reads a place, sets its hours by hand, then forgets them; someone else finds none of it.
+func testPlaceHours(t *testing.T, queries *models.Queries, owner, other, id uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	if _, found, err := queries.GetOwnPlace(ctx, models.GetPlaceParams{ID: id, UserID: other}); err != nil || found {
+		t.Fatalf("GetOwnPlace() by someone else = %v, %v; want not found", found, err)
+	}
+	if place, found, err := queries.GetOwnPlace(ctx, models.GetPlaceParams{ID: id, UserID: owner}); err != nil ||
+		!found || place.ID != id {
+		t.Fatalf("GetOwnPlace() = %+v, %v, %v; want the place", place, found, err)
+	}
+
+	hours := []byte(`{"days":[[{"opens":"09:00","closes":"18:00"}],[],[],[],[],[],[]]}`)
+	set := models.SetPlaceHoursParams{
+		ID: id, UserID: owner, Hours: hours, HoursStatus: ptr("manual"), TimeZone: ptr("Europe/Paris"),
+	}
+	if _, found, err := queries.SetOwnPlaceHours(ctx, models.SetPlaceHoursParams{
+		ID: id, UserID: other, Hours: hours, HoursStatus: ptr("manual"),
+	}); err != nil || found {
+		t.Fatalf("SetOwnPlaceHours() by someone else = %v, %v; want not found", found, err)
+	}
+	saved, found, err := queries.SetOwnPlaceHours(ctx, set)
+	if err != nil || !found || len(saved.Hours) == 0 || saved.HoursStatus == nil || *saved.HoursStatus != "manual" ||
+		saved.TimeZone == nil || *saved.TimeZone != "Europe/Paris" {
+		t.Fatalf("SetOwnPlaceHours() = %+v, %v, %v; want the hours saved with their zone", saved, found, err)
+	}
+
+	// Hours without a status that holds them are refused by the database.
+	if _, _, err := queries.SetOwnPlaceHours(ctx, models.SetPlaceHoursParams{
+		ID: id, UserID: owner, Hours: hours, HoursStatus: ptr("missing"),
+	}); err == nil {
+		t.Fatal("SetOwnPlaceHours() with hours marked missing = nil error, want the check to refuse it")
+	}
+
+	forgotten, found, err := queries.SetOwnPlaceHours(ctx, models.SetPlaceHoursParams{ID: id, UserID: owner})
+	if err != nil || !found || forgotten.Hours != nil || forgotten.HoursStatus != nil || forgotten.TimeZone == nil {
+		t.Fatalf("SetOwnPlaceHours() forgetting = %+v, %v, %v; want no hours, the zone kept", forgotten, found, err)
 	}
 }
 

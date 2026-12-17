@@ -134,7 +134,7 @@ func buildHandler(
 		Website:    config.PlaceWebsiteMaxLength,
 		Notes:      config.PlaceNotesMaxLength,
 		PriceCents: config.PlacePriceMaxCents,
-	})
+	}, &services.LazyTimeZones{})
 	placeController := controllers.NewPlaceController(placeService, logger)
 	placeSearchController, placeLinkController := buildPlaceSearchControllers(queries, apiCallRecorder, logger)
 

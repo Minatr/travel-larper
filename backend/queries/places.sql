@@ -12,13 +12,13 @@ ORDER BY created_at, id;
 -- name: CreatePlace :one
 INSERT INTO places (
   user_id, country_code, name, category, must_do, location, address, city, price_cents, price_currency, website,
-  notes, osm_ref
+  notes, osm_ref, time_zone
 )
 VALUES (
   sqlc.arg(user_id), sqlc.arg(country_code), sqlc.arg(name), sqlc.arg(category), sqlc.arg(must_do),
   ST_SetSRID(ST_MakePoint(sqlc.arg(longitude)::float8, sqlc.arg(latitude)::float8), 4326)::geography,
   sqlc.narg(address), sqlc.narg(city), sqlc.narg(price_cents), sqlc.narg(price_currency), sqlc.narg(website),
-  sqlc.narg(notes), sqlc.narg(osm_ref)
+  sqlc.narg(notes), sqlc.narg(osm_ref), sqlc.narg(time_zone)
 )
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
@@ -52,6 +52,7 @@ UPDATE places SET
   END,
   website = CASE WHEN sqlc.narg(website)::text IS NULL THEN website ELSE NULLIF(sqlc.narg(website)::text, '') END,
   notes = CASE WHEN sqlc.narg(notes)::text IS NULL THEN notes ELSE NULLIF(sqlc.narg(notes)::text, '') END,
+  time_zone = COALESCE(sqlc.narg(time_zone)::text, time_zone),
   updated_at = now()
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING id, country_code, name, category, must_do, visited,
@@ -62,3 +63,26 @@ RETURNING id, country_code, name, category, must_do, visited,
 -- name: DeletePlace :execrows
 DELETE FROM places
 WHERE id = $1 AND user_id = $2;
+
+-- name: GetPlace :one
+-- A place of the user: none for someone else's, like an unknown one.
+SELECT id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
+  updated_at
+FROM places
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: SetPlaceHours :one
+-- Sets the hours of a place of the user, and their status; NULL for both forgets them. A NULL time zone keeps the
+-- one it has.
+UPDATE places SET
+  hours = sqlc.narg(hours)::jsonb,
+  hours_status = sqlc.narg(hours_status)::text,
+  time_zone = COALESCE(sqlc.narg(time_zone)::text, time_zone),
+  updated_at = now()
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+RETURNING id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
+  updated_at;

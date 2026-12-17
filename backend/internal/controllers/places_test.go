@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,7 @@ type fakePlaceKeeper struct {
 	gotID      uuid.UUID
 	gotNew     services.NewPlace
 	gotChanges services.PlaceChanges
+	gotDays    [][]services.TimeRange
 }
 
 func (k *fakePlaceKeeper) List(_ context.Context, userID uuid.UUID, country string) ([]services.Place, error) {
@@ -70,6 +72,20 @@ func (k *fakePlaceKeeper) Delete(_ context.Context, userID, id uuid.UUID) error 
 	return k.err
 }
 
+func (k *fakePlaceKeeper) SetHours(
+	_ context.Context,
+	userID, id uuid.UUID,
+	days [][]services.TimeRange,
+) (services.Place, error) {
+	k.gotUserID, k.gotID, k.gotDays = userID, id, days
+	return testPlace, k.err
+}
+
+func (k *fakePlaceKeeper) DeleteHours(_ context.Context, userID, id uuid.UUID) (services.Place, error) {
+	k.gotUserID, k.gotID = userID, id
+	return testPlace, k.err
+}
+
 // sendPlace calls the place routes through RequireSession, as the router does.
 func sendPlace(keeper *fakePlaceKeeper, method, path, body string) *httptest.ResponseRecorder {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -85,6 +101,12 @@ func sendPlace(keeper *fakePlaceKeeper, method, path, body string) *httptest.Res
 	})
 	protected.Delete("/places/{id}", func(w http.ResponseWriter, r *http.Request) {
 		controller.DeletePlace(w, r, uuid.MustParse(chi.URLParam(r, "id")))
+	})
+	protected.Put("/places/{id}/hours", func(w http.ResponseWriter, r *http.Request) {
+		controller.SetPlaceHours(w, r, uuid.MustParse(chi.URLParam(r, "id")))
+	})
+	protected.Delete("/places/{id}/hours", func(w http.ResponseWriter, r *http.Request) {
+		controller.DeletePlaceHours(w, r, uuid.MustParse(chi.URLParam(r, "id")))
 	})
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Cookie", "session=token")
@@ -202,6 +224,36 @@ func TestPlaceControllerDelete(t *testing.T) {
 	}
 }
 
+func TestPlaceControllerSetHours(t *testing.T) {
+	keeper := &fakePlaceKeeper{}
+	body := `{"days":[[{"opens":"12:00","closes":"14:30"},{"opens":"19:00","closes":"23:00"}],[],[],[],[],[],[]]}`
+
+	recorder := sendPlace(keeper, http.MethodPut, "/places/"+testPlace.ID.String()+"/hours", body)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if keeper.gotUserID != testSessionUser.ID || keeper.gotID != testPlace.ID {
+		t.Fatalf("service asked for place %v of %v, want the place of the session user", keeper.gotID,
+			keeper.gotUserID)
+	}
+	want := []services.TimeRange{{Opens: "12:00", Closes: "14:30"}, {Opens: "19:00", Closes: "23:00"}}
+	if len(keeper.gotDays) != 7 || !slices.Equal(keeper.gotDays[0], want) || len(keeper.gotDays[1]) != 0 {
+		t.Fatalf("service got %+v, want Monday's two ranges and the other days closed", keeper.gotDays)
+	}
+}
+
+func TestPlaceControllerDeleteHours(t *testing.T) {
+	keeper := &fakePlaceKeeper{}
+
+	recorder := sendPlace(keeper, http.MethodDelete, "/places/"+testPlace.ID.String()+"/hours", "")
+
+	if recorder.Code != http.StatusOK || keeper.gotUserID != testSessionUser.ID || keeper.gotID != testPlace.ID {
+		t.Fatalf("answer %d for place %v of %v, want 200 for the place of the session user", recorder.Code,
+			keeper.gotID, keeper.gotUserID)
+	}
+}
+
 func TestPlaceControllerErrors(t *testing.T) {
 	placePath := "/places/" + testPlace.ID.String()
 	tests := []struct {
@@ -270,6 +322,23 @@ func TestPlaceControllerErrors(t *testing.T) {
 			body:       `{"userId":"someone else"}`,
 			wantStatus: http.StatusBadRequest,
 			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
+			name:       "invalid hours",
+			method:     http.MethodPut,
+			path:       placePath + "/hours",
+			body:       `{"days":[]}`,
+			err:        services.ErrInvalidPlace,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidPlace,
+		},
+		{
+			name:       "hours of another user's place",
+			method:     http.MethodDelete,
+			path:       placePath + "/hours",
+			err:        services.ErrPlaceNotFound,
+			wantStatus: http.StatusNotFound,
+			wantCode:   api.ErrorCodeNotFound,
 		},
 		{
 			name:       "unexpected error",
