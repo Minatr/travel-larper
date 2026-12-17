@@ -296,6 +296,7 @@ Les valeurs vivent dans `frontend/src/index.css` (variables shadcn/ui), `fronten
 | Texte secondaire sur papier (`--card-muted-foreground`) | `#6a6252` |
 | Champ de saisie sur papier (`--field`) | `#fbf8f1` (papier plus clair) |
 | Erreur sur papier (`--destructive`) | `#b42318` (rouge, distinct de l'encre ; 5,6:1 sur le papier) |
+| « Ouvert » sur la fiche d'un lieu (`--success`) | `#18693f` (vert, 5,5:1 sur le papier) |
 | Encre (`--ink`) | `#a8450f` |
 | Action (`--primary`) | `#0d0f13`, texte `#efe9dc` (`--primary-foreground`) |
 | Sélection (`--ring`, `--selection`) | `#2dd4bf`, texte `#04201c` |

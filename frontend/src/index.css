@@ -30,6 +30,8 @@
   --field: #fbf8f1;
   /* An error on paper: red, apart from the orange ink. 5.6:1 on the paper. */
   --destructive: #b42318;
+  /* Open now, on a place's sheet: a green as legible as the error red on the paper (5.5:1). */
+  --success: #18693f;
   /* Ink: the one variable to change to recolor every printed detail. */
   /* Burnt orange: 5:1 on the paper, readable for the small printed labels. */
   --ink: #a8450f;
@@ -64,6 +66,7 @@
   --color-card-muted-foreground: var(--card-muted-foreground);
   --color-field: var(--field);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-ink: var(--ink);
   --color-selection: var(--selection);
   --color-selection-foreground: var(--selection-foreground);

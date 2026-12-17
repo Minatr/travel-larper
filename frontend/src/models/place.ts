@@ -20,3 +20,12 @@ export type PlaceAddress = components['schemas']['PlaceAddress']
 
 /** The place of a Google Maps link, not saved yet: a dropped pin has no name. */
 export type LinkedPlace = components['schemas']['LinkedPlace']
+
+/** The week of a place, Monday first, in its local time: each day lists its ranges, none when closed. */
+export type PlaceHours = components['schemas']['PlaceHours']
+
+/** An opening range, "HH:MM" to "HH:MM"; one closing at or before its opening ends the next day. */
+export type TimeRange = components['schemas']['TimeRange']
+
+/** What is known of a place's opening hours: found, set by hand, missing or unreadable. */
+export type HoursStatus = components['schemas']['HoursStatus']

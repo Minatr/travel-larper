@@ -9,6 +9,7 @@ import { shownCategory } from '../lib/placeCategories.ts'
 import { formatDegrees } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
+import { PlaceDetails } from './PlaceDetails.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -72,8 +73,8 @@ export function PlaceSheetHeader({ place, sheet }: { place: Place; sheet: PlaceS
 }
 
 /**
- * The rest of a place's sheet, in the panel's body: "visited" saved at once, the way to change it (`onEdit`), and its
- * deletion after a confirmation.
+ * The rest of a place's sheet, in the panel's body: "visited" saved at once, its details (PlaceDetails), the way to
+ * change it (`onEdit`), and its deletion after a confirmation.
  * Only what is filled in shows.
  */
 export function PlaceSheet({
@@ -106,6 +107,8 @@ export function PlaceSheet({
         </span>
         {t('placeSheet.visited')}
       </label>
+
+      <PlaceDetails place={place} />
 
       <Button className="mt-3 min-h-11 w-full" onClick={() => onEdit(place)}>
         <Pencil aria-hidden />
