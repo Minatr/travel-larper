@@ -9,3 +9,7 @@ const (
 	// PlaceCityMaxLength caps the town of its address.
 	PlaceCityMaxLength = 100
 )
+
+// PlaceHoursMaxRanges caps the opening ranges of a day: two cover a lunch break, and keep the form short on a phone.
+// OpenStreetMap hours with more are shown as unreadable.
+const PlaceHoursMaxRanges = 2
