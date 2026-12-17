@@ -578,6 +578,72 @@ paths:
           description: The place is deleted.
         default:
           $ref: "#/components/responses/Error"
+  /places/{id}/hours:
+    put:
+      operationId: setPlaceHours
+      summary: Set the opening hours of one of the user's places by hand; a lookup never replaces them.
+      description: "A place of another user answers 404, like an unknown one. Invalid hours: invalid_place (400)."
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PlaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceHours"
+      responses:
+        "200":
+          description: The place as saved, its hours marked manual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deletePlaceHours
+      summary: Forget the opening hours of one of the user's places, so that a lookup can find them again.
+      description: "A place of another user answers 404, like an unknown one."
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PlaceId"
+      responses:
+        "200":
+          description: The place as saved, without hours.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Place"
+        default:
+          $ref: "#/components/responses/Error"
+  /places/{id}/hours/lookup:
+    post:
+      operationId: lookupPlaceHours
+      summary: Look up the opening hours of one of the user's places in OpenStreetMap (Overpass, cached).
+      description: >-
+        Reads the OpenStreetMap place the place was found as, or else one of the same name within 50 m. Saves what it
+        finds: the hours, none, or hours too complex to read. A place of another user answers 404, like an unknown one.
+        Hours set by hand: manual_hours (409), delete them first. Overpass down or busy: search_unavailable (503). Too
+        many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+      tags: [places]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PlaceId"
+      responses:
+        "200":
+          description: The place as saved, and the website OpenStreetMap knows, offered to the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoursLookup"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     cookieAuth:
@@ -610,6 +676,13 @@ components:
         format: double
         minimum: -180
         maximum: 180
+    PlaceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     PlaceLanguage:
       name: lang
       in: query
@@ -638,7 +711,7 @@ components:
             the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an
             admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
             /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
-            account other than unblocked, or one's own account).
+            account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
           enum:
             - invalid_parameter
             - invalid_body
@@ -663,6 +736,7 @@ components:
             - search_unavailable
             - daily_limit
             - not_a_place
+            - manual_hours
             - not_found
             - method_not_allowed
             - request_too_large
@@ -1029,6 +1103,27 @@ components:
         city:
           description: Town of the address, for the lists; missing when none is known.
           type: string
+        priceCents:
+          description: Estimated price per person, in cents of priceCurrency; missing when none is set.
+          type: integer
+          format: int64
+        priceCurrency:
+          description: ISO 4217 code, set with priceCents.
+          type: string
+        website:
+          description: Official site, booking or menu page.
+          type: string
+        notes:
+          type: string
+        hours:
+          description: Set when hoursStatus is found or manual.
+          allOf:
+            - $ref: "#/components/schemas/PlaceHours"
+        hoursStatus:
+          $ref: "#/components/schemas/HoursStatus"
+        timeZone:
+          description: IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours.
+          type: string
         createdAt:
           type: string
           format: date-time
@@ -1059,6 +1154,8 @@ components:
           description: Guessed from its OpenStreetMap type; missing when the type means none.
           allOf:
             - $ref: "#/components/schemas/PlaceCategory"
+        osmRef:
+          $ref: "#/components/schemas/OsmRef"
     LinkedPlace:
       description: >-
         The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are
@@ -1127,8 +1224,30 @@ components:
           description: Town of the address, for the lists; trimmed, in characters.
           type: string
           maxLength: 100
+        priceCents:
+          description: Estimated price per person, in cents; sent with priceCurrency.
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+        priceCurrency:
+          description: ISO 4217 code, upper case.
+          type: string
+          pattern: "^[A-Z]{3}$"
+        website:
+          description: An http or https link; trimmed.
+          type: string
+          maxLength: 2000
+        notes:
+          description: Trimmed; in characters.
+          type: string
+          maxLength: 5000
+        osmRef:
+          $ref: "#/components/schemas/OsmRef"
     PlaceUpdate:
-      description: Only the fields sent change. latitude and longitude go together, address and city too.
+      description: >-
+        Only the fields sent change. latitude and longitude go together, address and city too, priceCents and
+        priceCurrency too. Hours have their own routes.
       type: object
       properties:
         name:
@@ -1160,6 +1279,71 @@ components:
           description: Town of the address, sent with it; empty clears it.
           type: string
           maxLength: 100
+        priceCents:
+          description: Estimated price per person, in cents; sent with priceCurrency.
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+        priceCurrency:
+          description: ISO 4217 code, upper case; empty, without priceCents, clears the price.
+          type: string
+          pattern: "^([A-Z]{3})?$"
+        website:
+          description: An http or https link; empty clears it.
+          type: string
+          maxLength: 2000
+        notes:
+          description: Empty clears them.
+          type: string
+          maxLength: 5000
+    OsmRef:
+      description: The OpenStreetMap object a place was found as, to read its hours.
+      type: string
+      pattern: "^(node|way|relation)/[0-9]{1,19}$"
+    HoursStatus:
+      description: >-
+        What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap
+        has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked
+        up, or the lookup failed.
+      type: string
+      enum: [found, manual, missing, unreadable]
+    PlaceHours:
+      description: The week, Monday first, in the place's local time.
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            description: The opening ranges of the day, in order; none when closed.
+            type: array
+            maxItems: 2
+            items:
+              $ref: "#/components/schemas/TimeRange"
+    TimeRange:
+      description: A range closing at or before its opening ends the next day (22:00 to 02:00).
+      type: object
+      required: [opens, closes]
+      properties:
+        opens:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        closes:
+          description: 24:00 for midnight.
+          type: string
+          pattern: "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+    HoursLookup:
+      type: object
+      required: [place]
+      properties:
+        place:
+          $ref: "#/components/schemas/Place"
+        website:
+          description: The website OpenStreetMap knows, when the place has none yet; offered, never saved.
+          type: string
     CurrentUser:
       type: object
       required: [id, displayName, email, status, role]
