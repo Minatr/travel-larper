@@ -75,13 +75,15 @@ WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- name: SetPlaceHours :one
 -- Sets the hours of a place of the user, and their status; NULL for both forgets them. A NULL time zone keeps the
--- one it has.
+-- one it has. With keep_manual, hours set by hand are left alone and no row comes back: a lookup never replaces them,
+-- even when the user sets them while it runs.
 UPDATE places SET
   hours = sqlc.narg(hours)::jsonb,
   hours_status = sqlc.narg(hours_status)::text,
   time_zone = COALESCE(sqlc.narg(time_zone)::text, time_zone),
   updated_at = now()
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+  AND (NOT sqlc.arg(keep_manual)::boolean OR hours_status IS DISTINCT FROM 'manual')
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
   address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,

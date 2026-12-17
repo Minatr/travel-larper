@@ -491,6 +491,12 @@
           "what": "Shared Google Maps links",
           "use": "Where a short link of the Google Maps \"Share\" button leads, pasted in a country's search bar: only the redirect is read, no API.",
           "policy": "No quota and no key: a redirect costs nothing. Each account may read 100 short links over 24 hours, and 60 a minute together with the place search; a link is kept 30 days."
+        },
+        "overpass": {
+          "name": "Overpass",
+          "what": "Opening hours of places",
+          "use": "Reads the opening hours and website of a place in OpenStreetMap, once it is added, or when its hours are set back to automatic.",
+          "policy": "No key: the public server asks for under 10,000 requests a day. Each account may make 200 lookups over 24 hours, 60 a minute together with the place search; an answer is kept 7 days."
         }
       },
       "detail": {

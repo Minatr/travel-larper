@@ -18,9 +18,10 @@ Tout est perdu au redémarrage : ce sont des caches et des compteurs, jamais des
 | Cache des recherches de lieux (Photon) | `services/placesearch.go` | 10 000 recherches, 7 jours | ~25-30 Mo |
 | Cache des adresses sous le pin (Photon) | `services/placesearch.go` | 10 000 positions, 7 jours | ~1-2 Mo |
 | Cache des liens courts Google Maps (lien court → lien long) | `services/placelink.go` | 10 000 liens, 30 jours | ~3-5 Mo |
+| Cache des recherches d'horaires (Overpass) | `services/placehours.go` | 10 000 lieux, 7 jours | ~2-5 Mo |
 | Fuseaux horaires (tzf, frontières embarquées dans le binaire) | `services/timezone.go` | fixe, chargé au premier lieu enregistré | ~13 Mo + ~10 Mo de données en lecture seule |
 
-**Total au pire : ~140 Mo**, dont 76 Mo seulement pendant des connexions simultanées. Le processus Go lui-même ajoute quelques dizaines de Mo.
+**Total au pire : ~145 Mo**, dont 76 Mo seulement pendant des connexions simultanées. Le processus Go lui-même ajoute quelques dizaines de Mo.
 
 ## Base de données (PostgreSQL)
 

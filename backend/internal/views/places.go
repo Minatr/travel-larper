@@ -75,3 +75,12 @@ func NewPlaces(places []services.Place) []api.Place {
 	}
 	return views
 }
+
+// NewHoursLookup builds the answer of a lookup of hours: the place, and the website offered when there is one.
+func NewHoursLookup(lookup services.HoursLookup) api.HoursLookup {
+	view := api.HoursLookup{Place: NewPlace(lookup.Place)}
+	if lookup.Website != "" {
+		view.Website = &lookup.Website
+	}
+	return view
+}

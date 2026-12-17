@@ -491,6 +491,12 @@
           "what": "Liens Google Maps partagés",
           "use": "Où mène un lien court du bouton « Partager » de Google Maps, collé dans la barre de recherche d'un pays : seule la redirection est lue, sans API.",
           "policy": "Pas de quota ni de clé : une redirection ne coûte rien. Chaque compte peut lire 100 liens courts sur 24 heures, et 60 par minute avec la recherche de lieux ; un lien est gardé 30 jours."
+        },
+        "overpass": {
+          "name": "Overpass",
+          "what": "Horaires des lieux",
+          "use": "Lit les horaires d'ouverture et le site web d'un lieu dans OpenStreetMap, une fois ajouté, ou quand ses horaires repassent en automatique.",
+          "policy": "Pas de clé : le serveur public demande moins de 10 000 requêtes par jour. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
         }
       },
       "detail": {

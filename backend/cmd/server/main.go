@@ -127,6 +127,8 @@ func buildHandler(
 	countryController := buildCountryController(catalog, apiCallRecorder, logger)
 	countryNoteService := services.NewCountryNoteService(queries, catalog, config.CountryNoteMaxLength)
 	countryNoteController := controllers.NewCountryNoteController(countryNoteService, logger)
+	// One finder for the whole app: it keeps its boundaries in memory.
+	timeZones := &services.LazyTimeZones{}
 	placeService := services.NewPlaceService(queries, catalog, services.PlaceLimits{
 		Name:       config.PlaceNameMaxLength,
 		Address:    config.PlaceAddressMaxLength,
@@ -134,9 +136,10 @@ func buildHandler(
 		Website:    config.PlaceWebsiteMaxLength,
 		Notes:      config.PlaceNotesMaxLength,
 		PriceCents: config.PlacePriceMaxCents,
-	}, &services.LazyTimeZones{})
+	}, timeZones)
 	placeController := controllers.NewPlaceController(placeService, logger)
 	placeSearchController, placeLinkController := buildPlaceSearchControllers(queries, apiCallRecorder, logger)
+	placeHoursController := buildPlaceHoursController(queries, timeZones, apiCallRecorder, logger)
 
 	// Counted apart from the failed logins: a wrong code must not block the password, nor the other way round.
 	twoFactorAttempts := services.NewLoginAttempts(
@@ -170,6 +173,7 @@ func buildHandler(
 		PlaceController:        placeController,
 		PlaceSearchController:  placeSearchController,
 		PlaceLinkController:    placeLinkController,
+		PlaceHoursController:   placeHoursController,
 		TwoFactorController:    twoFactorController,
 		AccountAdminController: accountAdminController,
 		APIUsageController:     apiUsageController,
@@ -244,6 +248,33 @@ func buildPlaceSearchControllers(
 		},
 	}, logger)
 	return controllers.NewPlaceSearchController(service, logger), controllers.NewPlaceLinkController(links, logger)
+}
+
+// buildPlaceHoursController wires the lookup of opening hours: Overpass, the count and the cache of its calls.
+func buildPlaceHoursController(
+	queries *models.Queries, timeZones services.TimeZoneFinder, calls services.APICallSink, logger *slog.Logger,
+) *controllers.PlaceHoursController {
+	overpass := external.NewOverpass(external.OverpassURL, config.OverpassQueryTimeoutSeconds, external.Options{
+		Timeout:          config.ExternalRequestTimeout,
+		MinInterval:      config.OverpassMinInterval,
+		MaxWait:          config.OverpassMaxWait,
+		DefaultBackoff:   config.ExternalDefaultBackoff,
+		UserAgent:        config.ExternalUserAgent,
+		MaxResponseBytes: config.ExternalMaxResponseBytes,
+	})
+	service := services.NewPlaceHoursService(overpass, queries, timeZones, calls, queries, services.PlaceHoursSettings{
+		MatchRadiusMeters: config.PlaceHoursMatchRadiusMeters,
+		KeyDecimals:       config.PlaceHoursKeyDecimals,
+		CacheTTL:          config.PlaceHoursCacheTTL,
+		StaleTTL:          config.PlaceHoursStaleTTL,
+		CacheMaxEntries:   config.PlaceHoursCacheMaxEntries,
+		Daily: services.DailyLimit{
+			Calls:  config.PlaceHoursDailyLimit,
+			Window: config.PlaceHoursDailyWindow,
+		},
+		WebsiteMaxLength: config.PlaceWebsiteMaxLength,
+	}, logger)
+	return controllers.NewPlaceHoursController(service, logger)
 }
 
 // buildCountryController wires the country fact sheet: its list of countries, Wikivoyage, and the count of its calls.

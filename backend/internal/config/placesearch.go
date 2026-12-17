@@ -33,8 +33,8 @@ const (
 	// PlaceAddressHouseRadiusKm is how near a postal address (a number in a street) must be to stand for a pin's:
 	// 100 m, a building and its neighbors. Past it, the nearest place of any kind does (a monument, a beach).
 	PlaceAddressHouseRadiusKm = 0.1
-	// PlaceSearchRateLimitPerMinute is per account, for the search and the address together: far above typing, it
-	// stops a script.
+	// PlaceSearchRateLimitPerMinute is per account, for the search, the address, the Google Maps links and the hours
+	// lookups together: far above typing, it stops a script.
 	PlaceSearchRateLimitPerMinute = 60
 	// PlaceSearchDailyLimit caps the calls to Photon of one account over the last 24 hours, searches and addresses
 	// together; the answers of the cache do not count. Far above a day of preparing a trip.

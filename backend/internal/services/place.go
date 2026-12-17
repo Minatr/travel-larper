@@ -122,7 +122,10 @@ type PlaceStore interface {
 
 // The statuses of a place's hours (places.hours_status), as HoursStatus in openapi.yaml.
 const (
-	hoursStatusManual = "manual"
+	hoursStatusFound      = "found"
+	hoursStatusManual     = "manual"
+	hoursStatusMissing    = "missing"
+	hoursStatusUnreadable = "unreadable"
 )
 
 // PlaceService keeps the places of the users' libraries. A user only ever reaches their own places: someone else's
@@ -396,17 +399,19 @@ func (s *PlaceService) validPrice(price Price) bool {
 	return price.Cents >= 0 && price.Cents <= s.limits.PriceCents && currencyCodePattern.MatchString(price.Currency)
 }
 
-// validWebsite checks a cleaned website, which may be empty: an http or https link only, since the sheet opens it
-// (a javascript: link would run in the app).
+// validWebsite checks a cleaned website, which may be empty.
 func (s *PlaceService) validWebsite(website string) bool {
-	if website == "" {
-		return true
-	}
-	if utf8.RuneCountInString(website) > s.limits.Website {
+	return website == "" || validWebLink(website, s.limits.Website)
+}
+
+// validWebLink checks a link to open from a place's sheet: http or https only, since a javascript: link would run in
+// the app.
+func validWebLink(link string, maxLength int) bool {
+	if utf8.RuneCountInString(link) > maxLength {
 		return false
 	}
-	link, err := url.Parse(website)
-	return err == nil && (link.Scheme == "http" || link.Scheme == "https") && link.Host != ""
+	parsed, err := url.Parse(link)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
 // validNotes checks cleaned notes, which may be empty.

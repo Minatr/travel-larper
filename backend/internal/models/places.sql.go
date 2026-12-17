@@ -286,6 +286,7 @@ UPDATE places SET
   time_zone = COALESCE($3::text, time_zone),
   updated_at = now()
 WHERE id = $4 AND user_id = $5
+  AND (NOT $6::boolean OR hours_status IS DISTINCT FROM 'manual')
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
   address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, created_at,
@@ -298,6 +299,7 @@ type SetPlaceHoursParams struct {
 	TimeZone    *string
 	ID          uuid.UUID
 	UserID      uuid.UUID
+	KeepManual  bool
 }
 
 type SetPlaceHoursRow struct {
@@ -324,7 +326,8 @@ type SetPlaceHoursRow struct {
 }
 
 // Sets the hours of a place of the user, and their status; NULL for both forgets them. A NULL time zone keeps the
-// one it has.
+// one it has. With keep_manual, hours set by hand are left alone and no row comes back: a lookup never replaces them,
+// even when the user sets them while it runs.
 func (q *Queries) SetPlaceHours(ctx context.Context, arg SetPlaceHoursParams) (SetPlaceHoursRow, error) {
 	row := q.db.QueryRow(ctx, setPlaceHours,
 		arg.Hours,
@@ -332,6 +335,7 @@ func (q *Queries) SetPlaceHours(ctx context.Context, arg SetPlaceHoursParams) (S
 		arg.TimeZone,
 		arg.ID,
 		arg.UserID,
+		arg.KeepManual,
 	)
 	var i SetPlaceHoursRow
 	err := row.Scan(

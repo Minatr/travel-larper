@@ -154,6 +154,13 @@ func testPlaceHours(t *testing.T, queries *models.Queries, owner, other, id uuid
 		t.Fatal("SetOwnPlaceHours() with hours marked missing = nil error, want the check to refuse it")
 	}
 
+	// A lookup leaves hours set by hand alone.
+	if _, found, err := queries.SetOwnPlaceHours(ctx, models.SetPlaceHoursParams{
+		ID: id, UserID: owner, HoursStatus: ptr("missing"), KeepManual: true,
+	}); err != nil || found {
+		t.Fatalf("SetOwnPlaceHours() keeping manual hours = %v, %v; want them left alone", found, err)
+	}
+
 	forgotten, found, err := queries.SetOwnPlaceHours(ctx, models.SetPlaceHoursParams{ID: id, UserID: owner})
 	if err != nil || !found || forgotten.Hours != nil || forgotten.HoursStatus != nil || forgotten.TimeZone == nil {
 		t.Fatalf("SetOwnPlaceHours() forgetting = %+v, %v, %v; want no hours, the zone kept", forgotten, found, err)

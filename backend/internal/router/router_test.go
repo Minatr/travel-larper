@@ -396,6 +396,39 @@ func TestRoutesLimitPlaceSearchPerAccount(t *testing.T) {
 	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 }
 
+type emptyHoursFinder struct{}
+
+func (emptyHoursFinder) Lookup(context.Context, uuid.UUID, uuid.UUID) (services.HoursLookup, error) {
+	return services.HoursLookup{}, nil
+}
+
+// The lookups of hours share the search's limit per account: they call an external service too.
+func TestRoutesLimitHoursLookupPerAccount(t *testing.T) {
+	options := testOptions
+	options.PlaceSearchRateLimitPerMinute = 1
+	hours := controllers.NewPlaceHoursController(emptyHoursFinder{}, discardLogger())
+	handler := Routes(
+		Controllers{PlaceHoursController: hours}, accountAuthenticator{id: uuid.New()}, discardLogger(), options,
+	)
+	path := "/api/places/" + uuid.NewString() + "/hours/lookup"
+	send := func() *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, path, nil)
+		request.Header.Set("Cookie", "session=token")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	if recorder := send(); recorder.Code != http.StatusOK {
+		t.Fatalf("first lookup: status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	recorder := send()
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("lookup over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
+}
+
 // TestPublicRoutesMatchTheContract keeps publicRoutes and openapi.yaml in
 // step: a route is public exactly when the contract declares no `security`.
 func TestPublicRoutesMatchTheContract(t *testing.T) {
@@ -473,6 +506,7 @@ func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
 		{http.MethodDelete, placePath, ""},
 		{http.MethodPut, placePath + "/hours", `{"days":[[],[],[],[],[],[],[]]}`},
 		{http.MethodDelete, placePath + "/hours", ""},
+		{http.MethodPost, placePath + "/hours/lookup", ""},
 		{http.MethodGet, "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/address?lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2Fx&lang=fr", ""},

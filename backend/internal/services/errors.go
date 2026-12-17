@@ -73,4 +73,6 @@ var (
 	ErrInvalidPlace = errors.New("invalid place")
 	// ErrPlaceNotFound is returned for an unknown place, and for a place of another user.
 	ErrPlaceNotFound = errors.New("place not found")
+	// ErrManualHours is returned for a lookup of hours the user set by hand: a lookup never replaces them.
+	ErrManualHours = errors.New("hours set by hand")
 )

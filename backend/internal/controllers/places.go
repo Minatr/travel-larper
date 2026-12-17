@@ -174,12 +174,6 @@ func (c *PlaceController) DeletePlaceHours(w http.ResponseWriter, r *http.Reques
 	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
 }
 
-// LookupPlaceHours looks the hours of one of the session user's places up in OpenStreetMap.
-func (c *PlaceController) LookupPlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
-	// TODO(TL-36): look the hours up with Overpass, in a later step of the ticket.
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 func (c *PlaceController) sessionUser(w http.ResponseWriter, r *http.Request) (services.SessionUser, bool) {
 	user, ok := middleware.SessionUser(r.Context())
 	if !ok {
