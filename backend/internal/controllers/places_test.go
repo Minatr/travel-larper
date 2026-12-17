@@ -138,6 +138,36 @@ func TestPlaceControllerCreate(t *testing.T) {
 	}
 }
 
+func TestPlaceControllerCreateWithDetails(t *testing.T) {
+	keeper := &fakePlaceKeeper{}
+	body := `{"country":"FR","name":"Louvre","category":"visit","latitude":48.86,"longitude":2.34,
+		"priceCents":2200,"priceCurrency":"EUR","website":"https://www.louvre.fr","notes":"Book a slot",
+		"osmRef":"way/24237451"}`
+
+	recorder := sendPlace(keeper, http.MethodPost, "/places", body)
+
+	got := keeper.gotNew
+	if recorder.Code != http.StatusCreated || got.PriceCents == nil || *got.PriceCents != 2200 ||
+		got.PriceCurrency == nil || *got.PriceCurrency != "EUR" || got.Website != "https://www.louvre.fr" ||
+		got.Notes != "Book a slot" || got.OSMRef != "way/24237451" {
+		t.Fatalf("answer %d, service got %+v; want the details passed on", recorder.Code, got)
+	}
+}
+
+func TestPlaceControllerUpdateDetails(t *testing.T) {
+	keeper := &fakePlaceKeeper{}
+	path := "/places/" + testPlace.ID.String()
+
+	recorder := sendPlace(keeper, http.MethodPatch, path, `{"priceCurrency":"","website":"","notes":"Late"}`)
+
+	got := keeper.gotChanges
+	if recorder.Code != http.StatusOK || got.PriceCents != nil || got.PriceCurrency == nil ||
+		*got.PriceCurrency != "" || got.Website == nil || *got.Website != "" || got.Notes == nil ||
+		*got.Notes != "Late" {
+		t.Fatalf("answer %d, changes %+v; want the price and website cleared, the notes set", recorder.Code, got)
+	}
+}
+
 func TestPlaceControllerUpdate(t *testing.T) {
 	keeper := &fakePlaceKeeper{}
 	path := "/places/" + testPlace.ID.String()

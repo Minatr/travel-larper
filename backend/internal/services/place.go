@@ -2,7 +2,10 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -23,6 +26,13 @@ const (
 	maxLongitude = 180
 )
 
+var (
+	// currencyCodePattern is an ISO 4217 code, as the API writes it; whether the currency exists is the user's call.
+	currencyCodePattern = regexp.MustCompile(`^[A-Z]{3}$`)
+	// osmRefPattern is an OpenStreetMap object, as OsmRef in openapi.yaml.
+	osmRefPattern = regexp.MustCompile(`^(node|way|relation)/[0-9]{1,19}$`)
+)
+
 // Place is a place of a user's library.
 type Place struct {
 	ID uuid.UUID
@@ -35,40 +45,69 @@ type Place struct {
 	Latitude  float64
 	Longitude float64
 	// Address and City are found from the position when it is placed; empty when none is known.
-	Address   string
-	City      string
+	Address string
+	City    string
+	// Price is nil when none is estimated.
+	Price   *Price
+	Website string
+	Notes   string
+	// Hours is set when HoursStatus is found or manual; HoursStatus is empty when they were never looked up.
+	Hours       *OpeningHours
+	HoursStatus string
+	// TimeZone is the IANA zone of the position, set with the hours.
+	TimeZone string
+	// OSMRef is the OpenStreetMap object the place was found as ("node/123"), to look its hours up; empty otherwise.
+	OSMRef    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// NewPlace is what a user gives to add a place. Address and City may be empty.
+// Price is an estimated price per person, in integer cents of an ISO 4217 currency: never a float for money.
+type Price struct {
+	Cents    int64
+	Currency string
+}
+
+// NewPlace is what a user gives to add a place. Every field after Longitude is optional; PriceCents and PriceCurrency
+// go together.
 type NewPlace struct {
-	Country   string
-	Name      string
-	Category  string
-	MustDo    bool
-	Latitude  float64
-	Longitude float64
-	Address   string
-	City      string
+	Country       string
+	Name          string
+	Category      string
+	MustDo        bool
+	Latitude      float64
+	Longitude     float64
+	Address       string
+	City          string
+	PriceCents    *int64
+	PriceCurrency *string
+	Website       string
+	Notes         string
+	OSMRef        string
 }
 
-// PlaceChanges holds the fields of a place to change; nil leaves a field as it is. Latitude and Longitude go together;
-// an empty Address or City clears it.
+// PlaceChanges holds the fields of a place to change; nil leaves a field as it is. Latitude and Longitude go together,
+// PriceCents and PriceCurrency too; an empty Address, City, Website or Notes clears it, and an empty PriceCurrency
+// without PriceCents clears the price.
 type PlaceChanges struct {
-	Name      *string
-	Category  *string
-	MustDo    *bool
-	Visited   *bool
-	Latitude  *float64
-	Longitude *float64
-	Address   *string
-	City      *string
+	Name          *string
+	Category      *string
+	MustDo        *bool
+	Visited       *bool
+	Latitude      *float64
+	Longitude     *float64
+	Address       *string
+	City          *string
+	PriceCents    *int64
+	PriceCurrency *string
+	Website       *string
+	Notes         *string
 }
 
-// PlaceLimits bound a place's text fields, in characters (internal/config).
+// PlaceLimits bound a place's text fields, in characters, and its price, in cents (internal/config).
 type PlaceLimits struct {
-	Name, Address, City int
+	Name, Address, City, Website, Notes int
+	PriceCents                          int64
 }
 
 // PlaceStore reads and writes the places of the users' libraries.
@@ -103,7 +142,11 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 	}
 	places := make([]Place, 0, len(rows))
 	for _, row := range rows {
-		places = append(places, newPlace(row))
+		place, err := newPlace(row)
+		if err != nil {
+			return nil, err
+		}
+		places = append(places, place)
 	}
 	return places, nil
 }
@@ -111,8 +154,10 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 // Create adds a place to the library of userID. Its texts are cleaned (cleanText).
 func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPlace) (Place, error) {
 	name, address, city := cleanText(place.Name), cleanText(place.Address), cleanText(place.City)
+	website, notes := cleanText(place.Website), cleanText(place.Notes)
 	if _, ok := s.catalog.Country(place.Country); !ok || !s.validName(name) || !validCategory(place.Category) ||
-		!validPosition(place.Latitude, place.Longitude) || !s.validAddress(address, city) {
+		!validPosition(place.Latitude, place.Longitude) || !s.validAddress(address, city) ||
+		!s.validDetails(place, website, notes) {
 		return Place{}, ErrInvalidPlace
 	}
 	row, err := s.store.CreatePlace(ctx, models.CreatePlaceParams{
@@ -125,11 +170,17 @@ func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPl
 		Latitude:    place.Latitude,
 		Address:     nonEmpty(address),
 		City:        nonEmpty(city),
+		Website:     nonEmpty(website),
+		Notes:       nonEmpty(notes),
+		OsmRef:      nonEmpty(place.OSMRef),
+		// Both or neither: validOptionalPrice checked it.
+		PriceCents:    place.PriceCents,
+		PriceCurrency: place.PriceCurrency,
 	})
 	if err != nil {
 		return Place{}, fmt.Errorf("create place: %w", err)
 	}
-	return newPlace(models.ListPlacesRow(row)), nil
+	return newPlace(models.ListPlacesRow(row))
 }
 
 // Update changes the fields set in `changes` on the place `id` of userID.
@@ -145,7 +196,7 @@ func (s *PlaceService) Update(ctx context.Context, userID, id uuid.UUID, changes
 	if !found {
 		return Place{}, ErrPlaceNotFound
 	}
-	return newPlace(models.ListPlacesRow(row)), nil
+	return newPlace(models.ListPlacesRow(row))
 }
 
 // Delete removes the place `id` from the library of userID.
@@ -200,6 +251,40 @@ func (s *PlaceService) updateParams(userID, id uuid.UUID, changes PlaceChanges) 
 		}
 		params.Address, params.City = &address, &city
 	}
+	return s.detailParams(params, changes)
+}
+
+// detailParams adds the price, website and notes of the changes to params, or returns ErrInvalidPlace.
+func (s *PlaceService) detailParams(
+	params models.UpdatePlaceParams,
+	changes PlaceChanges,
+) (models.UpdatePlaceParams, error) {
+	switch {
+	case changes.PriceCents == nil && changes.PriceCurrency == nil:
+	case changes.PriceCents == nil && *changes.PriceCurrency == "":
+		// Cleared: the query reads the empty currency.
+		params.PriceCurrency = changes.PriceCurrency
+	case changes.PriceCents != nil && changes.PriceCurrency != nil &&
+		s.validPrice(Price{Cents: *changes.PriceCents, Currency: *changes.PriceCurrency}):
+		params.PriceCents, params.PriceCurrency = changes.PriceCents, changes.PriceCurrency
+	default:
+		// An amount without its currency, or the reverse, or out of bounds.
+		return models.UpdatePlaceParams{}, ErrInvalidPlace
+	}
+	if changes.Website != nil {
+		website := cleanText(*changes.Website)
+		if !s.validWebsite(website) {
+			return models.UpdatePlaceParams{}, ErrInvalidPlace
+		}
+		params.Website = &website
+	}
+	if changes.Notes != nil {
+		notes := cleanText(*changes.Notes)
+		if !s.validNotes(notes) {
+			return models.UpdatePlaceParams{}, ErrInvalidPlace
+		}
+		params.Notes = &notes
+	}
 	return params, nil
 }
 
@@ -217,6 +302,43 @@ func (s *PlaceService) validName(name string) bool {
 // validAddress checks a cleaned address and town, which may be empty.
 func (s *PlaceService) validAddress(address, city string) bool {
 	return utf8.RuneCountInString(address) <= s.limits.Address && utf8.RuneCountInString(city) <= s.limits.City
+}
+
+// validDetails checks the optional details of a new place, its website and notes cleaned.
+func (s *PlaceService) validDetails(place NewPlace, website, notes string) bool {
+	return s.validOptionalPrice(place.PriceCents, place.PriceCurrency) && s.validWebsite(website) &&
+		s.validNotes(notes) && (place.OSMRef == "" || osmRefPattern.MatchString(place.OSMRef))
+}
+
+// validOptionalPrice checks a price that may be missing, but not half missing.
+func (s *PlaceService) validOptionalPrice(cents *int64, currency *string) bool {
+	if cents == nil || currency == nil {
+		return cents == nil && currency == nil
+	}
+	return s.validPrice(Price{Cents: *cents, Currency: *currency})
+}
+
+// validPrice checks an amount, from free (0) to the limit, and the shape of its currency.
+func (s *PlaceService) validPrice(price Price) bool {
+	return price.Cents >= 0 && price.Cents <= s.limits.PriceCents && currencyCodePattern.MatchString(price.Currency)
+}
+
+// validWebsite checks a cleaned website, which may be empty: an http or https link only, since the sheet opens it
+// (a javascript: link would run in the app).
+func (s *PlaceService) validWebsite(website string) bool {
+	if website == "" {
+		return true
+	}
+	if utf8.RuneCountInString(website) > s.limits.Website {
+		return false
+	}
+	link, err := url.Parse(website)
+	return err == nil && (link.Scheme == "http" || link.Scheme == "https") && link.Host != ""
+}
+
+// validNotes checks cleaned notes, which may be empty.
+func (s *PlaceService) validNotes(notes string) bool {
+	return utf8.RuneCountInString(notes) <= s.limits.Notes
 }
 
 // nonEmpty is nil for an empty text: the database keeps no empty address (NULL instead).
@@ -238,21 +360,38 @@ func validPosition(latitude, longitude float64) bool {
 }
 
 // newPlace converts a row: the queries all return the same columns, so the other row types convert to this one.
-func newPlace(row models.ListPlacesRow) Place {
-	return Place{
-		ID:        row.ID,
-		Country:   row.CountryCode,
-		Name:      row.Name,
-		Category:  row.Category,
-		MustDo:    row.MustDo,
-		Visited:   row.Visited,
-		Latitude:  row.Latitude,
-		Longitude: row.Longitude,
-		Address:   orEmpty(row.Address),
-		City:      orEmpty(row.City),
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
+func newPlace(row models.ListPlacesRow) (Place, error) {
+	place := Place{
+		ID:          row.ID,
+		Country:     row.CountryCode,
+		Name:        row.Name,
+		Category:    row.Category,
+		MustDo:      row.MustDo,
+		Visited:     row.Visited,
+		Latitude:    row.Latitude,
+		Longitude:   row.Longitude,
+		Address:     orEmpty(row.Address),
+		City:        orEmpty(row.City),
+		Website:     orEmpty(row.Website),
+		Notes:       orEmpty(row.Notes),
+		HoursStatus: orEmpty(row.HoursStatus),
+		TimeZone:    orEmpty(row.TimeZone),
+		OSMRef:      orEmpty(row.OsmRef),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
 	}
+	// The database checks that both or neither are set.
+	if row.PriceCents != nil && row.PriceCurrency != nil {
+		place.Price = &Price{Cents: *row.PriceCents, Currency: *row.PriceCurrency}
+	}
+	if len(row.Hours) > 0 {
+		var hours OpeningHours
+		if err := json.Unmarshal(row.Hours, &hours); err != nil {
+			return Place{}, fmt.Errorf("read hours of place %s: %w", row.ID, err)
+		}
+		place.Hours = &hours
+	}
+	return place, nil
 }
 
 // orEmpty is the text of a nullable column, empty for NULL.

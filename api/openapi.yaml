@@ -1155,7 +1155,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/PlaceCategory"
         osmRef:
-          $ref: "#/components/schemas/OsmRef"
+          description: The OpenStreetMap object found ("node/123"), sent back with the place to read its hours.
+          type: string
     LinkedPlace:
       description: >-
         The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are
@@ -1243,7 +1244,9 @@ components:
           type: string
           maxLength: 5000
         osmRef:
-          $ref: "#/components/schemas/OsmRef"
+          description: The OpenStreetMap object the place was found as (FoundPlace), to read its hours.
+          type: string
+          pattern: "^(node|way|relation)/[0-9]{1,19}$"
     PlaceUpdate:
       description: >-
         Only the fields sent change. latitude and longitude go together, address and city too, priceCents and
@@ -1297,10 +1300,6 @@ components:
           description: Empty clears them.
           type: string
           maxLength: 5000
-    OsmRef:
-      description: The OpenStreetMap object a place was found as, to read its hours.
-      type: string
-      pattern: "^(node|way|relation)/[0-9]{1,19}$"
     HoursStatus:
       description: >-
         What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap

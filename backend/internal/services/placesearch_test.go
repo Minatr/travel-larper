@@ -80,6 +80,8 @@ var (
 		CountryCode: "fr",
 		OSMKey:      "tourism",
 		OSMValue:    "museum",
+		OSMType:     "W",
+		OSMID:       24237451,
 	}
 )
 
@@ -128,7 +130,9 @@ func TestPlaceSearch(t *testing.T) {
 			Longitude: 2.3376,
 			Country:   "FR",
 			Category:  "visit",
+			OSMRef:    "way/24237451",
 		},
+		// No OpenStreetMap object given: no reference.
 		{Name: "12 Rue Mercière", Address: "Lyon", Country: "FR"},
 	}
 	if !reflect.DeepEqual(places, want) {

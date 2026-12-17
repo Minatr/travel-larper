@@ -201,6 +201,7 @@ const (
 	ErrorCodeInvalidPlace            ErrorCode = "invalid_place"
 	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
 	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
+	ErrorCodeManualHours             ErrorCode = "manual_hours"
 	ErrorCodeMethodNotAllowed        ErrorCode = "method_not_allowed"
 	ErrorCodeNotAPlace               ErrorCode = "not_a_place"
 	ErrorCodeNotFound                ErrorCode = "not_found"
@@ -249,6 +250,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidStatusTransition:
 		return true
 	case ErrorCodeInvalidTwoFactorCode:
+		return true
+	case ErrorCodeManualHours:
 		return true
 	case ErrorCodeMethodNotAllowed:
 		return true
@@ -309,6 +312,30 @@ func (e HealthStatus) Valid() bool {
 	case HealthStatusDegraded:
 		return true
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HoursStatus.
+const (
+	HoursStatusFound      HoursStatus = "found"
+	HoursStatusManual     HoursStatus = "manual"
+	HoursStatusMissing    HoursStatus = "missing"
+	HoursStatusUnreadable HoursStatus = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the HoursStatus enum.
+func (e HoursStatus) Valid() bool {
+	switch e {
+	case HoursStatusFound:
+		return true
+	case HoursStatusManual:
+		return true
+	case HoursStatusMissing:
+		return true
+	case HoursStatusUnreadable:
 		return true
 	default:
 		return false
@@ -675,12 +702,12 @@ type CurrentUserTwoFactor string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
 type ErrorCode string
 
 // FoundPlace A place found in OpenStreetMap, not saved yet.
@@ -696,6 +723,9 @@ type FoundPlace struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
 	Name      string  `json:"name"`
+
+	// OsmRef The OpenStreetMap object found ("node/123"), sent back with the place to read its hours.
+	OsmRef *string `json:"osmRef,omitempty"`
 }
 
 // Health defines model for Health.
@@ -709,6 +739,18 @@ type HealthDatabase string
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HoursLookup defines model for HoursLookup.
+type HoursLookup struct {
+	// Place A place of the user's library.
+	Place Place `json:"place"`
+
+	// Website The website OpenStreetMap knows, when the place has none yet; offered, never saved.
+	Website *string `json:"website,omitempty"`
+}
+
+// HoursStatus What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
+type HoursStatus string
 
 // LinkedPlace The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there.
 type LinkedPlace struct {
@@ -742,15 +784,34 @@ type Place struct {
 	// Country ISO 3166-1 alpha-2 code of the map it is on; a distant territory keeps its country's (FR).
 	Country   string    `json:"country"`
 	CreatedAt time.Time `json:"createdAt"`
-	Id        uuid.UUID `json:"id"`
-	Latitude  float64   `json:"latitude"`
-	Longitude float64   `json:"longitude"`
+
+	// Hours Set when hoursStatus is found or manual.
+	Hours *PlaceHours `json:"hours,omitempty"`
+
+	// HoursStatus What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
+	HoursStatus *HoursStatus `json:"hoursStatus,omitempty"`
+	Id          uuid.UUID    `json:"id"`
+	Latitude    float64      `json:"latitude"`
+	Longitude   float64      `json:"longitude"`
 
 	// MustDo To do absolutely, placed first by the planner; otherwise a "maybe".
-	MustDo    bool      `json:"mustDo"`
-	Name      string    `json:"name"`
+	MustDo bool    `json:"mustDo"`
+	Name   string  `json:"name"`
+	Notes  *string `json:"notes,omitempty"`
+
+	// PriceCents Estimated price per person, in cents of priceCurrency; missing when none is set.
+	PriceCents *int64 `json:"priceCents,omitempty"`
+
+	// PriceCurrency ISO 4217 code, set with priceCents.
+	PriceCurrency *string `json:"priceCurrency,omitempty"`
+
+	// TimeZone IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours.
+	TimeZone  *string   `json:"timeZone,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Visited   bool      `json:"visited"`
+
+	// Website Official site, booking or menu page.
+	Website *string `json:"website,omitempty"`
 }
 
 // PlaceAddress defines model for PlaceAddress.
@@ -764,6 +825,11 @@ type PlaceAddress struct {
 
 // PlaceCategory Kind of place, which sets the color and icon of its pin. The list grows over time: show an unknown value as other.
 type PlaceCategory string
+
+// PlaceHours The week, Monday first, in the place's local time.
+type PlaceHours struct {
+	Days [][]TimeRange `json:"days"`
+}
 
 // PlaceInput defines model for PlaceInput.
 type PlaceInput struct {
@@ -784,9 +850,24 @@ type PlaceInput struct {
 
 	// Name Trimmed; in characters, not bytes.
 	Name string `json:"name"`
+
+	// Notes Trimmed; in characters.
+	Notes *string `json:"notes,omitempty"`
+
+	// OsmRef The OpenStreetMap object the place was found as (FoundPlace), to read its hours.
+	OsmRef *string `json:"osmRef,omitempty"`
+
+	// PriceCents Estimated price per person, in cents; sent with priceCurrency.
+	PriceCents *int64 `json:"priceCents,omitempty"`
+
+	// PriceCurrency ISO 4217 code, upper case.
+	PriceCurrency *string `json:"priceCurrency,omitempty"`
+
+	// Website An http or https link; trimmed.
+	Website *string `json:"website,omitempty"`
 }
 
-// PlaceUpdate Only the fields sent change. latitude and longitude go together, address and city too.
+// PlaceUpdate Only the fields sent change. latitude and longitude go together, address and city too, priceCents and priceCurrency too. Hours have their own routes.
 type PlaceUpdate struct {
 	// Address Full address, sent again when the place moves; empty clears it (nothing known there).
 	Address *string `json:"address,omitempty"`
@@ -801,8 +882,20 @@ type PlaceUpdate struct {
 	MustDo    *bool    `json:"mustDo,omitempty"`
 
 	// Name Trimmed; in characters, not bytes.
-	Name    *string `json:"name,omitempty"`
-	Visited *bool   `json:"visited,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Notes Empty clears them.
+	Notes *string `json:"notes,omitempty"`
+
+	// PriceCents Estimated price per person, in cents; sent with priceCurrency.
+	PriceCents *int64 `json:"priceCents,omitempty"`
+
+	// PriceCurrency ISO 4217 code, upper case; empty, without priceCents, clears the price.
+	PriceCurrency *string `json:"priceCurrency,omitempty"`
+	Visited       *bool   `json:"visited,omitempty"`
+
+	// Website An http or https link; empty clears it.
+	Website *string `json:"website,omitempty"`
 }
 
 // RegisterRequest defines model for RegisterRequest.
@@ -811,6 +904,13 @@ type RegisterRequest struct {
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
 	Password    string `json:"password"`
+}
+
+// TimeRange A range closing at or before its opening ends the next day (22:00 to 02:00).
+type TimeRange struct {
+	// Closes 24:00 for midnight.
+	Closes string `json:"closes"`
+	Opens  string `json:"opens"`
 }
 
 // TwoFactorCode defines model for TwoFactorCode.
@@ -832,6 +932,9 @@ type Latitude = float64
 
 // Longitude defines model for Longitude.
 type Longitude = float64
+
+// PlaceId defines model for PlaceId.
+type PlaceId = openapi_types.UUID
 
 // PlaceLanguage defines model for PlaceLanguage.
 type PlaceLanguage string
@@ -944,6 +1047,9 @@ type CreatePlaceJSONRequestBody = PlaceInput
 // UpdatePlaceJSONRequestBody defines body for UpdatePlace for application/json ContentType.
 type UpdatePlaceJSONRequestBody = PlaceUpdate
 
+// SetPlaceHoursJSONRequestBody defines body for SetPlaceHours for application/json ContentType.
+type SetPlaceHoursJSONRequestBody = PlaceHours
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
@@ -1012,6 +1118,15 @@ type ServerInterface interface {
 	// UpdatePlace Change some fields of one of the user's places.
 	// (PATCH /places/{id})
 	UpdatePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeletePlaceHours Forget the opening hours of one of the user's places, so that a lookup can find them again.
+	// (DELETE /places/{id}/hours)
+	DeletePlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId)
+	// SetPlaceHours Set the opening hours of one of the user's places by hand; a lookup never replaces them.
+	// (PUT /places/{id}/hours)
+	SetPlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId)
+	// LookupPlaceHours Look up the opening hours of one of the user's places in OpenStreetMap (Overpass, cached).
+	// (POST /places/{id}/hours/lookup)
+	LookupPlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1147,6 +1262,24 @@ func (_ Unimplemented) DeletePlace(w http.ResponseWriter, r *http.Request, id op
 // UpdatePlace Change some fields of one of the user's places.
 // (PATCH /places/{id})
 func (_ Unimplemented) UpdatePlace(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePlaceHours Forget the opening hours of one of the user's places, so that a lookup can find them again.
+// (DELETE /places/{id}/hours)
+func (_ Unimplemented) DeletePlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPlaceHours Set the opening hours of one of the user's places by hand; a lookup never replaces them.
+// (PUT /places/{id}/hours)
+func (_ Unimplemented) SetPlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LookupPlaceHours Look up the opening hours of one of the user's places in OpenStreetMap (Overpass, cached).
+// (POST /places/{id}/hours/lookup)
+func (_ Unimplemented) LookupPlaceHours(w http.ResponseWriter, r *http.Request, id PlaceId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1813,6 +1946,84 @@ func (siw *ServerInterfaceWrapper) UpdatePlace(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DeletePlaceHours operation middleware
+func (siw *ServerInterfaceWrapper) DeletePlaceHours(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PlaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePlaceHours(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPlaceHours operation middleware
+func (siw *ServerInterfaceWrapper) SetPlaceHours(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PlaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPlaceHours(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupPlaceHours operation middleware
+func (siw *ServerInterfaceWrapper) LookupPlaceHours(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PlaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupPlaceHours(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1991,6 +2202,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/places/{id}", wrapper.UpdatePlace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/places/{id}/hours", wrapper.DeletePlaceHours)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/places/{id}/hours", wrapper.SetPlaceHours)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/places/{id}/hours/lookup", wrapper.LookupPlaceHours)
 	})
 
 	return r

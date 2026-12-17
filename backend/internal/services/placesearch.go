@@ -48,6 +48,8 @@ type FoundPlace struct {
 	// Country is OpenStreetMap's ISO code, upper case: a distant territory may have its own (GP for Guadeloupe).
 	Country  string
 	Category string
+	// OSMRef is its OpenStreetMap object ("way/123"), sent back with the place to read its hours; empty when unknown.
+	OSMRef string
 }
 
 // FoundAddress is the approximate address of a point: Label for its sheet ("12 Rue Mercière, Lyon"), City alone for
@@ -246,6 +248,7 @@ func foundPlaces(places []external.PhotonPlace) []FoundPlace {
 			Longitude: place.Position.Longitude,
 			Country:   strings.ToUpper(place.CountryCode),
 			Category:  guessCategory(place.OSMKey, place.OSMValue),
+			OSMRef:    osmRef(place.OSMType, place.OSMID),
 		})
 	}
 	return found
@@ -311,4 +314,16 @@ func joinNonEmpty(separator string, parts ...string) string {
 		}
 	}
 	return strings.Join(kept, separator)
+}
+
+// osmObjectTypes are Photon's letters for OpenStreetMap's object types.
+var osmObjectTypes = map[string]string{"N": "node", "W": "way", "R": "relation"}
+
+// osmRef writes an OpenStreetMap object as "node/123": empty for an unknown type or no id.
+func osmRef(objectType string, id int64) string {
+	name, ok := osmObjectTypes[objectType]
+	if !ok || id <= 0 {
+		return ""
+	}
+	return name + "/" + strconv.FormatInt(id, 10)
 }

@@ -375,16 +375,60 @@ export interface paths {
         patch: operations["updatePlace"];
         trace?: never;
     };
+    "/places/{id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the opening hours of one of the user's places by hand; a lookup never replaces them.
+         * @description A place of another user answers 404, like an unknown one. Invalid hours: invalid_place (400).
+         */
+        put: operations["setPlaceHours"];
+        post?: never;
+        /**
+         * Forget the opening hours of one of the user's places, so that a lookup can find them again.
+         * @description A place of another user answers 404, like an unknown one.
+         */
+        delete: operations["deletePlaceHours"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/{id}/hours/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up the opening hours of one of the user's places in OpenStreetMap (Overpass, cached).
+         * @description Reads the OpenStreetMap place the place was found as, or else one of the same name within 50 m. Saves what it finds: the hours, none, or hours too complex to read. A place of another user answers 404, like an unknown one. Hours set by hand: manual_hours (409), delete them first. Overpass down or busy: search_unavailable (503). Too many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+         */
+        post: operations["lookupPlaceHours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             /**
-             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account).
+             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "search_unavailable" | "daily_limit" | "not_a_place" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "search_unavailable" | "daily_limit" | "not_a_place" | "manual_hours" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -609,6 +653,21 @@ export interface components {
             address?: string;
             /** @description Town of the address, for the lists; missing when none is known. */
             city?: string;
+            /**
+             * Format: int64
+             * @description Estimated price per person, in cents of priceCurrency; missing when none is set.
+             */
+            priceCents?: number;
+            /** @description ISO 4217 code, set with priceCents. */
+            priceCurrency?: string;
+            /** @description Official site, booking or menu page. */
+            website?: string;
+            notes?: string;
+            /** @description Set when hoursStatus is found or manual. */
+            hours?: components["schemas"]["PlaceHours"];
+            hoursStatus?: components["schemas"]["HoursStatus"];
+            /** @description IANA time zone of the position (Europe/Paris), to tell whether it is open now; set with hours. */
+            timeZone?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -627,6 +686,8 @@ export interface components {
             country: string;
             /** @description Guessed from its OpenStreetMap type; missing when the type means none. */
             category?: components["schemas"]["PlaceCategory"];
+            /** @description The OpenStreetMap object found ("node/123"), sent back with the place to read its hours. */
+            osmRef?: string;
         };
         /** @description The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there. */
         LinkedPlace: {
@@ -662,8 +723,21 @@ export interface components {
             address?: string;
             /** @description Town of the address, for the lists; trimmed, in characters. */
             city?: string;
+            /**
+             * Format: int64
+             * @description Estimated price per person, in cents; sent with priceCurrency.
+             */
+            priceCents?: number;
+            /** @description ISO 4217 code, upper case. */
+            priceCurrency?: string;
+            /** @description An http or https link; trimmed. */
+            website?: string;
+            /** @description Trimmed; in characters. */
+            notes?: string;
+            /** @description The OpenStreetMap object the place was found as (FoundPlace), to read its hours. */
+            osmRef?: string;
         };
-        /** @description Only the fields sent change. latitude and longitude go together, address and city too. */
+        /** @description Only the fields sent change. latitude and longitude go together, address and city too, priceCents and priceCurrency too. Hours have their own routes. */
         PlaceUpdate: {
             /** @description Trimmed; in characters, not bytes. */
             name?: string;
@@ -678,6 +752,37 @@ export interface components {
             address?: string;
             /** @description Town of the address, sent with it; empty clears it. */
             city?: string;
+            /**
+             * Format: int64
+             * @description Estimated price per person, in cents; sent with priceCurrency.
+             */
+            priceCents?: number;
+            /** @description ISO 4217 code, upper case; empty, without priceCents, clears the price. */
+            priceCurrency?: string;
+            /** @description An http or https link; empty clears it. */
+            website?: string;
+            /** @description Empty clears them. */
+            notes?: string;
+        };
+        /**
+         * @description What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
+         * @enum {string}
+         */
+        HoursStatus: "found" | "manual" | "missing" | "unreadable";
+        /** @description The week, Monday first, in the place's local time. */
+        PlaceHours: {
+            days: components["schemas"]["TimeRange"][][];
+        };
+        /** @description A range closing at or before its opening ends the next day (22:00 to 02:00). */
+        TimeRange: {
+            opens: string;
+            /** @description 24:00 for midnight. */
+            closes: string;
+        };
+        HoursLookup: {
+            place: components["schemas"]["Place"];
+            /** @description The website OpenStreetMap knows, when the place has none yet; offered, never saved. */
+            website?: string;
         };
         CurrentUser: {
             /** Format: uuid */
@@ -714,6 +819,7 @@ export interface components {
         Latitude: number;
         /** @description Longitude, in degrees. */
         Longitude: number;
+        PlaceId: string;
         /** @description Language of the names and addresses, where OpenStreetMap has them. */
         PlaceLanguage: "en" | "fr";
     };
@@ -1278,6 +1384,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setPlaceHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PlaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceHours"];
+            };
+        };
+        responses: {
+            /** @description The place as saved, its hours marked manual. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePlaceHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PlaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place as saved, without hours. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    lookupPlaceHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PlaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place as saved, and the website OpenStreetMap knows, offered to the user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoursLookup"];
                 };
             };
             default: components["responses"]["Error"];

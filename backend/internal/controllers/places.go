@@ -61,14 +61,19 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	place, err := c.places.Create(r.Context(), user.ID, services.NewPlace{
-		Country:   body.Country,
-		Name:      body.Name,
-		Category:  string(body.Category),
-		MustDo:    body.MustDo != nil && *body.MustDo,
-		Latitude:  body.Latitude,
-		Longitude: body.Longitude,
-		Address:   orEmpty(body.Address),
-		City:      orEmpty(body.City),
+		Country:       body.Country,
+		Name:          body.Name,
+		Category:      string(body.Category),
+		MustDo:        body.MustDo != nil && *body.MustDo,
+		Latitude:      body.Latitude,
+		Longitude:     body.Longitude,
+		Address:       orEmpty(body.Address),
+		City:          orEmpty(body.City),
+		Website:       orEmpty(body.Website),
+		Notes:         orEmpty(body.Notes),
+		OSMRef:        orEmpty(body.OsmRef),
+		PriceCents:    body.PriceCents,
+		PriceCurrency: body.PriceCurrency,
 	})
 	if err != nil {
 		c.writeError(w, "create place", err)
@@ -89,13 +94,17 @@ func (c *PlaceController) UpdatePlace(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	changes := services.PlaceChanges{
-		Name:      body.Name,
-		MustDo:    body.MustDo,
-		Visited:   body.Visited,
-		Latitude:  body.Latitude,
-		Longitude: body.Longitude,
-		Address:   body.Address,
-		City:      body.City,
+		Name:          body.Name,
+		MustDo:        body.MustDo,
+		Visited:       body.Visited,
+		Latitude:      body.Latitude,
+		Longitude:     body.Longitude,
+		Address:       body.Address,
+		City:          body.City,
+		PriceCents:    body.PriceCents,
+		PriceCurrency: body.PriceCurrency,
+		Website:       body.Website,
+		Notes:         body.Notes,
 	}
 	if body.Category != nil {
 		category := string(*body.Category)
@@ -120,6 +129,24 @@ func (c *PlaceController) DeletePlace(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// SetPlaceHours sets the hours of one of the session user's places by hand.
+func (c *PlaceController) SetPlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
+	// TODO(TL-36): set the hours by hand, in the next step of the ticket.
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePlaceHours forgets the hours of one of the session user's places.
+func (c *PlaceController) DeletePlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
+	// TODO(TL-36): forget the hours, in the next step of the ticket.
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LookupPlaceHours looks the hours of one of the session user's places up in OpenStreetMap.
+func (c *PlaceController) LookupPlaceHours(w http.ResponseWriter, _ *http.Request, _ uuid.UUID) {
+	// TODO(TL-36): look the hours up with Overpass, in a later step of the ticket.
+	w.WriteHeader(http.StatusNotImplemented)
 }
 
 func (c *PlaceController) sessionUser(w http.ResponseWriter, r *http.Request) (services.SessionUser, bool) {

@@ -25,6 +25,7 @@ const API_ERROR_CODES: Record<ApiErrorCode, true> = {
   search_unavailable: true,
   daily_limit: true,
   not_a_place: true,
+  manual_hours: true,
   not_found: true,
   method_not_allowed: true,
   request_too_large: true,

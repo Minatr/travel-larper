@@ -1,6 +1,8 @@
 package views
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +36,48 @@ func TestNewPlace(t *testing.T) {
 	}
 	if view.CreatedAt.Location() != time.UTC || !view.CreatedAt.Equal(local) || view.UpdatedAt.Location() != time.UTC {
 		t.Fatalf("dates = %v, %v; want them in UTC", view.CreatedAt, view.UpdatedAt)
+	}
+}
+
+func TestNewPlaceWithDetails(t *testing.T) {
+	hours := services.OpeningHours{}
+	for day := range hours.Days {
+		hours.Days[day] = []services.TimeRange{}
+	}
+	hours.Days[0] = []services.TimeRange{{Opens: "09:00", Closes: "18:00"}}
+	place := services.Place{
+		ID: uuid.New(), Country: "FR", Name: "Louvre", Category: "visit",
+		Price:   &services.Price{Cents: 2200, Currency: "EUR"},
+		Website: "https://www.louvre.fr", Notes: "Book a slot",
+		Hours: &hours, HoursStatus: "found", TimeZone: "Europe/Paris", OSMRef: "way/24237451",
+	}
+
+	encoded, err := json.Marshal(NewPlace(place))
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+
+	for _, want := range []string{
+		`"priceCents":2200`, `"priceCurrency":"EUR"`, `"website":"https://www.louvre.fr"`, `"notes":"Book a slot"`,
+		`"hoursStatus":"found"`, `"timeZone":"Europe/Paris"`,
+		`"hours":{"days":[[{"closes":"18:00","opens":"09:00"}],[],[],[],[],[],[]]}`,
+	} {
+		if !strings.Contains(string(encoded), want) {
+			t.Fatalf("view = %s, want %s", encoded, want)
+		}
+	}
+	// The OpenStreetMap reference stays on the server.
+	if strings.Contains(string(encoded), "way/24237451") {
+		t.Fatalf("view = %s, want no OpenStreetMap reference", encoded)
+	}
+}
+
+func TestNewPlaceWithoutDetails(t *testing.T) {
+	view := NewPlace(services.Place{ID: uuid.New(), Country: "FR", Name: "Parc", Category: "nature"})
+
+	if view.PriceCents != nil || view.PriceCurrency != nil || view.Website != nil || view.Notes != nil ||
+		view.Hours != nil || view.HoursStatus != nil || view.TimeZone != nil {
+		t.Fatalf("view = %+v, want no detail at all rather than empty ones", view)
 	}
 }
 

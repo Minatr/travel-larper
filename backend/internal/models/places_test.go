@@ -82,6 +82,8 @@ func TestPlaces(t *testing.T) {
 		t.Fatalf("UpdateOwnPlace() clearing the address = %+v, %v, %v; want none", cleared, found, err)
 	}
 
+	testPlaceDetails(t, queries, bob, created.ID)
+
 	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: alice}); err != nil ||
 		deleted != 0 {
 		t.Fatalf("DeletePlace() by another user = %d, %v; want nothing deleted", deleted, err)
@@ -89,6 +91,31 @@ func TestPlaces(t *testing.T) {
 	if deleted, err := queries.DeletePlace(ctx, models.DeletePlaceParams{ID: created.ID, UserID: bob}); err != nil ||
 		deleted != 1 {
 		t.Fatalf("DeletePlace() = %d, %v; want the place deleted", deleted, err)
+	}
+}
+
+// testPlaceDetails sets the price, website and notes of a place, then clears them.
+func testPlaceDetails(t *testing.T, queries *models.Queries, owner, id uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	detailed, found, err := queries.UpdateOwnPlace(ctx, models.UpdatePlaceParams{
+		ID: id, UserID: owner, PriceCents: ptr[int64](0), PriceCurrency: ptr("EUR"),
+		Website: ptr("https://www.fourviere.org"), Notes: ptr("Go at sunset"),
+	})
+	if err != nil || !found || detailed.PriceCents == nil || *detailed.PriceCents != 0 ||
+		detailed.PriceCurrency == nil || *detailed.PriceCurrency != "EUR" || detailed.Website == nil ||
+		detailed.Notes == nil {
+		t.Fatalf("UpdateOwnPlace() with details = %+v, %v, %v; want them saved, free kept as 0", detailed, found, err)
+	}
+
+	// The amount alone is not sent when clearing: the empty currency clears both.
+	cleared, found, err := queries.UpdateOwnPlace(ctx, models.UpdatePlaceParams{
+		ID: id, UserID: owner, PriceCurrency: ptr(""), Website: ptr(""),
+	})
+	if err != nil || !found || cleared.PriceCents != nil || cleared.PriceCurrency != nil || cleared.Website != nil ||
+		cleared.Notes == nil {
+		t.Fatalf("UpdateOwnPlace() clearing = %+v, %v, %v; want no price nor website, the notes kept", cleared, found,
+			err)
 	}
 }
 

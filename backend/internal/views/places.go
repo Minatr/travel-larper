@@ -25,7 +25,46 @@ func NewPlace(place services.Place) api.Place {
 	if place.City != "" {
 		view.City = &place.City
 	}
+	addPlaceDetails(&view, place)
 	return view
+}
+
+// addPlaceDetails adds the details that are set: price, website, notes and hours. The OpenStreetMap reference stays
+// on the server.
+func addPlaceDetails(view *api.Place, place services.Place) {
+	if place.Price != nil {
+		view.PriceCents, view.PriceCurrency = &place.Price.Cents, &place.Price.Currency
+	}
+	if place.Website != "" {
+		view.Website = &place.Website
+	}
+	if place.Notes != "" {
+		view.Notes = &place.Notes
+	}
+	if place.HoursStatus != "" {
+		status := api.HoursStatus(place.HoursStatus)
+		view.HoursStatus = &status
+	}
+	if place.Hours != nil {
+		hours := newPlaceHours(*place.Hours)
+		view.Hours = &hours
+	}
+	if place.TimeZone != "" {
+		view.TimeZone = &place.TimeZone
+	}
+}
+
+// newPlaceHours builds the view of a week: a closed day is [], not null.
+func newPlaceHours(hours services.OpeningHours) api.PlaceHours {
+	days := make([][]api.TimeRange, 0, len(hours.Days))
+	for _, ranges := range hours.Days {
+		day := make([]api.TimeRange, 0, len(ranges))
+		for _, timeRange := range ranges {
+			day = append(day, api.TimeRange{Opens: timeRange.Opens, Closes: timeRange.Closes})
+		}
+		days = append(days, day)
+	}
+	return api.PlaceHours{Days: days}
 }
 
 // NewPlaces builds the view of a list of places: an empty list rather than null when there is none.

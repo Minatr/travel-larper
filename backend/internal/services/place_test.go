@@ -17,6 +17,9 @@ const (
 	testPlaceNameMaxLength    = 10
 	testPlaceAddressMaxLength = 30
 	testPlaceCityMaxLength    = 10
+	testPlaceWebsiteMaxLength = 40
+	testPlaceNotesMaxLength   = 20
+	testPlacePriceMaxCents    = 100_000
 )
 
 var (
@@ -77,10 +80,18 @@ func (f *fakePlaceStore) DeletePlace(_ context.Context, arg models.DeletePlacePa
 
 func newTestPlaceService(store *fakePlaceStore) *PlaceService {
 	return NewPlaceService(store, fakeCatalog{"FR": {}}, PlaceLimits{
-		Name:    testPlaceNameMaxLength,
-		Address: testPlaceAddressMaxLength,
-		City:    testPlaceCityMaxLength,
+		Name:       testPlaceNameMaxLength,
+		Address:    testPlaceAddressMaxLength,
+		City:       testPlaceCityMaxLength,
+		Website:    testPlaceWebsiteMaxLength,
+		Notes:      testPlaceNotesMaxLength,
+		PriceCents: testPlacePriceMaxCents,
 	})
+}
+
+// priced sets a new place's price.
+func priced(cents int64, currency string) func(*NewPlace) {
+	return func(p *NewPlace) { p.PriceCents, p.PriceCurrency = &cents, &currency }
 }
 
 func ptr[T any](value T) *T {
@@ -176,6 +187,26 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 			change: func(p *NewPlace) { p.Address = strings.Repeat("a", testPlaceAddressMaxLength+1) },
 		},
 		{name: "town too long", change: func(p *NewPlace) { p.City = strings.Repeat("a", testPlaceCityMaxLength+1) }},
+		{name: "price without its currency", change: func(p *NewPlace) { p.PriceCents = ptr[int64](100) }},
+		{name: "currency without its price", change: func(p *NewPlace) { p.PriceCurrency = ptr("EUR") }},
+		{name: "negative price", change: priced(-1, "EUR")},
+		{name: "price too high", change: priced(testPlacePriceMaxCents+1, "EUR")},
+		{name: "currency in lower case", change: priced(1, "eur")},
+		{name: "script for a website", change: func(p *NewPlace) { p.Website = "javascript:alert(1)" }},
+		{name: "website not on the web", change: func(p *NewPlace) { p.Website = "ftp://example.com" }},
+		{name: "website without a host", change: func(p *NewPlace) { p.Website = "https://" }},
+		{name: "website without a scheme", change: func(p *NewPlace) { p.Website = "example.com" }},
+		{
+			name: "website too long",
+			change: func(p *NewPlace) {
+				p.Website = "https://example.com/" + strings.Repeat("a", testPlaceWebsiteMaxLength)
+			},
+		},
+		{
+			name:   "notes too long",
+			change: func(p *NewPlace) { p.Notes = strings.Repeat("é", testPlaceNotesMaxLength+1) },
+		},
+		{name: "unknown OpenStreetMap object", change: func(p *NewPlace) { p.OSMRef = "area/12" }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -224,6 +255,70 @@ func TestPlaceServiceCreateWithAnAddress(t *testing.T) {
 
 func samePointee(got, want *string) bool {
 	return (got == nil) == (want == nil) && (got == nil || *got == *want)
+}
+
+func TestPlaceServiceCreateWithDetails(t *testing.T) {
+	store := &fakePlaceStore{}
+	place := NewPlace{
+		Country: "FR", Name: "Louvre", Category: "visit", Latitude: 48.86, Longitude: 2.34,
+		PriceCents: ptr[int64](2200), PriceCurrency: ptr("EUR"), Website: " https://www.louvre.fr ",
+		Notes: " Book a slot\n ", OSMRef: "way/24237451",
+	}
+
+	if _, err := newTestPlaceService(store).Create(context.Background(), placeOwner, place); err != nil {
+		t.Fatalf("Create() = %v, want the place saved", err)
+	}
+	got := store.gotCreate
+	if got.PriceCents == nil || *got.PriceCents != 2200 || !samePointee(got.PriceCurrency, ptr("EUR")) ||
+		!samePointee(got.Website, ptr("https://www.louvre.fr")) || !samePointee(got.Notes, ptr("Book a slot")) ||
+		!samePointee(got.OsmRef, ptr("way/24237451")) {
+		t.Fatalf("store got %+v, want the details, trimmed", got)
+	}
+}
+
+// Free is a price: 0 is kept, not taken for none.
+func TestPlaceServiceCreateAcceptsAFreePlace(t *testing.T) {
+	store := &fakePlaceStore{}
+	place := NewPlace{
+		Country: "FR", Name: "Calanques", Category: "nature", Latitude: 43.21, Longitude: 5.45,
+		PriceCents: ptr[int64](0), PriceCurrency: ptr("EUR"),
+	}
+
+	if _, err := newTestPlaceService(store).Create(context.Background(), placeOwner, place); err != nil ||
+		store.gotCreate.PriceCents == nil || *store.gotCreate.PriceCents != 0 {
+		t.Fatalf("Create() = %v, store got price %v; want 0 saved", err, store.gotCreate.PriceCents)
+	}
+}
+
+func TestPlaceServiceReadsTheDetails(t *testing.T) {
+	row := placeRow
+	row.PriceCents, row.PriceCurrency = ptr[int64](2200), ptr("EUR")
+	row.Website, row.Notes = ptr("https://www.louvre.fr"), ptr("Book a slot")
+	row.HoursStatus, row.TimeZone = ptr("found"), ptr("Europe/Paris")
+	row.Hours = []byte(`{"days":[[{"opens":"09:00","closes":"18:00"}],[],[],[],[],[],[]]}`)
+	store := &fakePlaceStore{rows: []models.ListPlacesRow{row}}
+
+	places, err := newTestPlaceService(store).List(context.Background(), placeOwner, "FR")
+
+	if err != nil || len(places) != 1 {
+		t.Fatalf("List() = %+v, %v; want one place", places, err)
+	}
+	got := places[0]
+	if got.Price == nil || *got.Price != (Price{Cents: 2200, Currency: "EUR"}) ||
+		got.Website != "https://www.louvre.fr" || got.Notes != "Book a slot" || got.HoursStatus != "found" ||
+		got.TimeZone != "Europe/Paris" {
+		t.Fatalf("place = %+v, want the row's details", got)
+	}
+	monday := TimeRange{Opens: "09:00", Closes: "18:00"}
+	if got.Hours == nil || len(got.Hours.Days[0]) != 1 || got.Hours.Days[0][0] != monday {
+		t.Fatalf("hours = %+v, want Monday 09:00 to 18:00", got.Hours)
+	}
+
+	row.Hours = []byte(`not json`)
+	broken := &fakePlaceStore{rows: []models.ListPlacesRow{row}}
+	if _, err := newTestPlaceService(broken).List(context.Background(), placeOwner, "FR"); err == nil {
+		t.Fatal("List() of unreadable hours = nil error, want an error")
+	}
 }
 
 func TestPlaceServiceCreateRemovesNULCharacters(t *testing.T) {
@@ -290,6 +385,52 @@ func TestPlaceServiceUpdateClearsTheAddress(t *testing.T) {
 	}
 }
 
+func TestPlaceServiceUpdateDetails(t *testing.T) {
+	tests := []struct {
+		name                      string
+		changes                   PlaceChanges
+		wantCents                 *int64
+		wantCurrency, wantWebsite *string
+		wantNotes                 *string
+	}{
+		{
+			name:         "set",
+			changes:      PlaceChanges{PriceCents: ptr[int64](1500), PriceCurrency: ptr("JPY"), Notes: ptr(" Late ")},
+			wantCents:    ptr[int64](1500),
+			wantCurrency: ptr("JPY"),
+			wantNotes:    ptr("Late"),
+		},
+		{
+			// An empty currency without an amount, an empty website or notes: the query clears them.
+			name:         "cleared",
+			changes:      PlaceChanges{PriceCurrency: ptr(""), Website: ptr(" "), Notes: ptr("")},
+			wantCurrency: ptr(""),
+			wantWebsite:  ptr(""),
+			wantNotes:    ptr(""),
+		},
+		{name: "left as they are", changes: PlaceChanges{Visited: ptr(true)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakePlaceStore{found: true}
+
+			service := newTestPlaceService(store)
+			if _, err := service.Update(context.Background(), placeOwner, placeID, tt.changes); err != nil {
+				t.Fatalf("Update() = %v, want the place saved", err)
+			}
+			got := store.gotUpdate
+			sameCents := (got.PriceCents == nil) == (tt.wantCents == nil) &&
+				(got.PriceCents == nil || *got.PriceCents == *tt.wantCents)
+			if !sameCents || !samePointee(got.PriceCurrency, tt.wantCurrency) ||
+				!samePointee(got.Website, tt.wantWebsite) ||
+				!samePointee(got.Notes, tt.wantNotes) {
+				t.Fatalf("store got %+v, want price %v %v, website %v, notes %v", got, tt.wantCents, tt.wantCurrency,
+					tt.wantWebsite, tt.wantNotes)
+			}
+		})
+	}
+}
+
 func TestPlaceServiceUpdateErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -311,6 +452,31 @@ func TestPlaceServiceUpdateErrors(t *testing.T) {
 		{
 			name:    "position out of range",
 			changes: PlaceChanges{Latitude: ptr(91.0), Longitude: ptr(4.82)},
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "price without its currency",
+			changes: PlaceChanges{PriceCents: ptr[int64](100)},
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "currency without its price",
+			changes: PlaceChanges{PriceCurrency: ptr("EUR")},
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "price cleared with an amount",
+			changes: PlaceChanges{PriceCents: ptr[int64](100), PriceCurrency: ptr("")},
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "script for a website",
+			changes: PlaceChanges{Website: ptr("javascript:alert(1)")},
+			wantErr: ErrInvalidPlace,
+		},
+		{
+			name:    "notes too long",
+			changes: PlaceChanges{Notes: ptr(strings.Repeat("a", testPlaceNotesMaxLength+1))},
 			wantErr: ErrInvalidPlace,
 		},
 		{

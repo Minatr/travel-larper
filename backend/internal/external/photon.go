@@ -31,6 +31,9 @@ type PhotonPlace struct {
 	// OSMKey and OSMValue are its main OpenStreetMap tag (amenity=restaurant).
 	OSMKey   string
 	OSMValue string
+	// OSMType ("N" node, "W" way, "R" relation) and OSMID identify its OpenStreetMap object.
+	OSMType string
+	OSMID   int64
 }
 
 // Photon finds places of OpenStreetMap by name or address, and the address of a point.
@@ -61,6 +64,8 @@ type photonAnswer struct {
 			CountryCode string `json:"countrycode"`
 			OSMKey      string `json:"osm_key"`
 			OSMValue    string `json:"osm_value"`
+			OSMType     string `json:"osm_type"`
+			OSMID       int64  `json:"osm_id"`
 		} `json:"properties"`
 	} `json:"features"`
 }
@@ -138,6 +143,8 @@ func (p *Photon) get(ctx context.Context, pathAndQuery string) ([]PhotonPlace, e
 			CountryCode: properties.CountryCode,
 			OSMKey:      properties.OSMKey,
 			OSMValue:    properties.OSMValue,
+			OSMType:     properties.OSMType,
+			OSMID:       properties.OSMID,
 		})
 	}
 	return places, nil

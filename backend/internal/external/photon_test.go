@@ -11,7 +11,7 @@ import (
 const photonAnswerBody = `{"type":"FeatureCollection","features":[
 	{"type":"Feature","geometry":{"type":"Point","coordinates":[2.3376,48.8606]},
 	 "properties":{"name":"Musée du Louvre","street":"Rue de Rivoli","postcode":"75001","city":"Paris",
-	  "countrycode":"FR","osm_key":"tourism","osm_value":"museum"}},
+	  "countrycode":"FR","osm_key":"tourism","osm_value":"museum","osm_type":"W","osm_id":24237451}},
 	{"type":"Feature","geometry":{"type":"Point","coordinates":[]},"properties":{"name":"No position"}}
 ]}`
 
@@ -33,6 +33,8 @@ func TestPhotonSearch(t *testing.T) {
 		CountryCode: "FR",
 		OSMKey:      "tourism",
 		OSMValue:    "museum",
+		OSMType:     "W",
+		OSMID:       24237451,
 	}}
 	if !reflect.DeepEqual(places, want) {
 		t.Fatalf("Search() = %+v, want %+v (a feature without a position left out)", places, want)
