@@ -91,6 +91,6 @@ describe('PlaceDetails', () => {
     expect(screen.getByText(/too complex to read/)).toBeInTheDocument()
 
     rerender(<PlaceDetails place={{ ...LOUVRE, hoursStatus: 'missing' }} />)
-    expect(screen.queryByText('Hours')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Hours' })).not.toBeInTheDocument()
   })
 })

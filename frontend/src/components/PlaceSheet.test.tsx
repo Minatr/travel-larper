@@ -58,9 +58,9 @@ describe('PlaceSheet', () => {
     const sheet = renderSheet()
 
     expect(screen.getByRole('heading', { name: 'Louvre' })).toBeInTheDocument()
-    expect(screen.getByText('Sight')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sight' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Must-do' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Visited' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Visited' }))
     fireEvent.click(screen.getByRole('button', { name: 'My places' }))
 
     expect(sheet.toggle).toHaveBeenCalledWith('mustDo')
@@ -93,7 +93,7 @@ describe('PlaceSheet', () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const place = { ...LOUVRE, address: 'Rue de Rivoli, Paris', city: 'Paris' }
-    render(<PlaceSheet place={place} sheet={{ ...SHEET, selected: place }} onEdit={vi.fn()} />)
+    render(<PlaceSheetHeader place={place} sheet={{ ...SHEET, selected: place }} />)
 
     expect(screen.getByText('Rue de Rivoli, Paris')).toBeInTheDocument()
     await act(async () => {

@@ -12,6 +12,7 @@ import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import { useScrolledDown } from '../hooks/useScrolledDown.ts'
 import { useScrollbarGutter } from '../hooks/useScrollbarGutter.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
 import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
@@ -121,6 +122,9 @@ export function CountryInfoPanel({
   )
   const bodyRef = useRef<HTMLDivElement>(null)
   const bodyHeight = useMeasuredHeight(bodyRef)
+  // A place's sheet scrolled down on a phone: its header folds to its band (PlaceSheetHeader).
+  const foldableRef = useRef<HTMLDivElement>(null)
+  const sheetScrolled = useScrolledDown(scrollAreaRef, foldableRef, open && sheet.selected !== null)
 
   return (
     <section
@@ -160,7 +164,7 @@ export function CountryInfoPanel({
         </button>
         {sheet.selected !== null ? (
           <div className={cn('px-3.5 sm:pt-3', !open && 'pb-3.5 sm:pb-0')}>
-            <PlaceSheetHeader place={sheet.selected} sheet={sheet} />
+            <PlaceSheetHeader place={sheet.selected} sheet={sheet} folded={sheetScrolled} foldableRef={foldableRef} />
           </div>
         ) : (
           <div className={cn('flex items-center gap-2.5 px-3.5 sm:pt-3', !open && 'pb-3.5 sm:pb-0')}>
