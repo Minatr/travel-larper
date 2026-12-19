@@ -9,6 +9,8 @@ import {
   hasInput,
   invalidDetail,
   missingFields,
+  osmOffer,
+  osmTarget,
   placeChanges,
 } from './placeDraft.ts'
 
@@ -40,6 +42,7 @@ describe('placeChanges', () => {
     longitude: 2.34,
     mustDo: false,
     visited: true,
+    paymentMethods: [],
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-01T10:00:00Z',
   }
@@ -112,6 +115,7 @@ describe('duplicateOf', () => {
     longitude: 2.3376,
     mustDo: false,
     visited: false,
+    paymentMethods: [],
     createdAt: '',
     updatedAt: '',
   }
@@ -140,6 +144,7 @@ describe('the details', () => {
     category: 'visit',
     mustDo: false,
     visited: false,
+    paymentMethods: [],
     latitude: 48.86,
     longitude: 2.34,
     priceCents: 2200,
@@ -166,6 +171,16 @@ describe('the details', () => {
     })
   })
 
+  it('sends a new phone and means of payment, whatever their order', () => {
+    const place = { ...louvre, paymentMethods: ['card' as const, 'cash' as const] }
+
+    expect(placeChanges(place, { ...fieldsOf(place), paymentMethods: ['cash', 'card'] }, place)).toEqual({})
+    expect(placeChanges(place, { ...fieldsOf(place), paymentMethods: [], phone: ' 01 40 20 50 50 ' }, place)).toEqual({
+      paymentMethods: [],
+      phone: '01 40 20 50 50',
+    })
+  })
+
   it('sends a new price with its currency', () => {
     const fields = { ...fieldsOf(louvre), price: '24,5' }
 
@@ -176,6 +191,11 @@ describe('the details', () => {
     [{ price: '12 euros', currency: 'EUR' }, 'price'],
     [{ price: '12', currency: '' }, 'price'],
     [{ website: 'javascript:alert(1)' }, 'website'],
+    [{ price: '1000000000', currency: 'EUR' }, null],
+    [{ price: '1000000000,01', currency: 'EUR' }, 'priceTooHigh'],
+    [{ price: '2 000 000 000', currency: 'EUR' }, 'priceTooHigh'],
+    [{ phone: 'call us' }, 'phone'],
+    [{ phone: '+1 2' }, 'phone'],
     [{ price: '12', currency: 'EUR', website: 'louvre.fr' }, null],
   ])('finds what cannot be saved in %j: %j', (details, want) => {
     expect(invalidDetail({ ...EMPTY_FIELDS, ...details })).toBe(want)
@@ -184,6 +204,64 @@ describe('the details', () => {
   it('counts typed details as input, not the currency alone', () => {
     const draft = { step: 'form' as const, position: louvre }
     expect(hasInput({ ...draft, fields: { ...EMPTY_FIELDS, notes: 'Nice' } })).toBe(true)
+    expect(hasInput({ ...draft, fields: { ...EMPTY_FIELDS, paymentMethods: ['cash'] } })).toBe(true)
     expect(hasInput({ ...draft, fields: { ...EMPTY_FIELDS, currency: 'EUR' } })).toBe(false)
+  })
+})
+
+describe('osmTarget', () => {
+  const PARIS = { latitude: 48.86, longitude: 2.33 }
+  const found = { ...EMPTY_FIELDS, name: ' Café Marly ' }
+
+  it('asks by the object found, or else by the name a link came with', () => {
+    const draft = { step: 'form' as const, position: PARIS, fields: EMPTY_FIELDS }
+
+    expect(osmTarget({ ...draft, osmRef: 'way/1', found })).toEqual({ osmRef: 'way/1' })
+    expect(osmTarget({ ...draft, found })).toEqual({ ...PARIS, name: 'Café Marly' })
+  })
+
+  it('asks nothing for a place named by hand, or being changed', () => {
+    const draft = { step: 'form' as const, position: PARIS, fields: { ...EMPTY_FIELDS, name: 'Chez moi' } }
+
+    expect(osmTarget(draft)).toBeNull()
+    const editing: Place = {
+      id: 'p1',
+      country: 'FR',
+      name: 'Chez moi',
+      category: 'other',
+      latitude: 48.86,
+      longitude: 2.33,
+      mustDo: false,
+      visited: false,
+      paymentMethods: [],
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+    }
+    expect(osmTarget({ ...draft, osmRef: 'way/1', editing })).toBeNull()
+  })
+})
+
+describe('osmOffer', () => {
+  const info = {
+    website: 'https://www.louvre.fr',
+    phone: '+33 1 40 20 53 17',
+    free: true,
+    paymentMethods: ['card' as const],
+  }
+
+  it('offers what OpenStreetMap knows for the empty fields, free entry as a price of 0', () => {
+    expect(osmOffer(info, EMPTY_FIELDS)).toEqual({
+      website: 'https://www.louvre.fr',
+      phone: '+33 1 40 20 53 17',
+      price: '0',
+      paymentMethods: ['card'],
+    })
+  })
+
+  it('never offers over what is typed, and nothing when OpenStreetMap knows nothing', () => {
+    const typed = { ...EMPTY_FIELDS, website: 'mine.fr', phone: '01', price: '12', paymentMethods: ['cash' as const] }
+
+    expect(osmOffer(info, typed)).toEqual({})
+    expect(osmOffer({ paymentMethods: [] }, EMPTY_FIELDS)).toEqual({})
   })
 })

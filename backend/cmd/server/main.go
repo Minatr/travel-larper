@@ -135,6 +135,7 @@ func buildHandler(
 		City:       config.PlaceCityMaxLength,
 		Website:    config.PlaceWebsiteMaxLength,
 		Notes:      config.PlaceNotesMaxLength,
+		Phone:      config.PlacePhoneMaxLength,
 		PriceCents: config.PlacePriceMaxCents,
 	}, timeZones)
 	placeController := controllers.NewPlaceController(placeService, logger)
@@ -250,19 +251,20 @@ func buildPlaceSearchControllers(
 	return controllers.NewPlaceSearchController(service, logger), controllers.NewPlaceLinkController(links, logger)
 }
 
-// buildPlaceHoursController wires the lookup of opening hours: Overpass, the count and the cache of its calls.
+// buildPlaceHoursController wires what is read of places in OpenStreetMap: Nominatim, the count and the cache of its
+// calls.
 func buildPlaceHoursController(
 	queries *models.Queries, timeZones services.TimeZoneFinder, calls services.APICallSink, logger *slog.Logger,
 ) *controllers.PlaceHoursController {
-	overpass := external.NewOverpass(external.OverpassURL, config.OverpassQueryTimeoutSeconds, external.Options{
+	nominatim := external.NewNominatim(external.NominatimURL, external.Options{
 		Timeout:          config.ExternalRequestTimeout,
-		MinInterval:      config.OverpassMinInterval,
-		MaxWait:          config.OverpassMaxWait,
+		MinInterval:      config.NominatimMinInterval,
+		MaxWait:          config.NominatimMaxWait,
 		DefaultBackoff:   config.ExternalDefaultBackoff,
 		UserAgent:        config.ExternalUserAgent,
 		MaxResponseBytes: config.ExternalMaxResponseBytes,
 	})
-	service := services.NewPlaceHoursService(overpass, queries, timeZones, calls, queries, services.PlaceHoursSettings{
+	service := services.NewPlaceHoursService(nominatim, queries, timeZones, calls, queries, services.PlaceHoursSettings{
 		MatchRadiusMeters: config.PlaceHoursMatchRadiusMeters,
 		KeyDecimals:       config.PlaceHoursKeyDecimals,
 		CacheTTL:          config.PlaceHoursCacheTTL,
@@ -273,6 +275,8 @@ func buildPlaceHoursController(
 			Window: config.PlaceHoursDailyWindow,
 		},
 		WebsiteMaxLength: config.PlaceWebsiteMaxLength,
+		NameMaxLength:    config.PlaceNameMaxLength,
+		PhoneMaxLength:   config.PlacePhoneMaxLength,
 	}, logger)
 	return controllers.NewPlaceHoursController(service, logger)
 }

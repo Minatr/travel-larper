@@ -67,13 +67,16 @@ describe('useCountryNote', () => {
     const fetchMock = stubNoteApi(() =>
       Promise.resolve(Response.json({ code: 'account_suspended', message: '' }, { status: 403 })),
     )
-    const { result } = await renderLoaded()
+    const { result, unmount } = await renderLoaded()
 
     act(() => result.current.change('TGV'))
     await act(() => vi.advanceTimersByTimeAsync(20_000))
 
     expect(puts(fetchMock)).toHaveLength(1)
     expect(result.current.state).toMatchObject({ kind: 'ready', text: 'TGV', status: 'rejected' })
+    // Leaving tries once more, refused again: while its error is still silenced.
+    unmount()
+    await act(() => vi.advanceTimersByTimeAsync(0))
   })
 
   it('tries again a failed save, but no more once the note has left the screen', async () => {

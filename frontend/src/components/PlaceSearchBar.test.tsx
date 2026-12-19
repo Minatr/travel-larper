@@ -42,6 +42,7 @@ function place(name: string, fields: Partial<Place> = {}): Place {
     longitude: 2.34,
     mustDo: false,
     visited: false,
+    paymentMethods: [],
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-01T10:00:00Z',
     ...fields,

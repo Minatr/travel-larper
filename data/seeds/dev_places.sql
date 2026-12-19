@@ -1,7 +1,7 @@
 -- Places of dev@gmail.com, to see the pins and the "Places" tab without adding them one by one: Paris (clustered when
 -- zoomed out), Marseille and Martinique (a distant territory), with each category, must-do and visited, and their
 -- address as Photon gives it (none for the calanques, out in nature). Some have details, to see each state of a place's
--- sheet: hours found, set by hand, overnight, missing, unreadable, or never looked up.
+-- sheet: hours found (with the day they were checked), set by hand, overnight, missing, unreadable, or never looked up.
 -- Loaded by `make db-seed` after the accounts; only once: nothing is added while dev@ already has places.
 CREATE TEMPORARY TABLE dev_places (
   name text, category text, must_do boolean, visited boolean, longitude float8, latitude float8, address text, city text
@@ -74,3 +74,20 @@ UPDATE places SET price_cents = detail.price_cents, price_currency = detail.pric
 FROM users, dev_place_details AS detail
 WHERE places.user_id = users.id AND lower(users.email) = 'dev@gmail.com' AND places.name = detail.name
   AND places.price_cents IS NULL AND places.website IS NULL AND places.notes IS NULL AND places.hours_status IS NULL;
+
+-- The practical details, for the places seeded without any: the phone, the means of payment and the day the hours
+-- found were checked. One edited by hand since is left alone.
+CREATE TEMPORARY TABLE dev_place_practical (
+  name text, phone text, payment_methods text[], hours_checked_on date
+);
+INSERT INTO dev_place_practical VALUES
+  ('Louvre', '+33 1 40 20 53 17', '{card,cash}', '2026-10-02'),
+  ('Tour Eiffel', NULL, '{card}', NULL),
+  ('Le Comptoir du Relais', '+33 1 44 27 07 50', '{card,cash}', NULL),
+  ('Rex Club', NULL, '{cash}', '2025-06-14');
+
+UPDATE places SET phone = practical.phone, payment_methods = practical.payment_methods,
+  hours_checked_on = practical.hours_checked_on
+FROM users, dev_place_practical AS practical
+WHERE places.user_id = users.id AND lower(users.email) = 'dev@gmail.com' AND places.name = practical.name
+  AND places.phone IS NULL AND places.payment_methods = '{}' AND places.hours_checked_on IS NULL;

@@ -1,7 +1,8 @@
-import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
+import type { OsmInfo, PaymentMethod, Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
 import type { KnownAddress } from '../services/placeFinder.ts'
+import type { OsmTarget } from '../services/places.ts'
 import { distanceKm } from './geo.ts'
-import { isWebLink, normalizedWebsite, parsePrice, priceText } from './placeDetails.ts'
+import { PLACE_PRICE_MAX_CENTS, isPhone, isWebLink, normalizedWebsite, parsePrice, priceText } from './placeDetails.ts'
 import { searchable } from './placeSearch.ts'
 
 /** Longest name of a place, in characters: the API's limit. */
@@ -12,7 +13,7 @@ export type Position = { longitude: number; latitude: number }
 
 /**
  * What is typed in the form of a place, kept when going back to its position. Its details as typed: the price as text
- * ("12,50") and its currency (empty: the country's), the website, the notes.
+ * ("12,50") and its currency (empty: the country's), the means of payment ticked, the website, the phone, the notes.
  */
 export type DraftFields = {
   name: string
@@ -20,7 +21,9 @@ export type DraftFields = {
   mustDo: boolean
   price: string
   currency: string
+  paymentMethods: PaymentMethod[]
   website: string
+  phone: string
   notes: string
 }
 
@@ -47,6 +50,43 @@ type PlacedFields = {
   osmRef?: string
 }
 
+/**
+ * What to ask OpenStreetMap about, for the form of `draft`: the object a new place was found as, or else the
+ * name it came with (a Google Maps link) at its pin. None for a place being changed, or one named by hand: its name
+ * changes with each key.
+ */
+export function osmTarget(draft: PlacedDraft): OsmTarget | null {
+  if (draft.editing !== undefined) {
+    return null
+  }
+  if (draft.osmRef !== undefined) {
+    return { osmRef: draft.osmRef }
+  }
+  const name = draft.found?.name.trim() ?? ''
+  return name === '' ? null : { latitude: draft.position.latitude, longitude: draft.position.longitude, name }
+}
+
+/**
+ * What OpenStreetMap could fill in the form: each detail it knows whose field is still empty (free entry for an empty
+ * price). Empty when it has nothing to add.
+ */
+export function osmOffer(info: OsmInfo, fields: DraftFields): Partial<DraftFields> {
+  const offer: Partial<DraftFields> = {}
+  if (info.website !== undefined && fields.website.trim() === '') {
+    offer.website = info.website
+  }
+  if (info.phone !== undefined && fields.phone.trim() === '') {
+    offer.phone = info.phone
+  }
+  if (info.free === true && fields.price.trim() === '') {
+    offer.price = '0'
+  }
+  if (info.paymentMethods.length > 0 && fields.paymentMethods.length === 0) {
+    offer.paymentMethods = info.paymentMethods
+  }
+  return offer
+}
+
 /** A new place whose pin is on the map: being placed or named. */
 export type PlacedDraft = Extract<PlaceDraft, { step: 'position' | 'form' }>
 
@@ -62,7 +102,9 @@ export const EMPTY_FIELDS: DraftFields = {
   mustDo: false,
   price: '',
   currency: '',
+  paymentMethods: [],
   website: '',
+  phone: '',
   notes: '',
 }
 
@@ -74,33 +116,46 @@ export function fieldsOf(place: Place): DraftFields {
     mustDo: place.mustDo,
     price: place.priceCents === undefined ? '' : priceText(place.priceCents),
     currency: place.priceCurrency ?? '',
+    paymentMethods: place.paymentMethods,
     website: place.website ?? '',
+    phone: place.phone ?? '',
     notes: place.notes ?? '',
   }
 }
 
+/** A detail of the form that cannot be saved as typed. */
+export type InvalidDetail = 'price' | 'priceTooHigh' | 'website' | 'phone'
+
 /**
- * A detail typed so that it cannot be saved: a price that is not an amount, or has no currency; a website that is not
- * a web link.
+ * A detail typed so that it cannot be saved: a price that is not an amount, has no currency, or is above the API's
+ * limit; a website that is not a web link; a phone number with letters or too few digits.
  */
-export function invalidDetail({ price, currency, website }: DraftFields): 'price' | 'website' | null {
+export function invalidDetail({ price, currency, website, phone }: DraftFields): InvalidDetail | null {
   const cents = parsePrice(price)
   if (cents === null || (cents !== undefined && currency === '')) {
     return 'price'
   }
+  if (cents !== undefined && cents > PLACE_PRICE_MAX_CENTS) {
+    return 'priceTooHigh'
+  }
   const link = normalizedWebsite(website)
-  return link !== '' && !isWebLink(link) ? 'website' : null
+  if (link !== '' && !isWebLink(link)) {
+    return 'website'
+  }
+  return phone.trim() !== '' && !isPhone(phone.trim()) ? 'phone' : null
 }
 
 /**
- * The details of the form, as the API takes them: the price in cents with its currency, the website made a link, the
- * notes trimmed; empty when not given.
+ * The details of the form, as the API takes them: the price in cents with its currency, the means of payment, the
+ * website made a link, the phone and notes trimmed; empty when not given.
  */
 export function detailsOf(fields: DraftFields) {
   const cents = parsePrice(fields.price)
   return {
     price: typeof cents === 'number' ? { priceCents: cents, priceCurrency: fields.currency } : null,
+    paymentMethods: fields.paymentMethods,
     website: normalizedWebsite(fields.website),
+    phone: fields.phone.trim(),
     notes: fields.notes.trim(),
   }
 }
@@ -138,7 +193,7 @@ export function placeChanges(
 
 // The details that changed: an empty currency without an amount, an empty website or empty notes clear them.
 function detailChanges(place: Place, fields: DraftFields): PlaceUpdate {
-  const { price, website, notes } = detailsOf(fields)
+  const { price, paymentMethods, website, phone, notes } = detailsOf(fields)
   const changes: PlaceUpdate = {}
   if (price === null && place.priceCents !== undefined) {
     changes.priceCurrency = ''
@@ -148,10 +203,21 @@ function detailChanges(place: Place, fields: DraftFields): PlaceUpdate {
   if (website !== (place.website ?? '')) {
     changes.website = website
   }
+  if (phone !== (place.phone ?? '')) {
+    changes.phone = phone
+  }
   if (notes !== (place.notes ?? '')) {
     changes.notes = notes
   }
+  if (!sameMethods(paymentMethods, place.paymentMethods)) {
+    changes.paymentMethods = paymentMethods
+  }
   return changes
+}
+
+// The same means of payment, in any order.
+function sameMethods(a: readonly PaymentMethod[], b: readonly PaymentMethod[]): boolean {
+  return a.length === b.length && a.every((method) => b.includes(method))
 }
 
 /**
@@ -163,14 +229,15 @@ export function hasInput(draft: PlacedDraft): boolean {
   if (draft.editing !== undefined) {
     return Object.keys(placeChanges(draft.editing, draft.fields, draft.position)).length > 0
   }
-  const { name, category, mustDo, price, website, notes } = draft.fields
+  const { name, category, mustDo, price, paymentMethods, website, phone, notes } = draft.fields
   const start = draft.found ?? EMPTY_FIELDS
   // The currency alone is no input: it only goes with a price.
   return (
     name.trim() !== start.name.trim() ||
     category !== start.category ||
     mustDo !== start.mustDo ||
-    [price, website, notes].some((text) => text.trim() !== '')
+    paymentMethods.length > 0 ||
+    [price, website, phone, notes].some((text) => text.trim() !== '')
   )
 }
 

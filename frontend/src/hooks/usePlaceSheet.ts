@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { Place } from '../models/place.ts'
 import { deletePlace, type PlaceChangeError, updatePlace } from '../services/places.ts'
+import { type HoursLookupState, useHoursLookup } from './useHoursLookup.ts'
 import type { PlacesControls } from './usePlaces.ts'
 
 /** What went wrong in the sheet of a place, until the next try. */
@@ -23,6 +24,10 @@ export type PlaceSheetControls = {
   removing: boolean
   /** What went wrong last, null otherwise. */
   error: PlaceSheetError | null
+  /** Where the lookup of the selected place's hours stands. */
+  lookup: HoursLookupState | null
+  /** Looks up a place's hours in OpenStreetMap: once added, or asked on its sheet. */
+  lookUpHours: (place: Place) => void
 }
 
 /**
@@ -39,6 +44,7 @@ export function usePlaceSheet(
   const [selection, setSelection] = useState<{ country: string; id: string } | null>(null)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<PlaceSheetError | null>(null)
+  const lookups = useHoursLookup(places)
   const selectedId = selection?.country === country ? selection.id : null
   const selected =
     places.state.kind === 'ready' ? (places.state.places.find(({ id }) => id === selectedId) ?? null) : null
@@ -100,5 +106,7 @@ export function usePlaceSheet(
     },
     removing,
     error,
+    lookup: selected === null ? null : lookups.of(selected.id),
+    lookUpHours: lookups.lookUp,
   }
 }

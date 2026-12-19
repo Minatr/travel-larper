@@ -1,18 +1,36 @@
-import { Check, ChevronDown, Clock, X } from 'lucide-react'
+import { Banknote, Check, ChevronDown, Clock, CreditCard, type LucideIcon, X } from 'lucide-react'
 import { Select } from 'radix-ui'
-import { type ReactNode, useEffect, useId } from 'react'
+import { type ReactNode, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useCountryInfo } from '../hooks/useCountryInfo.ts'
 import { currencyLabel } from '../lib/countryFacts.ts'
 import { PRINTED_LABEL } from '../lib/paperStyles.ts'
-import { PLACE_NOTES_MAX_LENGTH, PLACE_WEBSITE_MAX_LENGTH } from '../lib/placeDetails.ts'
-import type { DraftFields } from '../lib/placeDraft.ts'
+import {
+  CENTS_PER_UNIT,
+  PLACE_NOTES_MAX_LENGTH,
+  PLACE_PHONE_MAX_LENGTH,
+  PLACE_PRICE_MAX_CENTS,
+  PLACE_WEBSITE_MAX_LENGTH,
+} from '../lib/placeDetails.ts'
+import { type DraftFields, type InvalidDetail, osmOffer } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
+import type { OsmInfo, PaymentMethod } from '../models/place.ts'
+import { OsmInfoOffer } from './OsmInfoOffer.tsx'
 
 /** A text field on paper, as the name's. */
 export const FIELD =
   'block min-h-10 w-full rounded-lg bg-field px-3 text-base text-card-foreground pointer-fine:text-sm shadow-[inset_0_0_0_1.5px_rgb(23_25_30/0.18)] placeholder:text-card-muted-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--primary)] focus-visible:outline-none'
+
+/** The means of payment a form offers, with their icons, in the order they are kept. */
+const PAYMENT_METHODS: { method: PaymentMethod; icon: LucideIcon }[] = [
+  { method: 'card', icon: CreditCard },
+  { method: 'cash', icon: Banknote },
+]
+
+// A means of payment to tick: turquoise once ticked (the selection's color), like the categories.
+const PAYMENT_CHOICE =
+  'flex min-h-10 items-center gap-1.5 rounded-full border border-card-foreground/20 px-3.5 text-sm font-semibold aria-pressed:border-selection aria-pressed:bg-selection aria-pressed:text-selection-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 /** The currency codes the browser can name, for the currencies beyond the country's. */
 function allCurrencies(): string[] {
@@ -25,7 +43,8 @@ function allCurrencies(): string[] {
 
 /**
  * The details of a place in its form, shown like the rest but marked optional: the estimated price and its currency
- * (the country's by default), the website, the notes. `invalid` points at the one that cannot be saved as typed.
+ * (the country's by default), the means of payment, the website, the phone, the notes. `invalid` points at the one
+ * that cannot be saved as typed. What OpenStreetMap knows and the form lacks is offered above them, to use in one tap.
  */
 export function PlaceDetailsFields({
   fields,
@@ -33,20 +52,35 @@ export function PlaceDetailsFields({
   country,
   invalid,
   newPlace,
+  osmInfo,
 }: {
   fields: DraftFields
   onEdit: (fields: Partial<DraftFields>) => void
   /** The country of the map, upper case: its currency is the price's by default. */
   country: string
-  invalid: 'price' | 'website' | null
+  invalid: InvalidDetail | null
   /** A place being added: its hours are looked up once it is. */
   newPlace: boolean
+  /** What OpenStreetMap tells of the place, null when nothing (yet). */
+  osmInfo: OsmInfo | null
 }) {
   const { t } = useTranslation()
+  const [dismissed, setDismissed] = useState(false)
+  const offer = osmInfo === null || dismissed ? {} : osmOffer(osmInfo, fields)
   return (
     <>
-      <PriceField fields={fields} onEdit={onEdit} country={country} invalid={invalid === 'price'} />
+      {Object.keys(offer).length > 0 && (
+        <OsmInfoOffer offer={offer} onUse={() => onEdit(offer)} onDismiss={() => setDismissed(true)} />
+      )}
+      <PriceField
+        fields={fields}
+        onEdit={onEdit}
+        country={country}
+        invalid={invalid === 'price' || invalid === 'priceTooHigh' ? invalid : null}
+      />
+      <PaymentField fields={fields} onEdit={onEdit} />
       <WebsiteField fields={fields} onEdit={onEdit} invalid={invalid === 'website'} />
+      <PhoneField fields={fields} onEdit={onEdit} invalid={invalid === 'phone'} />
       <NotesField fields={fields} onEdit={onEdit} />
       {newPlace && (
         <p className="mt-2 flex items-center gap-1.5 text-[0.75rem] text-card-muted-foreground">
@@ -79,9 +113,9 @@ function PriceField({
   fields: DraftFields
   onEdit: (fields: Partial<DraftFields>) => void
   country: string
-  invalid: boolean
+  invalid: 'price' | 'priceTooHigh' | null
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const priceId = useId()
   const errorId = useId()
   const info = useCountryInfo(country)
@@ -102,10 +136,10 @@ function PriceField({
           inputMode="decimal"
           autoComplete="off"
           placeholder="0"
-          aria-invalid={invalid}
-          aria-describedby={invalid ? errorId : undefined}
+          aria-invalid={invalid !== null}
+          aria-describedby={invalid !== null ? errorId : undefined}
           onChange={(event) => onEdit({ price: event.target.value })}
-          className={cn(FIELD, 'min-w-0 flex-1', invalid && 'shadow-[inset_0_0_0_2px_var(--destructive)]')}
+          className={cn(FIELD, 'min-w-0 flex-1', invalid !== null && 'shadow-[inset_0_0_0_2px_var(--destructive)]')}
         />
         <CurrencySelect
           chosen={fields.currency}
@@ -113,9 +147,13 @@ function PriceField({
           onChoose={(currency) => onEdit({ currency })}
         />
       </div>
-      {invalid && (
+      {invalid !== null && (
         <p id={errorId} className="mt-1 text-[0.8125rem] text-destructive">
-          {t('placeDraft.details.priceInvalid')}
+          {invalid === 'price'
+            ? t('placeDraft.details.priceInvalid')
+            : t('placeDraft.details.priceTooHigh', {
+                max: new Intl.NumberFormat(i18n.language).format(PLACE_PRICE_MAX_CENTS / CENTS_PER_UNIT),
+              })}
         </p>
       )}
     </div>
@@ -205,6 +243,87 @@ function CurrencyItem({ code }: { code: string }) {
   )
 }
 
+// The means of payment, ticked or not: none ticked is "not known", not "none accepted".
+function PaymentField({ fields, onEdit }: { fields: DraftFields; onEdit: (fields: Partial<DraftFields>) => void }) {
+  const { t } = useTranslation()
+  const labelId = useId()
+  const toggle = (method: PaymentMethod) =>
+    onEdit({
+      paymentMethods: fields.paymentMethods.includes(method)
+        ? fields.paymentMethods.filter((other) => other !== method)
+        : PAYMENT_METHODS.map((choice) => choice.method).filter(
+            (other) => other === method || fields.paymentMethods.includes(other),
+          ),
+    })
+  return (
+    <div role="group" aria-labelledby={labelId} className="mt-3">
+      <p id={labelId} className={PRINTED_LABEL}>
+        {t('placeDraft.details.payment')}
+        <span className="tracking-normal text-card-muted-foreground normal-case">
+          {' '}
+          · {t('placeDraft.form.optional')}
+        </span>
+      </p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {PAYMENT_METHODS.map(({ method, icon: Icon }) => (
+          <button
+            key={method}
+            type="button"
+            aria-pressed={fields.paymentMethods.includes(method)}
+            onClick={() => toggle(method)}
+            className={PAYMENT_CHOICE}
+          >
+            <Icon aria-hidden className="size-4" />
+            {t(`placeDraft.details.paymentMethod.${method}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PhoneField({
+  fields,
+  onEdit,
+  invalid,
+}: {
+  fields: DraftFields
+  onEdit: (fields: Partial<DraftFields>) => void
+  invalid: boolean
+}) {
+  const { t } = useTranslation()
+  const phoneId = useId()
+  const errorId = useId()
+  return (
+    <div className="mt-3">
+      <OptionalLabel htmlFor={phoneId}>{t('placeDraft.details.phone')}</OptionalLabel>
+      <div className="relative mt-1">
+        <input
+          id={phoneId}
+          type="tel"
+          inputMode="tel"
+          value={fields.phone}
+          maxLength={PLACE_PHONE_MAX_LENGTH}
+          autoComplete="off"
+          placeholder={t('placeDraft.details.phonePlaceholder')}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => onEdit({ phone: event.target.value })}
+          className={cn(FIELD, 'pr-11', invalid && 'shadow-[inset_0_0_0_2px_var(--destructive)]')}
+        />
+        {fields.phone !== '' && (
+          <ClearButton label={t('placeDraft.details.clearPhone')} onClear={() => onEdit({ phone: '' })} />
+        )}
+      </div>
+      {invalid && (
+        <p id={errorId} className="mt-1 text-[0.8125rem] text-destructive">
+          {t('placeDraft.details.phoneInvalid')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function WebsiteField({
   fields,
   onEdit,
@@ -234,16 +353,8 @@ function WebsiteField({
           onChange={(event) => onEdit({ website: event.target.value })}
           className={cn(FIELD, 'pr-11', invalid && 'shadow-[inset_0_0_0_2px_var(--destructive)]')}
         />
-        {/* A long link is tedious to erase on a phone: one tap. */}
         {fields.website !== '' && (
-          <button
-            type="button"
-            aria-label={t('placeDraft.details.clearWebsite')}
-            onClick={() => onEdit({ website: '' })}
-            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-card-muted-foreground hover:text-card-foreground"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
+          <ClearButton label={t('placeDraft.details.clearWebsite')} onClear={() => onEdit({ website: '' })} />
         )}
       </div>
       {invalid && (
@@ -271,5 +382,19 @@ function NotesField({ fields, onEdit }: { fields: DraftFields; onEdit: (fields: 
         className={cn(FIELD, 'mt-1 resize-y py-2 leading-snug')}
       />
     </div>
+  )
+}
+
+// Empties a field in one tap, inside it on the right: a long link or number is tedious to erase on a phone.
+function ClearButton({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClear}
+      className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-card-muted-foreground hover:text-card-foreground"
+    >
+      <X aria-hidden className="size-4" />
+    </button>
   )
 }

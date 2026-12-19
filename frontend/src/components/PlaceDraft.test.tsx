@@ -7,7 +7,7 @@ import { AuthContext, type AuthState } from '../hooks/authContext.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { EMPTY_FIELDS, fieldsOf, type DraftFields } from '../lib/placeDraft.ts'
 import type { AccountStatus } from '../models/auth.ts'
-import type { Place } from '../models/place.ts'
+import type { OsmInfo, Place } from '../models/place.ts'
 import { stubFetch } from '../test/fetch.ts'
 import { PlaceAskCard, PlacePositionCard } from './PlaceDraftCards.tsx'
 import { PlaceDraftPanel } from './PlaceDraftPanel.tsx'
@@ -21,6 +21,7 @@ const LOUVRE: Place = {
   category: 'visit',
   mustDo: false,
   visited: false,
+  paymentMethods: [],
   longitude: 2.34,
   latitude: 48.86,
   createdAt: '',
@@ -41,8 +42,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderWith(auth: AuthState, children: ReactNode) {
-  stubFetch(Response.json(FRANCE_INFO))
+// The country's fact sheet, and what OpenStreetMap tells of the place when `osmInfo` is given.
+function renderWith(auth: AuthState, children: ReactNode, osmInfo?: OsmInfo) {
+  const fetchMock = stubFetch(Response.json(FRANCE_INFO))
+  if (osmInfo !== undefined) {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(Response.json(url.startsWith('/api/places/osm-info') ? osmInfo : FRANCE_INFO)),
+    )
+  }
   return render(
     <AuthContext
       value={{
@@ -193,6 +200,13 @@ describe('PlaceDraftPanel', () => {
     expect(screen.getByText('The name and the category are missing.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add the place' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByLabelText('Name')).toHaveFocus()
+  })
+
+  it('leaves a name already known without the focus on a touch screen, to keep the keyboard closed', () => {
+    renderForm({ name: 'Louvre' })
+
+    // jsdom answers no to every media query: a touch screen.
+    expect(screen.getByLabelText('Name')).not.toHaveFocus()
   })
 
   it('passes what is typed and chosen on', () => {
@@ -449,11 +463,100 @@ describe('PlaceDraftPanel, the details', () => {
     expect(draft.edit).toHaveBeenCalledWith({ currency: 'JPY' })
   })
 
+  describe('what OpenStreetMap knows', () => {
+    const ORSAY_INFO: OsmInfo = {
+      website: 'https://www.musee-orsay.fr/fr',
+      phone: '+33 1 40 49 48 14',
+      paymentMethods: ['card', 'cash'],
+    }
+
+    function renderFound(fields: Partial<DraftFields> = {}) {
+      const draftControls = controls()
+      const draft = {
+        step: 'form' as const,
+        position: { longitude: 2.3266, latitude: 48.86 },
+        fields: { ...EMPTY_FIELDS, name: "Musée d'Orsay", category: 'visit' as const, ...fields },
+        osmRef: 'way/63178753',
+      }
+      renderWith(
+        userWith('active'),
+        <PlaceDraftPanel
+          country="FR"
+          draft={draft}
+          controls={draftControls}
+          places={[]}
+          address={NO_ADDRESS}
+          onOpenPlace={vi.fn()}
+        />,
+        ORSAY_INFO,
+      )
+      return draftControls
+    }
+
+    it('offers it above the details, and fills the empty fields in one tap', async () => {
+      const draftControls = renderFound({ phone: '01 02 03 04 05' })
+
+      const offer = await screen.findByRole('region', { name: 'Found on OpenStreetMap' })
+      expect(fetch).toHaveBeenCalledWith('/api/places/osm-info?osmRef=way%2F63178753', expect.anything())
+      expect(within(offer).getByRole('link', { name: 'musee-orsay.fr' })).toHaveAttribute(
+        'href',
+        'https://www.musee-orsay.fr/fr',
+      )
+      // The phone typed stays: only the empty fields are offered.
+      expect(within(offer).queryByText('+33 1 40 49 48 14')).not.toBeInTheDocument()
+      expect(within(offer).getByText('Card, Cash')).toBeInTheDocument()
+      fireEvent.click(within(offer).getByRole('button', { name: 'Use all' }))
+
+      expect(draftControls.edit).toHaveBeenCalledWith({
+        website: 'https://www.musee-orsay.fr/fr',
+        paymentMethods: ['card', 'cash'],
+      })
+    })
+
+    it('hides it once dismissed', async () => {
+      renderFound()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+
+      expect(screen.queryByRole('region', { name: 'Found on OpenStreetMap' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('ticks the means of payment, and checks the phone', () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit', paymentMethods: ['cash'], phone: 'call us' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Card' }))
+    expect(draft.edit).toHaveBeenCalledWith({ paymentMethods: ['card', 'cash'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Cash' }))
+    expect(draft.edit).toHaveBeenCalledWith({ paymentMethods: [] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add the place' }))
+    expect(draft.save).not.toHaveBeenCalled()
+    expect(screen.getByText('Digits, spaces and + ( ) . - only.')).toBeInTheDocument()
+  })
+
+  it('says a price is too high, with the highest one', () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit', price: '2 000 000 000', currency: 'EUR' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add the place' }))
+
+    expect(draft.save).not.toHaveBeenCalled()
+    expect(screen.getByText('At most 1,000,000,000.')).toBeInTheDocument()
+  })
+
   it('clears a website in one tap', () => {
     const draft = renderForm({ name: 'Louvre', category: 'visit', website: 'https://www.louvre.fr/very/long/link' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear the website' }))
 
     expect(draft.edit).toHaveBeenCalledWith({ website: '' })
+  })
+
+  it('clears a phone in one tap', () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit', phone: '+33 1 40 20 53 17' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the phone' }))
+
+    expect(draft.edit).toHaveBeenCalledWith({ phone: '' })
   })
 })

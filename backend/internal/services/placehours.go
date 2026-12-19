@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -16,10 +17,10 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
-// OSMObjectSource reads objects of OpenStreetMap with their tags (external.Overpass).
+// OSMObjectSource reads objects of OpenStreetMap with their tags (external.Nominatim).
 type OSMObjectSource interface {
 	Object(ctx context.Context, objectType string, id int64) ([]external.OSMObject, error)
-	NamedAround(ctx context.Context, at external.Position, radiusMeters int) ([]external.OSMObject, error)
+	Named(ctx context.Context, name string, at external.Position, radiusMeters int) ([]external.OSMObject, error)
 }
 
 // PlaceHoursStore reads a user's place and saves its hours (models.Queries).
@@ -37,20 +38,17 @@ type PlaceHoursSettings struct {
 	CacheTTL        time.Duration
 	StaleTTL        time.Duration
 	CacheMaxEntries int
-	// Daily caps the calls to Overpass of one account.
+	// Daily caps the calls to Nominatim of one account.
 	Daily DailyLimit
 	// WebsiteMaxLength bounds a website offered, as a place's own.
 	WebsiteMaxLength int
+	// NameMaxLength bounds the name of a place about to be added, as a place's own.
+	NameMaxLength int
+	// PhoneMaxLength bounds a phone number offered, as a place's own.
+	PhoneMaxLength int
 }
 
-// HoursLookup is a place after its hours were looked up, and the website OpenStreetMap knows when the place has none:
-// offered to the user, never saved.
-type HoursLookup struct {
-	Place   Place
-	Website string
-}
-
-// PlaceHoursService looks the opening hours of a user's places up in OpenStreetMap, by Overpass: the object the place
+// PlaceHoursService looks the opening hours of a user's places up in OpenStreetMap, by Nominatim: the object the place
 // was found as, or else one of the same name right there. Every call is counted, cached, and within the account's
 // daily limit. It never replaces hours set by hand.
 type PlaceHoursService struct {
@@ -79,7 +77,7 @@ func NewPlaceHoursService(
 		store:     store,
 		timeZones: timeZones,
 		calls:     calls,
-		daily:     newDailyLimiter(counter, APIServiceOverpass, settings.Daily),
+		daily:     newDailyLimiter(counter, APIServiceNominatim, settings.Daily),
 		settings:  settings,
 		logger:    logger,
 		objects: newSourceCache[[]external.OSMObject](settings.CacheTTL, settings.StaleTTL, time.Now).
@@ -89,45 +87,74 @@ func NewPlaceHoursService(
 
 // Lookup looks up and saves the hours of the place `id` of userID: found, missing (a house, a forest) or unreadable.
 // ErrPlaceNotFound for someone else's place, ErrManualHours for hours set by hand, ErrDailyLimit past the account's
-// calls, ErrSearchUnavailable when Overpass does not answer.
-func (s *PlaceHoursService) Lookup(ctx context.Context, userID, id uuid.UUID) (HoursLookup, error) {
+// calls, ErrSearchUnavailable when Nominatim does not answer.
+func (s *PlaceHoursService) Lookup(ctx context.Context, userID, id uuid.UUID) (Place, error) {
 	place, err := s.ownPlace(ctx, userID, id)
 	if err != nil {
-		return HoursLookup{}, err
+		return Place{}, err
 	}
 	if place.HoursStatus == hoursStatusManual {
-		return HoursLookup{}, ErrManualHours
+		return Place{}, ErrManualHours
 	}
 	objects, err := s.fetch(ctx, userID, place)
 	if err != nil {
-		return HoursLookup{}, err
+		return Place{}, err
 	}
 	object, ok := s.match(objects, place)
 	params, err := s.hoursParams(userID, place, object, ok)
 	if err != nil {
-		return HoursLookup{}, err
+		return Place{}, err
 	}
 	row, saved, err := s.store.SetOwnPlaceHours(ctx, params)
 	if err != nil {
-		return HoursLookup{}, fmt.Errorf("save looked up hours: %w", err)
+		return Place{}, fmt.Errorf("save looked up hours: %w", err)
 	}
 	if !saved {
 		// Set by hand while the lookup ran, or deleted.
 		if _, err := s.ownPlace(ctx, userID, id); err != nil {
-			return HoursLookup{}, err
+			return Place{}, err
 		}
-		return HoursLookup{}, ErrManualHours
+		return Place{}, ErrManualHours
 	}
-	updated, err := newPlace(models.ListPlacesRow(row))
+	return newPlace(models.ListPlacesRow(row))
+}
+
+// OSMTarget is a place about to be added, for what OpenStreetMap tells of it: the object it was found as, or else its
+// name and position, matched like a saved place's.
+type OSMTarget struct {
+	OSMRef    string
+	Latitude  float64
+	Longitude float64
+	Name      string
+}
+
+// Info returns what OpenStreetMap tells of a place about to be added (website, phone, free, means of payment), all
+// empty when nothing matches: offered in its form, never saved. The answer is cached like a lookup of hours, which
+// the place's own then reads once added. ErrInvalidPlace for a malformed reference, or else a position out of range
+// or a blank or too long name; ErrDailyLimit and ErrSearchUnavailable as Lookup.
+func (s *PlaceHoursService) Info(ctx context.Context, userID uuid.UUID, target OSMTarget) (OSMInfo, error) {
+	place := Place{OSMRef: target.OSMRef, Latitude: target.Latitude, Longitude: target.Longitude}
+	if target.OSMRef != "" {
+		if _, _, ok := splitOSMRef(target.OSMRef); !ok {
+			return OSMInfo{}, ErrInvalidPlace
+		}
+	} else {
+		name := strings.TrimSpace(target.Name)
+		if !validPosition(target.Latitude, target.Longitude) || name == "" ||
+			utf8.RuneCountInString(name) > s.settings.NameMaxLength {
+			return OSMInfo{}, ErrInvalidPlace
+		}
+		place.Name = name
+	}
+	objects, err := s.fetch(ctx, userID, place)
 	if err != nil {
-		return HoursLookup{}, err
+		return OSMInfo{}, err
 	}
-	lookup := HoursLookup{Place: updated}
-	if website := osmWebsite(object); ok && updated.Website == "" &&
-		validWebLink(website, s.settings.WebsiteMaxLength) {
-		lookup.Website = website
+	object, found := s.match(objects, place)
+	if !found {
+		return OSMInfo{PaymentMethods: []string{}}, nil
 	}
-	return lookup, nil
+	return readOSMInfo(object, s.settings.WebsiteMaxLength, s.settings.PhoneMaxLength), nil
 }
 
 func (s *PlaceHoursService) ownPlace(ctx context.Context, userID, id uuid.UUID) (Place, error) {
@@ -141,14 +168,14 @@ func (s *PlaceHoursService) ownPlace(ctx context.Context, userID, id uuid.UUID) 
 	return newPlace(models.ListPlacesRow(row))
 }
 
-// fetch asks Overpass for the place's object, or the named objects around it, from the cache when known; every call
-// and every answer of the cache is counted for the account.
+// fetch asks Nominatim for the place's object, or the objects of its name around it, from the cache when known; every
+// call and every answer of the cache is counted for the account.
 func (s *PlaceHoursService) fetch(ctx context.Context, userID uuid.UUID, place Place) ([]external.OSMObject, error) {
 	objectType, objectID, byReference := splitOSMRef(place.OSMRef)
 	at := external.Position{Latitude: place.Latitude, Longitude: place.Longitude}
 	key := "ref:" + place.OSMRef
 	if !byReference {
-		key = "near:" + roundedPosition(at, s.settings.KeyDecimals)
+		key = "near:" + roundedPosition(at, s.settings.KeyDecimals) + ":" + strings.ToLower(place.Name)
 	}
 	objects, hit, err := s.objects.get(ctx, key, func(ctx context.Context) ([]external.OSMObject, error) {
 		if err := s.daily.check(ctx, userID); err != nil {
@@ -160,21 +187,21 @@ func (s *PlaceHoursService) fetch(ctx context.Context, userID uuid.UUID, place P
 		if byReference {
 			objects, err = s.source.Object(ctx, objectType, objectID)
 		} else {
-			objects, err = s.source.NamedAround(ctx, at, s.settings.MatchRadiusMeters)
+			objects, err = s.source.Named(ctx, place.Name, at, s.settings.MatchRadiusMeters)
 		}
 		if errors.Is(err, external.ErrBusy) {
 			// Not called at all: nothing to count.
-			s.logger.Warn("overpass lookup skipped: queue full")
+			s.logger.Warn("nominatim lookup skipped: queue full")
 			return nil, err
 		}
-		s.calls.Record(ctx, NewAPICall(APIServiceOverpass, &userID, err, time.Since(start)))
+		s.calls.Record(ctx, NewAPICall(APIServiceNominatim, &userID, err, time.Since(start)))
 		if err != nil {
-			s.logger.Error("call Overpass", "error", err)
+			s.logger.Error("call Nominatim", "error", err)
 		}
 		return objects, err
 	})
 	if hit {
-		s.calls.Record(ctx, NewAPICacheHit(APIServiceOverpass, &userID))
+		s.calls.Record(ctx, NewAPICacheHit(APIServiceNominatim, &userID))
 	}
 	switch {
 	case err == nil:
@@ -249,17 +276,10 @@ func (s *PlaceHoursService) hoursParams(
 			}
 			status, params.Hours, params.TimeZone = hoursStatusFound, encoded, nonEmpty(timeZone)
 		}
+		params.HoursCheckedOn = osmCheckedOn(object)
 	}
 	params.HoursStatus = &status
 	return params, nil
-}
-
-// osmWebsite is an object's website, under either of its usual tags.
-func osmWebsite(object external.OSMObject) string {
-	if website := object.Tags["website"]; website != "" {
-		return website
-	}
-	return object.Tags["contact:website"]
 }
 
 // splitOSMRef reads "way/123"; false when empty or malformed.

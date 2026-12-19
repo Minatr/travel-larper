@@ -82,7 +82,16 @@ describe('usePlaceDraft', () => {
     const { result, onAdded } = renderDraft()
     act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit', 'way/24237451'))
     act(() => result.current.goTo('form'))
-    act(() => result.current.edit({ price: '22', currency: 'EUR', website: 'louvre.fr', notes: ' Book ahead ' }))
+    act(() =>
+      result.current.edit({
+        price: '22',
+        currency: 'EUR',
+        paymentMethods: ['card'],
+        website: 'louvre.fr',
+        phone: ' +33 1 40 20 53 17 ',
+        notes: ' Book ahead ',
+      }),
+    )
 
     act(() => result.current.save(null))
 
@@ -90,7 +99,9 @@ describe('usePlaceDraft', () => {
     expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({
       priceCents: 2200,
       priceCurrency: 'EUR',
+      paymentMethods: ['card'],
       website: 'https://louvre.fr',
+      phone: '+33 1 40 20 53 17',
       notes: 'Book ahead',
       osmRef: 'way/24237451',
     })
@@ -236,6 +247,7 @@ describe('usePlaceDraft, changing a place', () => {
     category: 'visit',
     mustDo: false,
     visited: false,
+    paymentMethods: [],
     ...LOUVRE,
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-01T10:00:00Z',

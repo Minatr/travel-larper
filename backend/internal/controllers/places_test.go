@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -155,7 +156,7 @@ func TestPlaceControllerCreate(t *testing.T) {
 	}
 	want := services.NewPlace{Country: "FR", Name: "Fourvière", Category: "visit", Latitude: 45.7623, Longitude: 4.8227}
 	// mustDo left out: false.
-	if keeper.gotUserID != testSessionUser.ID || keeper.gotNew != want {
+	if keeper.gotUserID != testSessionUser.ID || !reflect.DeepEqual(keeper.gotNew, want) {
 		t.Fatalf("service got %v, %+v; want the session user and %+v", keeper.gotUserID, keeper.gotNew, want)
 	}
 }
@@ -164,14 +165,15 @@ func TestPlaceControllerCreateWithDetails(t *testing.T) {
 	keeper := &fakePlaceKeeper{}
 	body := `{"country":"FR","name":"Louvre","category":"visit","latitude":48.86,"longitude":2.34,
 		"priceCents":2200,"priceCurrency":"EUR","website":"https://www.louvre.fr","notes":"Book a slot",
-		"osmRef":"way/24237451"}`
+		"osmRef":"way/24237451","phone":"+33 1 40 20 53 17","paymentMethods":["card","cash"]}`
 
 	recorder := sendPlace(keeper, http.MethodPost, "/places", body)
 
 	got := keeper.gotNew
 	if recorder.Code != http.StatusCreated || got.PriceCents == nil || *got.PriceCents != 2200 ||
 		got.PriceCurrency == nil || *got.PriceCurrency != "EUR" || got.Website != "https://www.louvre.fr" ||
-		got.Notes != "Book a slot" || got.OSMRef != "way/24237451" {
+		got.Notes != "Book a slot" || got.OSMRef != "way/24237451" || got.Phone != "+33 1 40 20 53 17" ||
+		!slices.Equal(got.PaymentMethods, []string{"card", "cash"}) {
 		t.Fatalf("answer %d, service got %+v; want the details passed on", recorder.Code, got)
 	}
 }
@@ -180,13 +182,16 @@ func TestPlaceControllerUpdateDetails(t *testing.T) {
 	keeper := &fakePlaceKeeper{}
 	path := "/places/" + testPlace.ID.String()
 
-	recorder := sendPlace(keeper, http.MethodPatch, path, `{"priceCurrency":"","website":"","notes":"Late"}`)
+	recorder := sendPlace(keeper, http.MethodPatch, path,
+		`{"priceCurrency":"","website":"","notes":"Late","phone":"","paymentMethods":[]}`)
 
 	got := keeper.gotChanges
 	if recorder.Code != http.StatusOK || got.PriceCents != nil || got.PriceCurrency == nil ||
 		*got.PriceCurrency != "" || got.Website == nil || *got.Website != "" || got.Notes == nil ||
-		*got.Notes != "Late" {
-		t.Fatalf("answer %d, changes %+v; want the price and website cleared, the notes set", recorder.Code, got)
+		*got.Notes != "Late" || got.Phone == nil || *got.Phone != "" || got.PaymentMethods == nil ||
+		len(*got.PaymentMethods) != 0 {
+		t.Fatalf("answer %d, changes %+v; want the price, website, phone and payment cleared, the notes set",
+			recorder.Code, got)
 	}
 }
 

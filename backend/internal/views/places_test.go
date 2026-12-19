@@ -40,7 +40,7 @@ func TestNewPlace(t *testing.T) {
 }
 
 func TestNewPlaceWithDetails(t *testing.T) {
-	hours := services.OpeningHours{}
+	hours := services.OpeningHours{Days: &services.Week{}}
 	for day := range hours.Days {
 		hours.Days[day] = []services.TimeRange{}
 	}
@@ -69,6 +69,26 @@ func TestNewPlaceWithDetails(t *testing.T) {
 	// The OpenStreetMap reference stays on the server.
 	if strings.Contains(string(encoded), "way/24237451") {
 		t.Fatalf("view = %s, want no OpenStreetMap reference", encoded)
+	}
+}
+
+func TestNewPlaceWithSeasons(t *testing.T) {
+	var closed services.Week
+	for day := range closed {
+		closed[day] = []services.TimeRange{}
+	}
+	open := closed
+	open[1] = []services.TimeRange{{Opens: "14:00", Closes: "18:00"}}
+	place := services.Place{ID: uuid.New(), Hours: &services.OpeningHours{Seasons: []services.Season{
+		{FromMonth: 10, ToMonth: 5, Days: open}, {FromMonth: 6, ToMonth: 9, Days: closed},
+	}}}
+
+	encoded, err := json.Marshal(NewPlace(place))
+
+	want := `"hours":{"seasons":[{"days":[[],[{"closes":"18:00","opens":"14:00"}],[],[],[],[],[]],"fromMonth":10,` +
+		`"toMonth":5},{"days":[[],[],[],[],[],[],[]],"fromMonth":6,"toMonth":9}]}`
+	if err != nil || !strings.Contains(string(encoded), want) {
+		t.Fatalf("view = %s, %v; want %s", encoded, err, want)
 	}
 }
 

@@ -157,7 +157,7 @@
       "guessed": "devinée d'après OpenStreetMap"
     },
     "error": {
-      "invalid": "Vérifie le nom et la catégorie.",
+      "invalid": "Vérifie les champs du formulaire.",
       "failed": "Pas enregistré, réessaie."
     },
     "added": "« {{name}} » ajouté",
@@ -190,7 +190,23 @@
       "notesPlaceholder": "Réserver avant, quoi commander, le meilleur moment…",
       "hoursLater": "Les horaires sont cherchés sur OpenStreetMap une fois le lieu ajouté.",
       "pricePerPerson": "Prix par personne",
-      "countryCurrencies": "Dans ce pays"
+      "countryCurrencies": "Dans ce pays",
+      "phone": "Téléphone",
+      "phonePlaceholder": "+33 1 23 45 67 89",
+      "phoneInvalid": "Seulement des chiffres, espaces et + ( ) . -",
+      "payment": "Paiement",
+      "paymentMethod": {
+        "card": "Carte",
+        "cash": "Liquide"
+      },
+      "priceTooHigh": "{{max}} au maximum.",
+      "clearPhone": "Effacer le téléphone"
+    },
+    "osmOffer": {
+      "title": "Trouvé sur OpenStreetMap",
+      "free": "Gratuit",
+      "useAll": "Tout utiliser",
+      "dismiss": "Ignorer"
     }
   },
   "placeSearch": {
@@ -243,7 +259,6 @@
     "details": "Détails",
     "price": "Prix estimé",
     "free": "Gratuit",
-    "perPerson": "par personne",
     "hours": "Horaires",
     "website": "Site web",
     "notes": "Notes",
@@ -258,7 +273,24 @@
     "closesAt": "ferme à {{time}}",
     "opensAt": "ouvre à {{time}}",
     "opensTomorrow": "ouvre demain à {{time}}",
-    "opensOn": "ouvre {{day}} à {{time}}"
+    "opensOn": "ouvre {{day}} à {{time}}",
+    "hoursNone": "Pas d'horaires sur OpenStreetMap.",
+    "hoursLooking": "Recherche des horaires sur OpenStreetMap…",
+    "hoursDailyLimit": "Assez de recherches pour aujourd'hui : réessaie demain.",
+    "hoursFailed": "OpenStreetMap n'a pas répondu.",
+    "retry": "Réessayer",
+    "hoursLookUp": "Chercher les horaires",
+    "phone": "Téléphone",
+    "payment": "Paiement",
+    "paymentMethod": {
+      "card": "Carte",
+      "cash": "Liquide"
+    },
+    "hoursCheckedOn": "vérifiés en {{month}}",
+    "perPersonShort": "/ pers.",
+    "seasons": "Saisons",
+    "seasonNow": "Saison {{from}} – {{to}} · nouveaux horaires en {{next}}",
+    "seasonRange": "{{from}} – {{to}}"
   },
   "signInInvite": {
     "login": "Se connecter",
@@ -524,11 +556,11 @@
           "use": "Où mène un lien court du bouton « Partager » de Google Maps, collé dans la barre de recherche d'un pays : seule la redirection est lue, sans API.",
           "policy": "Pas de quota ni de clé : une redirection ne coûte rien. Chaque compte peut lire 100 liens courts sur 24 heures, et 60 par minute avec la recherche de lieux ; un lien est gardé 30 jours."
         },
-        "overpass": {
-          "name": "Overpass",
-          "what": "Horaires des lieux",
-          "use": "Lit les horaires d'ouverture et le site web d'un lieu dans OpenStreetMap, une fois ajouté, ou quand ses horaires repassent en automatique.",
-          "policy": "Pas de clé : le serveur public demande moins de 10 000 requêtes par jour. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
+        "nominatim": {
+          "name": "Nominatim",
+          "what": "Horaires et infos pratiques des lieux",
+          "use": "Lit les horaires, le site, le téléphone, la gratuité et les moyens de paiement d'un lieu dans OpenStreetMap : dans son formulaire pendant l'ajout, une fois ajouté, ou quand ses horaires repassent en automatique.",
+          "policy": "Pas de clé : le serveur de la fondation OpenStreetMap accepte les recherches déclenchées par un utilisateur, une par seconde au maximum. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
         }
       },
       "detail": {

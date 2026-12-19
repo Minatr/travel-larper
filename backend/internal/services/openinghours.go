@@ -13,10 +13,25 @@ import (
 // minutesPerDay is 24:00, the latest a range closes on its own day.
 const minutesPerDay = 24 * 60
 
-// OpeningHours is the week of a place, Monday first, in its local time: each day lists its ranges in order, none when
-// closed. Stored as is in places.hours (jsonb), in the format of the API's PlaceHours.
+// monthsPerYear is how many months the seasons of a place's hours share.
+const monthsPerYear = 12
+
+// OpeningHours are the hours of a place in its local time: one week all year (Days), or a week per season
+// (Seasons), never both. Stored as is in places.hours (jsonb), in the format of the API's PlaceHours.
 type OpeningHours struct {
-	Days [7][]TimeRange `json:"days"`
+	Days    *Week    `json:"days,omitempty"`
+	Seasons []Season `json:"seasons,omitempty"`
+}
+
+// Week is a week of a place, Monday first: each day lists its ranges in order, none when closed.
+type Week [7][]TimeRange
+
+// Season is a week that holds from FromMonth to ToMonth, 1 (January) to 12, both included; past December when
+// ToMonth comes before FromMonth (October to May).
+type Season struct {
+	FromMonth int  `json:"fromMonth"`
+	ToMonth   int  `json:"toMonth"`
+	Days      Week `json:"days"`
 }
 
 // TimeRange is an opening range, "HH:MM" to "HH:MM"; one closing at or before its opening ends the next day
@@ -34,8 +49,12 @@ var (
 	// osmSpacesAroundSeparators are the spaces OpenStreetMap's contributors put around "-" and ",": "Mo - Fr".
 	osmSpacesAroundSeparators = regexp.MustCompile(`\s*([-,])\s*`)
 	osmDayItem                = regexp.MustCompile(`^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$`)
-	osmTimeItem               = regexp.MustCompile(`^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$`)
-	osmWeekdays               = []string{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
+	osmMonthItem              = regexp.MustCompile(
+		`^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?$`,
+	)
+	osmMonths   = []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+	osmTimeItem = regexp.MustCompile(`^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$`)
+	osmWeekdays = []string{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
 	// clockPattern is a time as the API writes it, "09:30".
 	clockPattern = regexp.MustCompile(`^(\d{2}):(\d{2})$`)
 )
@@ -44,37 +63,84 @@ var (
 // holiday calendar ("PH off" is the usual one, and closed on a holiday is no surprise).
 const osmPublicHolidays = "PH"
 
-// ParseOSMHours reads the common forms of OpenStreetMap's opening_hours: "24/7", or rules separated by ";", each a
-// set of days ("Mo-Fr,Su") and of ranges ("10:00-12:00,14:00-18:00") or "off", a later rule replacing an earlier one
-// on its days. Days no rule names are closed. It answers false for anything else (months, weeks, sunrise, comments,
-// more ranges a day than the app keeps): the app then says it could not read them, rather than guess.
+// ParseOSMHours reads the common forms of OpenStreetMap's opening_hours: "24/7", or rules separated by ";", each
+// maybe for some months ("Jun-Sep"), then a set of days ("Mo-Fr,Su") and of ranges ("10:00-12:00,14:00-18:00") or
+// "off", a later rule replacing an earlier one on its days and months. Days no rule names are closed. Months that do
+// not all share one week become seasons. It answers false for anything else (days of a month, weeks, sunrise,
+// comments, more ranges a day than the app keeps): the app then says it could not read them, rather than guess.
+//
+// It works out a week for each of the 12 months, then merges the months that follow each other with the same week:
+// O(rules × 12 × 7).
 func ParseOSMHours(text string) (OpeningHours, bool) {
 	text = strings.TrimSpace(text)
 	if text == "24/7" {
 		return allWeek(minuteRange{opens: 0, closes: minutesPerDay}), true
 	}
 	text = osmSpacesAroundSeparators.ReplaceAllString(strings.ReplaceAll(text, "–", "-"), "$1")
-	var week [7][]minuteRange
+	var months [monthsPerYear][7][]minuteRange
 	anyRule := false
 	for rule := range strings.SplitSeq(text, ";") {
-		if strings.TrimSpace(rule) == "" {
+		items := strings.FieldsFunc(rule, func(r rune) bool { return r == ',' || r == ' ' })
+		if len(items) == 0 {
 			continue
 		}
-		if !applyOSMRule(&week, rule) {
-			return OpeningHours{}, false
+		ruleMonths, rest := readOSMMonths(items)
+		for month, named := range ruleMonths {
+			if named && !applyOSMRule(&months[month], rest) {
+				return OpeningHours{}, false
+			}
 		}
 		anyRule = true
 	}
 	if !anyRule {
 		return OpeningHours{}, false
 	}
-	return toOpeningHours(week)
+	return toOpeningHours(months)
 }
 
-// applyOSMRule sets the days of one rule. A rule is a series of items separated by spaces or commas, read as groups:
-// days, then ranges or "off". "Mo-Fr 10:00-18:00, Sa 10:00-12:00" holds two groups, a common way of writing two rules.
-func applyOSMRule(week *[7][]minuteRange, rule string) bool {
-	items := strings.FieldsFunc(rule, func(r rune) bool { return r == ',' || r == ' ' })
+// readOSMMonths reads the months at the head of a rule's items: every month when none is named.
+func readOSMMonths(items []string) (months [monthsPerYear]bool, rest []string) {
+	named := false
+	for len(items) > 0 {
+		match := osmMonthItem.FindStringSubmatch(items[0])
+		if match == nil {
+			break
+		}
+		markOSMMonths(&months, match[1], match[2])
+		named = true
+		items = items[1:]
+	}
+	if !named {
+		for month := range months {
+			months[month] = true
+		}
+	}
+	return months, items
+}
+
+// markOSMMonths marks first, or first to last, wrapping past December ("Oct-May").
+func markOSMMonths(months *[monthsPerYear]bool, first, last string) {
+	month := slices.Index(osmMonths, first)
+	end := month
+	if last != "" {
+		end = slices.Index(osmMonths, last)
+	}
+	for {
+		months[month] = true
+		if month == end {
+			return
+		}
+		month = (month + 1) % monthsPerYear
+	}
+}
+
+// applyOSMRule sets the days of one rule, its months read. Its items are read as groups: days, then ranges or "off".
+// "Mo-Fr 10:00-18:00, Sa 10:00-12:00" holds two groups, a common way of writing two rules. No item at all (a rule
+// of months alone) is not ok.
+func applyOSMRule(week *[7][]minuteRange, items []string) bool {
+	if len(items) == 0 {
+		return false
+	}
 	for len(items) > 0 {
 		days, holidaysOnly, rest := readOSMDays(items)
 		if days == nil && !holidaysOnly {
@@ -188,7 +254,7 @@ func osmMinutes(hours, minutes string, maximum int) (int, bool) {
 }
 
 // validHours checks hours set by hand, Monday first: seven days of at most PlaceHoursMaxRanges ranges each, in order
-// and apart; only the last range of a day may end the next day.
+// and apart; only the last range of a day may end the next day. Hours set by hand are one week, all year.
 func validHours(days [][]TimeRange) (OpeningHours, bool) {
 	var week [7][]minuteRange
 	if len(days) != len(week) {
@@ -212,7 +278,8 @@ func validHours(days [][]TimeRange) (OpeningHours, bool) {
 			week[day] = append(week[day], parsed)
 		}
 	}
-	return formatWeek(week), true
+	formatted := formatWeek(week)
+	return OpeningHours{Days: &formatted}, true
 }
 
 // parseClockRange reads a range of hours set by hand: opening from 00:00 to 23:59, closing up to 24:00, apart.
@@ -235,34 +302,78 @@ func allWeek(timeRange minuteRange) OpeningHours {
 	for day := range week {
 		week[day] = []minuteRange{timeRange}
 	}
-	return formatWeek(week)
+	formatted := formatWeek(week)
+	return OpeningHours{Days: &formatted}
 }
 
-// toOpeningHours formats the week; more ranges a day than the app keeps is not ok.
-func toOpeningHours(week [7][]minuteRange) (OpeningHours, bool) {
-	for _, ranges := range week {
-		if len(ranges) > config.PlaceHoursMaxRanges {
-			return OpeningHours{}, false
+// toOpeningHours formats the week of each month: one week when all share it, else the seasons, each the months in a
+// row with the same week, the one holding January first. More ranges a day than the app keeps is not ok.
+func toOpeningHours(months [monthsPerYear][7][]minuteRange) (OpeningHours, bool) {
+	var weeks [monthsPerYear]Week
+	for month, week := range months {
+		for _, ranges := range week {
+			if len(ranges) > config.PlaceHoursMaxRanges {
+				return OpeningHours{}, false
+			}
+		}
+		weeks[month] = formatWeek(week)
+	}
+	// The first month whose week differs from the month before starts a season: none means one week all year.
+	start := -1
+	for month := range weeks {
+		if !sameWeek(weeks[month], weeks[(month+monthsPerYear-1)%monthsPerYear]) {
+			start = month
+			break
 		}
 	}
-	return formatWeek(week), true
+	if start < 0 {
+		return OpeningHours{Days: &weeks[0]}, true
+	}
+	var seasons []Season
+	for offset := range monthsPerYear {
+		month := (start + offset) % monthsPerYear
+		if offset > 0 && sameWeek(weeks[month], seasons[len(seasons)-1].Days) {
+			seasons[len(seasons)-1].ToMonth = month + 1
+			continue
+		}
+		seasons = append(seasons, Season{FromMonth: month + 1, ToMonth: month + 1, Days: weeks[month]})
+	}
+	slices.SortFunc(seasons, func(a, b Season) int { return seasonOrder(a) - seasonOrder(b) })
+	return OpeningHours{Seasons: seasons}, true
+}
+
+// seasonOrder puts the season holding January first, then the others by their first month.
+func seasonOrder(season Season) int {
+	if season.ToMonth < season.FromMonth {
+		return 0
+	}
+	return season.FromMonth
+}
+
+func sameWeek(a, b Week) bool {
+	for day := range a {
+		if !slices.Equal(a[day], b[day]) {
+			return false
+		}
+	}
+	return true
 }
 
 // formatWeek sorts each day's ranges and writes them "HH:MM".
-func formatWeek(week [7][]minuteRange) OpeningHours {
-	var hours OpeningHours
+func formatWeek(week [7][]minuteRange) Week {
+	var formatted Week
 	for day, ranges := range week {
 		sorted := slices.SortedFunc(slices.Values(ranges), func(a, b minuteRange) int { return a.opens - b.opens })
 		// Never nil: a closed day is stored and sent as [], not null.
-		hours.Days[day] = make([]TimeRange, 0, len(sorted))
+		formatted[day] = make([]TimeRange, 0, len(sorted))
 		for _, timeRange := range sorted {
-			hours.Days[day] = append(hours.Days[day], TimeRange{
+			formatted[day] = append(formatted[day], TimeRange{
 				Opens:  formatMinutes(timeRange.opens),
 				Closes: formatMinutes(timeRange.closes),
 			})
 		}
 	}
-	return hours
+	return formatted
 }
 
 func formatMinutes(minutes int) string {

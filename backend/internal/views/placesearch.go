@@ -25,6 +25,9 @@ func NewFoundPlaces(places []services.FoundPlace) []api.FoundPlace {
 		if place.OSMRef != "" {
 			view.OsmRef = &place.OSMRef
 		}
+		if place.IsAddress {
+			view.IsAddress = &place.IsAddress
+		}
 		views = append(views, view)
 	}
 	return views

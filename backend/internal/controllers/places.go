@@ -62,7 +62,7 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		views.WriteError(w, c.logger, errorCode)
 		return
 	}
-	place, err := c.places.Create(r.Context(), user.ID, services.NewPlace{
+	input := services.NewPlace{
 		Country:       body.Country,
 		Name:          body.Name,
 		Category:      string(body.Category),
@@ -74,9 +74,14 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		Website:       orEmpty(body.Website),
 		Notes:         orEmpty(body.Notes),
 		OSMRef:        orEmpty(body.OsmRef),
+		Phone:         orEmpty(body.Phone),
 		PriceCents:    body.PriceCents,
 		PriceCurrency: body.PriceCurrency,
-	})
+	}
+	if body.PaymentMethods != nil {
+		input.PaymentMethods = paymentMethodNames(*body.PaymentMethods)
+	}
+	place, err := c.places.Create(r.Context(), user.ID, input)
 	if err != nil {
 		c.writeError(w, "create place", err)
 		return
@@ -107,6 +112,11 @@ func (c *PlaceController) UpdatePlace(w http.ResponseWriter, r *http.Request, id
 		PriceCurrency: body.PriceCurrency,
 		Website:       body.Website,
 		Notes:         body.Notes,
+		Phone:         body.Phone,
+	}
+	if body.PaymentMethods != nil {
+		methods := paymentMethodNames(*body.PaymentMethods)
+		changes.PaymentMethods = &methods
 	}
 	if body.Category != nil {
 		category := string(*body.Category)
@@ -139,7 +149,7 @@ func (c *PlaceController) SetPlaceHours(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	var body api.PlaceHours
+	var body api.PlaceWeek
 	if errorCode, ok := decodeJSONBody(r, &body); !ok {
 		views.WriteError(w, c.logger, errorCode)
 		return
@@ -201,4 +211,13 @@ func orEmpty(text *string) string {
 		return ""
 	}
 	return *text
+}
+
+// paymentMethodNames turns the means of payment of a body into the service's names; the service checks them.
+func paymentMethodNames(methods []api.PaymentMethod) []string {
+	names := make([]string, 0, len(methods))
+	for _, method := range methods {
+		names = append(names, string(method))
+	}
+	return names
 }

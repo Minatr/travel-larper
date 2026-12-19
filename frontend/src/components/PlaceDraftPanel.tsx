@@ -2,6 +2,7 @@ import { ChevronLeft, CircleAlert, Move, Star, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useOsmInfo } from '../hooks/useOsmInfo.ts'
 import type { PinAddress } from '../hooks/usePlaceAddress.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { OUTLINE_BUTTON, PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
@@ -13,6 +14,7 @@ import {
   PLACE_NAME_MAX_LENGTH,
   type PlacedDraft,
   type PlaceDraft,
+  osmTarget,
 } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
@@ -109,6 +111,7 @@ function PlaceForm({
   const { fields, editing } = draft
   const missing = missingFields(fields)
   const invalid = invalidDetail(fields)
+  const osmInfo = useOsmInfo(osmTarget(draft))
   const duplicate = duplicateOf(places, fields.name, draft.position, editing?.id ?? null)
   // The name it was told about: saved again as is, the place goes; renamed, it is checked again.
   const [warnedName, setWarnedName] = useState<string | null>(null)
@@ -118,8 +121,13 @@ function PlaceForm({
   const nameId = useId()
   const missingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
+  // The name to type gets the focus; one already known does not on a touch screen, where the focus opens the keyboard
+  // over the form for nothing.
+  const focusName = useRef(fields.name.trim() === '' || window.matchMedia('(pointer: fine)').matches)
   useEffect(() => {
-    nameRef.current?.focus()
+    if (focusName.current) {
+      nameRef.current?.focus()
+    }
   }, [])
 
   const submit = (event: FormEvent) => {
@@ -209,6 +217,7 @@ function PlaceForm({
         country={country}
         invalid={invalid}
         newPlace={editing === undefined}
+        osmInfo={osmInfo}
       />
 
       {draft.editing !== undefined && (

@@ -12,25 +12,72 @@ func week(t *testing.T, days ...[]string) OpeningHours {
 	if len(days) != 7 {
 		t.Fatalf("week() got %d days, want 7", len(days))
 	}
-	var hours OpeningHours
+	var days7 Week
 	for day, ranges := range days {
-		hours.Days[day] = []TimeRange{}
+		days7[day] = []TimeRange{}
 		for _, text := range ranges {
-			hours.Days[day] = append(hours.Days[day], TimeRange{Opens: text[:5], Closes: text[6:]})
+			days7[day] = append(days7[day], TimeRange{Opens: text[:5], Closes: text[6:]})
 		}
 	}
-	return hours
+	return OpeningHours{Days: &days7}
+}
+
+// season builds an expected season from its months and its week, as week() writes it.
+func season(fromMonth, toMonth int, hours OpeningHours) Season {
+	return Season{FromMonth: fromMonth, ToMonth: toMonth, Days: *hours.Days}
+}
+
+type osmHoursTest struct {
+	name string
+	text string
+	want OpeningHours
+}
+
+// seasonalTests are hours that change with the months: a week per season.
+func seasonalTests(t *testing.T) []osmHoursTest {
+	t.Helper()
+	afternoons := []string{"14:00-18:00"}
+	weekend := []string{"10:00-12:00", "14:00-18:00"}
+	closed := []string(nil)
+	winter := week(t, closed, afternoons, afternoons, afternoons, afternoons, afternoons, afternoons)
+	summer := week(t, closed, afternoons, afternoons, afternoons, afternoons, weekend, weekend)
+	nineToFive := []string{"09:00-17:00"}
+	return []osmHoursTest{
+		{
+			"a season past December, rules sharing their months (Musée Bertrand)",
+			"Oct-May Tu-Su 14:00-18:00; Jun-Sep Tu-Fr 14:00-18:00; Jun-Sep Sa-Su 10:00-12:00,14:00-18:00",
+			OpeningHours{Seasons: []Season{season(10, 5, winter), season(6, 9, summer)}},
+		},
+		{
+			"months of their own, the rest closed",
+			"Jan-Mar Mo-Fr 09:00-17:00",
+			OpeningHours{Seasons: []Season{
+				season(1, 3, week(t, nineToFive, nineToFive, nineToFive, nineToFive, nineToFive, closed, closed)),
+				season(4, 12, week(t, closed, closed, closed, closed, closed, closed, closed)),
+			}},
+		},
+		{
+			"a rule for all year, then for some months: the rest of the year one season",
+			"Mo-Fr 09:00-17:00; Jul-Aug Sa 10:00-12:00",
+			OpeningHours{Seasons: []Season{
+				season(9, 6, week(t, nineToFive, nineToFive, nineToFive, nineToFive, nineToFive, closed, closed)),
+				season(7, 8, week(t, nineToFive, nineToFive, nineToFive, nineToFive, nineToFive,
+					[]string{"10:00-12:00"}, closed)),
+			}},
+		},
+		{
+			"months that change nothing: one week",
+			"Mo 09:00-17:00; Jan-Dec Mo 09:00-17:00",
+			week(t, nineToFive, closed, closed, closed, closed, closed, closed),
+		},
+	}
 }
 
 func TestParseOSMHours(t *testing.T) {
 	nineToSix := []string{"09:00-18:00"}
 	closed := []string(nil)
 	lunchAndDinner := []string{"12:00-14:30", "19:00-23:00"}
-	tests := []struct {
-		name string
-		text string
-		want OpeningHours
-	}{
+	tests := []osmHoursTest{
 		{"every day, all day", "24/7", week(t,
 			[]string{"00:00-24:00"}, []string{"00:00-24:00"}, []string{"00:00-24:00"}, []string{"00:00-24:00"},
 			[]string{"00:00-24:00"}, []string{"00:00-24:00"}, []string{"00:00-24:00"})},
@@ -60,7 +107,7 @@ func TestParseOSMHours(t *testing.T) {
 		{"ranges sorted", "Mo 14:00-18:00,09:00-12:00", week(t,
 			[]string{"09:00-12:00", "14:00-18:00"}, closed, closed, closed, closed, closed, closed)},
 	}
-	for _, test := range tests {
+	for _, test := range append(tests, seasonalTests(t)...) {
 		t.Run(test.name, func(t *testing.T) {
 			got, ok := ParseOSMHours(test.text)
 			if !ok {
@@ -78,7 +125,7 @@ func TestParseOSMHoursUnreadable(t *testing.T) {
 		"",
 		";",
 		"Mo-Fr",
-		"Jan-Mar Mo-Fr 09:00-18:00",
+		"Jun-Sep",
 		"Mo-Fr 09:00-18:00; Dec 24 off",
 		"Mo-Fr sunrise-sunset",
 		"Mo-Fr 09:00-18:00+",

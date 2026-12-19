@@ -1,5 +1,6 @@
 /** Cents in a unit of any currency: prices are integer cents, ×100 whatever the currency (1,500 ¥ is 150000). */
-const CENTS_PER_UNIT = 100
+/** Cents in a unit of a currency, as the API counts them whatever the currency. */
+export const CENTS_PER_UNIT = 100
 
 /**
  * "25 €", "12,50 €", "1 500 ¥": an estimated price in the user's language, cents shown only when there are some. The
@@ -45,8 +46,14 @@ export const PLACE_WEBSITE_MAX_LENGTH = 2000
 /** Longest notes of a place, in characters: the API's limit. */
 export const PLACE_NOTES_MAX_LENGTH = 5000
 
-/** An amount as typed: whole units up to a million, then at most two decimals, after a point or a comma. */
-const TYPED_AMOUNT = /^(\d{1,7})(?:[.,](\d{1,2}))?$/
+/** Highest price of a place, in cents: the API's limit, a billion in any currency (the dong, the rial). */
+export const PLACE_PRICE_MAX_CENTS = 100_000_000_000
+
+/**
+ * An amount as typed: whole units, then at most two decimals, after a point or a comma. Read beyond the limit, so
+ * that a price too high is told apart from a text that is no amount.
+ */
+const TYPED_AMOUNT = /^(\d{1,12})(?:[.,](\d{1,2}))?$/
 
 /**
  * The cents of a price as typed ("12", "12,5", "1 500"), worked out on the text, never through a float; null when it
@@ -79,4 +86,26 @@ export function normalizedWebsite(text: string): string {
     return trimmed
   }
   return `https://${trimmed}`
+}
+
+/** Longest phone number of a place, in characters: the API's limit. */
+export const PLACE_PHONE_MAX_LENGTH = 30
+
+// Digits, spaces and the usual signs, as the API checks them.
+const PHONE_PATTERN = /^\+?[0-9 ().\-/]+$/
+// The fewest digits of a phone number: the shortest emergency numbers (112) have three.
+const MIN_PHONE_DIGITS = 3
+
+/** Whether a trimmed text is a phone number the API keeps. */
+export function isPhone(text: string): boolean {
+  return (
+    text.length <= PLACE_PHONE_MAX_LENGTH &&
+    PHONE_PATTERN.test(text) &&
+    text.replace(/[^0-9]/g, '').length >= MIN_PHONE_DIGITS
+  )
+}
+
+/** The tel: link of a phone number, without its spaces and signs: "+33140204848" calls on any phone. */
+export function phoneLink(phone: string): string {
+  return `tel:${phone.replace(/[^0-9+]/g, '')}`
 }

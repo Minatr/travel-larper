@@ -193,7 +193,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         saveChanges(editing, placeChanges(editing, fields, position, address))
         return
       }
-      const { price, website, notes } = detailsOf(fields)
+      const { price, paymentMethods, website, phone, notes } = detailsOf(fields)
       setSaving(true)
       void createPlace({
         country,
@@ -204,7 +204,9 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         longitude: position.longitude,
         ...(address === null ? {} : { address: address.label, ...(address.city === '' ? {} : { city: address.city }) }),
         ...price,
+        ...(paymentMethods.length === 0 ? {} : { paymentMethods }),
         ...(website === '' ? {} : { website }),
+        ...(phone === '' ? {} : { phone }),
         ...(notes === '' ? {} : { notes }),
         ...(osmRef === undefined ? {} : { osmRef }),
       }).then((result) => {

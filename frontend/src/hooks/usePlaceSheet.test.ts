@@ -15,6 +15,7 @@ const LOUVRE: Place = {
   longitude: 2.34,
   mustDo: false,
   visited: false,
+  paymentMethods: [],
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
 }
@@ -117,5 +118,40 @@ describe('usePlaceSheet', () => {
 
     await waitFor(() => expect(onGone).toHaveBeenCalledOnce())
     expect(result.current.list).toEqual([])
+  })
+
+  describe('the hours lookup', () => {
+    it('shows the hours found, and says when OpenStreetMap knows none', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(Response.json({ ...LOUVRE, hoursStatus: 'missing' }))),
+      )
+      const { result } = renderSheet()
+      act(() => result.current.sheet.select('p1'))
+
+      act(() => result.current.sheet.lookUpHours(LOUVRE))
+
+      expect(result.current.sheet.lookup).toBe('looking')
+      await waitFor(() => expect(result.current.sheet.lookup).toBe('none'))
+      expect(fetch).toHaveBeenCalledWith('/api/places/p1/hours/lookup', { method: 'POST' })
+      expect(result.current.sheet.selected?.hoursStatus).toBe('missing')
+    })
+
+    it.each([
+      [503, 'search_unavailable', 'failed'],
+      [429, 'daily_limit', 'dailyLimit'],
+    ])('says why it failed (HTTP %i, %s)', async (status, code, state) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(Response.json({ code, message: '' }, { status }))),
+      )
+      const { result } = renderSheet()
+      act(() => result.current.sheet.select('p1'))
+
+      act(() => result.current.sheet.lookUpHours(LOUVRE))
+
+      await waitFor(() => expect(result.current.sheet.lookup).toBe(state))
+    })
   })
 })

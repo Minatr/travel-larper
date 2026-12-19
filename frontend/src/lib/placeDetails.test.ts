@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatPrice, isWebLink, normalizedWebsite, parsePrice, priceText, websiteLabel } from './placeDetails.ts'
+import {
+  formatPrice,
+  isPhone,
+  isWebLink,
+  normalizedWebsite,
+  parsePrice,
+  phoneLink,
+  priceText,
+  websiteLabel,
+} from './placeDetails.ts'
 
 describe('formatPrice', () => {
   it.each([
@@ -76,5 +85,21 @@ describe('normalizedWebsite', () => {
     ['javascript:alert(1)', 'javascript:alert(1)'],
   ])('makes %j a link: %j', (text, want) => {
     expect(normalizedWebsite(text)).toBe(want)
+  })
+})
+
+describe('isPhone', () => {
+  it.each(['+33 1 40 20 53 17', '(555) 123-4567', '112', '01.23.45.67.89'])('keeps %s', (phone) => {
+    expect(isPhone(phone)).toBe(true)
+  })
+
+  it.each(['call us', '+1 2', '0'.repeat(31), '01 23 45 67 89 ext. 4'])('refuses %s', (phone) => {
+    expect(isPhone(phone)).toBe(false)
+  })
+})
+
+describe('phoneLink', () => {
+  it('keeps the digits and the plus only', () => {
+    expect(phoneLink('+33 (0)1 40-20.53/17')).toBe('tel:+330140205317')
   })
 })

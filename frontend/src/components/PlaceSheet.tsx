@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, CircleAlert, Copy, MapPin, Pencil, Star } from 'lucide-react'
-import { type CSSProperties, type RefObject, useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard.ts'
@@ -15,21 +15,9 @@ import { Button } from './ui/button.tsx'
 /**
  * The top of a place's sheet, in place of the country's in the panel: a band in the category's color with the way back
  * to "My places", "visited" and the "must-do" star, the category's badge astride its edge, then the name and the
- * address. On a phone, `folded` (the sheet scrolled down) leaves the band alone, with the name in it. Folded drawer or
- * not, it always shows.
+ * address. Folded drawer or not, it always shows.
  */
-export function PlaceSheetHeader({
-  place,
-  sheet,
-  folded = false,
-  foldableRef,
-}: {
-  place: Place
-  sheet: PlaceSheetControls
-  folded?: boolean
-  /** The part that folds away, measured to fold only when there is more to scroll than it hides. */
-  foldableRef?: RefObject<HTMLDivElement | null>
-}) {
+export function PlaceSheetHeader({ place, sheet }: { place: Place; sheet: PlaceSheetControls }) {
   const { t } = useTranslation()
   const Icon = PLACE_ICONS[shownCategory(place.category)]
   const category = t(`places.category.${shownCategory(place.category)}`)
@@ -39,13 +27,7 @@ export function PlaceSheetHeader({
        * The band spans the panel to its edges: on a phone, up over the drawer's handle, whose taps go through it
        * (pointer-events-none) except on its buttons.
        */}
-      <div
-        className={cn(
-          'pointer-events-none relative -mx-3.5 flex h-20 items-start gap-2 rounded-t-2xl bg-(--cat) px-3 pt-2 text-card-foreground max-sm:-mt-7 max-sm:pt-7 sm:-mt-3 sm:rounded-t-xl',
-          'transition-[height] duration-300 ease-sheet motion-reduce:transition-none',
-          folded ? 'max-sm:h-[4.875rem]' : 'max-sm:h-[6.75rem]',
-        )}
-      >
+      <div className="pointer-events-none relative -mx-3.5 flex h-20 items-start gap-2 rounded-t-2xl bg-(--cat) px-3 pt-2 text-card-foreground max-sm:-mt-7 max-sm:h-[6.75rem] max-sm:pt-7 sm:-mt-3 sm:rounded-t-xl">
         {/* The drawer's handle, drawn again on the band that covers it. */}
         <span
           aria-hidden
@@ -60,22 +42,12 @@ export function PlaceSheetHeader({
         >
           <ChevronLeft aria-hidden className="size-5" />
         </button>
-        {/* On a phone only, there all along: it fades in as the badge and the name below fold away. */}
-        <p
-          aria-hidden
-          className={cn(
-            'tag-title mt-2.5 min-w-0 flex-1 truncate text-xl leading-none transition-opacity duration-300 motion-reduce:transition-none sm:hidden',
-            !folded && 'opacity-0',
-          )}
-        >
-          {place.name}
-        </p>
         <button
           type="button"
           aria-pressed={place.visited}
           onClick={() => sheet.toggle('visited')}
           className={cn(
-            'pointer-events-auto mt-0.5 flex h-9 sm:ml-auto shrink-0 items-center gap-1.5 rounded-full border-2 border-card-foreground pr-3 pl-2 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'pointer-events-auto mt-0.5 ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full border-2 border-card-foreground pr-3 pl-2 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             place.visited ? 'bg-card-foreground text-(--cat)' : 'hover:bg-card-foreground/10',
           )}
         >
@@ -97,18 +69,9 @@ export function PlaceSheetHeader({
           <Star aria-hidden className={cn('size-5', place.mustDo && 'fill-current')} />
         </button>
       </div>
-      {/*
-       * Pulled up astride the band's edge, over it (relative, as the band is). On a phone, folded, its height slides to
-       * nothing (a grid row from 1fr to 0fr) as it fades.
-       */}
-      <div
-        ref={foldableRef}
-        className={cn(
-          'relative -mt-[35px] grid grid-rows-[1fr] transition-[grid-template-rows,margin,opacity] duration-300 ease-sheet motion-reduce:transition-none',
-          folded && 'max-sm:mt-0 max-sm:grid-rows-[0fr] max-sm:opacity-0',
-        )}
-      >
-        <div className="flex min-h-0 flex-col items-center overflow-hidden pt-[5px] text-center">
+      {/* Pulled up astride the band's edge, over it (relative, as the band is). */}
+      <div className="relative -mt-[35px]">
+        <div className="flex flex-col items-center pt-[5px] text-center">
           {/* The category's badge, as on its pin, cut out of the paper around it. */}
           <span
             role="img"
@@ -148,7 +111,7 @@ export function PlaceSheet({
 
   return (
     <div>
-      <PlaceDetails place={place} />
+      <PlaceDetails place={place} sheet={sheet} />
 
       <Button className="mt-3 min-h-11 w-full" onClick={() => onEdit(place)}>
         <Pencil aria-hidden />

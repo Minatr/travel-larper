@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"math"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,7 @@ const (
 	testPlaceCityMaxLength    = 10
 	testPlaceWebsiteMaxLength = 40
 	testPlaceNotesMaxLength   = 20
+	testPlacePhoneMaxLength   = 20
 	testPlacePriceMaxCents    = 100_000
 )
 
@@ -127,6 +130,7 @@ func newTestPlaceServiceWithZones(store *fakePlaceStore, timeZones *fakeTimeZone
 		City:       testPlaceCityMaxLength,
 		Website:    testPlaceWebsiteMaxLength,
 		Notes:      testPlaceNotesMaxLength,
+		Phone:      testPlacePhoneMaxLength,
 		PriceCents: testPlacePriceMaxCents,
 	}, timeZones)
 }
@@ -205,8 +209,10 @@ func TestPlaceServiceCreate(t *testing.T) {
 		Latitude:    45.7623,
 		Longitude:   4.8227,
 		TimeZone:    store.gotCreate.TimeZone,
+		// Never nil: the column is NOT NULL.
+		PaymentMethods: []string{},
 	}
-	if !samePointee(store.gotCreate.TimeZone, ptr("Europe/Paris")) || store.gotCreate != want {
+	if !samePointee(store.gotCreate.TimeZone, ptr("Europe/Paris")) || !reflect.DeepEqual(store.gotCreate, want) {
 		t.Fatalf("store got %+v, want %+v (name trimmed)", store.gotCreate, want)
 	}
 }
@@ -250,6 +256,16 @@ func TestPlaceServiceCreateRefusesInvalidPlaces(t *testing.T) {
 			change: func(p *NewPlace) { p.Notes = strings.Repeat("é", testPlaceNotesMaxLength+1) },
 		},
 		{name: "unknown OpenStreetMap object", change: func(p *NewPlace) { p.OSMRef = "area/12" }},
+		{name: "phone with letters", change: func(p *NewPlace) { p.Phone = "call 0123" }},
+		{name: "phone of two digits", change: func(p *NewPlace) { p.Phone = "+1 2" }},
+		{
+			name:   "phone too long",
+			change: func(p *NewPlace) { p.Phone = strings.Repeat("1", testPlacePhoneMaxLength+1) },
+		},
+		{
+			name:   "unknown means of payment",
+			change: func(p *NewPlace) { p.PaymentMethods = []string{"card", "bitcoin"} },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -757,5 +773,36 @@ func TestPlaceServiceDeleteHours(t *testing.T) {
 	_, err := newTestPlaceService(&fakePlaceStore{}).DeleteHours(context.Background(), placeOwner, placeID)
 	if !errors.Is(err, ErrPlaceNotFound) {
 		t.Fatalf("DeleteHours() of another user's place = %v, want ErrPlaceNotFound", err)
+	}
+}
+
+func TestPlaceServiceKeepsPhoneAndPaymentMethods(t *testing.T) {
+	store := &fakePlaceStore{found: true}
+	service := newTestPlaceService(store)
+
+	_, err := service.Create(context.Background(), placeOwner, NewPlace{
+		Country: "FR", Name: "Fourvière", Category: "visit", Latitude: 45.76, Longitude: 4.82,
+		Phone: " +33 4 78 25 13 01 ", PaymentMethods: []string{"cash", "card", "cash"},
+	})
+
+	if err != nil || !samePointee(store.gotCreate.Phone, ptr("+33 4 78 25 13 01")) ||
+		!slices.Equal(store.gotCreate.PaymentMethods, []string{"card", "cash"}) {
+		t.Fatalf("Create() = %v, store got phone %v, payment %v; want them trimmed and in order", err,
+			store.gotCreate.Phone, store.gotCreate.PaymentMethods)
+	}
+
+	_, err = service.Update(context.Background(), placeOwner, placeID, PlaceChanges{
+		Phone: ptr(""), PaymentMethods: ptr([]string{}),
+	})
+
+	got := store.gotUpdate
+	if err != nil || !samePointee(got.Phone, ptr("")) || got.PaymentMethods == nil || len(got.PaymentMethods) != 0 {
+		t.Fatalf("Update() = %v, store got phone %v, payment %#v; want both cleared", err, got.Phone,
+			got.PaymentMethods)
+	}
+
+	_, err = service.Update(context.Background(), placeOwner, placeID, PlaceChanges{Name: ptr("Fourvière")})
+	if err != nil || store.gotUpdate.PaymentMethods != nil || store.gotUpdate.Phone != nil {
+		t.Fatalf("Update(name) = %v, store got %+v; want the phone and payment left alone", err, store.gotUpdate)
 	}
 }

@@ -20,17 +20,26 @@ import (
 // needs no migration, but renaming or removing one means reclassifying the places that use it.
 var placeCategories = []string{"visit", "nature", "food", "nightlife", "shopping", "lodging", "other"}
 
+// paymentMethods are the means of payment a place may accept, as PaymentMethod in openapi.yaml, in the order they
+// are kept.
+var paymentMethods = []string{"card", "cash"}
+
 // Bounds of a position, in degrees.
 const (
 	maxLatitude  = 90
 	maxLongitude = 180
 )
 
+// minPhoneDigits is the fewest digits of a phone number: the shortest emergency numbers (112) have three.
+const minPhoneDigits = 3
+
 var (
 	// currencyCodePattern is an ISO 4217 code, as the API writes it; whether the currency exists is the user's call.
 	currencyCodePattern = regexp.MustCompile(`^[A-Z]{3}$`)
 	// osmRefPattern is an OpenStreetMap object, as OsmRef in openapi.yaml.
 	osmRefPattern = regexp.MustCompile(`^(node|way|relation)/[0-9]{1,19}$`)
+	// phonePattern is a phone number as written anywhere: digits, spaces and the usual signs.
+	phonePattern = regexp.MustCompile(`^\+?[0-9 ().\-/]+$`)
 )
 
 // Place is a place of a user's library.
@@ -57,9 +66,14 @@ type Place struct {
 	// TimeZone is the IANA zone of the position, set with the hours.
 	TimeZone string
 	// OSMRef is the OpenStreetMap object the place was found as ("node/123"), to look its hours up; empty otherwise.
-	OSMRef    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	OSMRef string
+	Phone  string
+	// PaymentMethods lists the means of payment accepted, card then cash; empty when not known.
+	PaymentMethods []string
+	// HoursCheckedOn is the day a mapper last checked the hours found in OpenStreetMap, nil when unknown.
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // Price is an estimated price per person, in integer cents of an ISO 4217 currency: never a float for money.
@@ -84,30 +98,35 @@ type NewPlace struct {
 	Website       string
 	Notes         string
 	OSMRef        string
+	Phone         string
+	// PaymentMethods are the means of payment accepted, among paymentMethods.
+	PaymentMethods []string
 }
 
 // PlaceChanges holds the fields of a place to change; nil leaves a field as it is. Latitude and Longitude go together,
-// PriceCents and PriceCurrency too; an empty Address, City, Website or Notes clears it, and an empty PriceCurrency
-// without PriceCents clears the price.
+// PriceCents and PriceCurrency too; an empty Address, City, Website, Notes or Phone clears it, an empty PriceCurrency
+// without PriceCents clears the price, and PaymentMethods replaces the means of payment (empty: none known).
 type PlaceChanges struct {
-	Name          *string
-	Category      *string
-	MustDo        *bool
-	Visited       *bool
-	Latitude      *float64
-	Longitude     *float64
-	Address       *string
-	City          *string
-	PriceCents    *int64
-	PriceCurrency *string
-	Website       *string
-	Notes         *string
+	Name           *string
+	Category       *string
+	MustDo         *bool
+	Visited        *bool
+	Latitude       *float64
+	Longitude      *float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Phone          *string
+	PaymentMethods *[]string
 }
 
 // PlaceLimits bound a place's text fields, in characters, and its price, in cents (internal/config).
 type PlaceLimits struct {
-	Name, Address, City, Website, Notes int
-	PriceCents                          int64
+	Name, Address, City, Website, Notes, Phone int
+	PriceCents                                 int64
 }
 
 // PlaceStore reads and writes the places of the users' libraries.
@@ -170,10 +189,11 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 // Create adds a place to the library of userID. Its texts are cleaned (cleanText).
 func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPlace) (Place, error) {
 	name, address, city := cleanText(place.Name), cleanText(place.Address), cleanText(place.City)
-	website, notes := cleanText(place.Website), cleanText(place.Notes)
+	website, notes, phone := cleanText(place.Website), cleanText(place.Notes), cleanText(place.Phone)
+	methods, methodsOK := sortedPaymentMethods(place.PaymentMethods)
 	if _, ok := s.catalog.Country(place.Country); !ok || !s.validName(name) || !validCategory(place.Category) ||
 		!validPosition(place.Latitude, place.Longitude) || !s.validAddress(address, city) ||
-		!s.validDetails(place, website, notes) {
+		!s.validDetails(place, website, notes) || !s.validPhone(phone) || !methodsOK {
 		return Place{}, ErrInvalidPlace
 	}
 	timeZone, err := s.timeZones.TimeZoneAt(place.Latitude, place.Longitude)
@@ -181,18 +201,20 @@ func (s *PlaceService) Create(ctx context.Context, userID uuid.UUID, place NewPl
 		return Place{}, err
 	}
 	row, err := s.store.CreatePlace(ctx, models.CreatePlaceParams{
-		UserID:      userID,
-		CountryCode: place.Country,
-		Name:        name,
-		Category:    place.Category,
-		MustDo:      place.MustDo,
-		Longitude:   place.Longitude,
-		Latitude:    place.Latitude,
-		Address:     nonEmpty(address),
-		City:        nonEmpty(city),
-		Website:     nonEmpty(website),
-		Notes:       nonEmpty(notes),
-		OsmRef:      nonEmpty(place.OSMRef),
+		UserID:         userID,
+		CountryCode:    place.Country,
+		Name:           name,
+		Category:       place.Category,
+		MustDo:         place.MustDo,
+		Longitude:      place.Longitude,
+		Latitude:       place.Latitude,
+		Address:        nonEmpty(address),
+		City:           nonEmpty(city),
+		Website:        nonEmpty(website),
+		Notes:          nonEmpty(notes),
+		OsmRef:         nonEmpty(place.OSMRef),
+		Phone:          nonEmpty(phone),
+		PaymentMethods: methods,
 		// Both or neither: validOptionalPrice checked it.
 		PriceCents:    place.PriceCents,
 		PriceCurrency: place.PriceCurrency,
@@ -361,6 +383,20 @@ func (s *PlaceService) detailParams(
 		}
 		params.Notes = &notes
 	}
+	if changes.Phone != nil {
+		phone := cleanText(*changes.Phone)
+		if !s.validPhone(phone) {
+			return models.UpdatePlaceParams{}, ErrInvalidPlace
+		}
+		params.Phone = &phone
+	}
+	if changes.PaymentMethods != nil {
+		methods, ok := sortedPaymentMethods(*changes.PaymentMethods)
+		if !ok {
+			return models.UpdatePlaceParams{}, ErrInvalidPlace
+		}
+		params.PaymentMethods = methods
+	}
 	return params, nil
 }
 
@@ -384,6 +420,41 @@ func (s *PlaceService) validAddress(address, city string) bool {
 func (s *PlaceService) validDetails(place NewPlace, website, notes string) bool {
 	return s.validOptionalPrice(place.PriceCents, place.PriceCurrency) && s.validWebsite(website) &&
 		s.validNotes(notes) && (place.OSMRef == "" || osmRefPattern.MatchString(place.OSMRef))
+}
+
+// validPhone checks a cleaned phone number, which may be empty.
+func (s *PlaceService) validPhone(phone string) bool {
+	if phone == "" {
+		return true
+	}
+	// ASCII once the pattern matches: bytes are characters.
+	return utf8.RuneCountInString(phone) <= s.limits.Phone && phonePattern.MatchString(phone) &&
+		len(phone)-len(strings.Map(dropDigit, phone)) >= minPhoneDigits
+}
+
+// dropDigit removes the digits of a text, in strings.Map.
+func dropDigit(r rune) rune {
+	if r >= '0' && r <= '9' {
+		return -1
+	}
+	return r
+}
+
+// sortedPaymentMethods returns the means of payment in their order, each once, never nil (an empty list clears
+// them); false for an unknown one.
+func sortedPaymentMethods(methods []string) ([]string, bool) {
+	sorted := []string{}
+	for _, method := range paymentMethods {
+		if slices.Contains(methods, method) {
+			sorted = append(sorted, method)
+		}
+	}
+	for _, method := range methods {
+		if !slices.Contains(paymentMethods, method) {
+			return nil, false
+		}
+	}
+	return sorted, true
 }
 
 // validOptionalPrice checks a price that may be missing, but not half missing.
@@ -440,23 +511,26 @@ func validPosition(latitude, longitude float64) bool {
 // newPlace converts a row: the queries all return the same columns, so the other row types convert to this one.
 func newPlace(row models.ListPlacesRow) (Place, error) {
 	place := Place{
-		ID:          row.ID,
-		Country:     row.CountryCode,
-		Name:        row.Name,
-		Category:    row.Category,
-		MustDo:      row.MustDo,
-		Visited:     row.Visited,
-		Latitude:    row.Latitude,
-		Longitude:   row.Longitude,
-		Address:     orEmpty(row.Address),
-		City:        orEmpty(row.City),
-		Website:     orEmpty(row.Website),
-		Notes:       orEmpty(row.Notes),
-		HoursStatus: orEmpty(row.HoursStatus),
-		TimeZone:    orEmpty(row.TimeZone),
-		OSMRef:      orEmpty(row.OsmRef),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
+		ID:             row.ID,
+		Country:        row.CountryCode,
+		Name:           row.Name,
+		Category:       row.Category,
+		MustDo:         row.MustDo,
+		Visited:        row.Visited,
+		Latitude:       row.Latitude,
+		Longitude:      row.Longitude,
+		Address:        orEmpty(row.Address),
+		City:           orEmpty(row.City),
+		Website:        orEmpty(row.Website),
+		Notes:          orEmpty(row.Notes),
+		HoursStatus:    orEmpty(row.HoursStatus),
+		TimeZone:       orEmpty(row.TimeZone),
+		OSMRef:         orEmpty(row.OsmRef),
+		Phone:          orEmpty(row.Phone),
+		PaymentMethods: row.PaymentMethods,
+		HoursCheckedOn: row.HoursCheckedOn,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
 	}
 	// The database checks that both or neither are set.
 	if row.PriceCents != nil && row.PriceCurrency != nil {

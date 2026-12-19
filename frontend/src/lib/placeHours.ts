@@ -1,9 +1,10 @@
-import type { PlaceHours, TimeRange } from '../models/place.ts'
+import type { HoursSeason, TimeRange, Week } from '../models/place.ts'
 
 /** Minutes in a day: "24:00", the latest a range closes on its own day. */
 const MINUTES_PER_DAY = 24 * 60
 /** Days in the week, Monday first as the API sends them. */
 const DAYS_PER_WEEK = 7
+const MONTHS_PER_YEAR = 12
 /** A Monday, for the names of the days: 2024-01-01 was one (UTC, at noon so that no time zone moves it). */
 const SOME_MONDAY = Date.UTC(2024, 0, 1, 12)
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
@@ -38,12 +39,13 @@ function endsNextDay({ opens, closes }: Minutes): boolean {
 }
 
 /**
- * The day of the week (0 for Monday) and the minutes since midnight at `now` in `timeZone`: the place's own time, not
- * the phone's (a museum in New York is not open at 3 p.m. in Paris).
+ * The month (1 for January), the day of the week (0 for Monday) and the minutes since midnight at `now` in
+ * `timeZone`: the place's own time, not the phone's (a museum in New York is not open at 3 p.m. in Paris).
  */
-export function localTime(now: Date, timeZone: string): { day: number; minutes: number } {
+export function localTime(now: Date, timeZone: string): { month: number; day: number; minutes: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
+    month: 'numeric',
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
@@ -51,13 +53,29 @@ export function localTime(now: Date, timeZone: string): { day: number; minutes: 
   }).formatToParts(now)
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
   const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday'))
-  return { day, minutes: Number(part('hour')) * 60 + Number(part('minute')) }
+  return { month: Number(part('month')), day, minutes: Number(part('hour')) * 60 + Number(part('minute')) }
 }
 
-/** Whether the place is open at `now` in its time zone, and until when, or when it opens again. */
-export function openingStatus(hours: PlaceHours, timeZone: string, now: Date): OpeningStatus {
+/** Whether a season holds in `month` (1 for January), one wrapping past December included. */
+export function inSeason({ fromMonth, toMonth }: HoursSeason, month: number): boolean {
+  return fromMonth <= toMonth ? month >= fromMonth && month <= toMonth : month >= fromMonth || month <= toMonth
+}
+
+/** The month after a season ends, when other hours start (1 for January). */
+export function monthAfter({ toMonth }: HoursSeason): number {
+  return (toMonth % MONTHS_PER_YEAR) + 1
+}
+
+/** The name of a month, 1 being January, in the user's language: "octobre", or short, "oct.". */
+export function monthName(month: number, locale: string, { short = false } = {}): string {
+  const date = new Date(Date.UTC(2024, month - 1, 15))
+  return new Intl.DateTimeFormat(locale, { month: short ? 'short' : 'long', timeZone: 'UTC' }).format(date)
+}
+
+/** Whether the place is open at `now` in its time zone, by `week`, and until when, or when it opens again. */
+export function openingStatus(days: Week, timeZone: string, now: Date): OpeningStatus {
   const { day, minutes: time } = localTime(now, timeZone)
-  const week = hours.days.map((ranges) => ranges.map(toMinutes))
+  const week = days.map((ranges) => ranges.map(toMinutes))
   const yesterday = week[(day + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK]
   // Still open from last night: a range of yesterday that ends this morning.
   const fromLastNight = yesterday.find((range) => endsNextDay(range) && time < range.closes)
@@ -116,4 +134,14 @@ export function dayName(day: number, locale: string, { capitalized = true } = {}
   const date = new Date(SOME_MONDAY + day * MILLISECONDS_PER_DAY)
   const name = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date)
   return capitalized ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : name
+}
+
+/** "October 2026": the month of a day ("2026-10-02"), in `locale`; the day as given when it cannot be read. */
+export function formatMonth(day: string, locale: string): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) {
+    return day
+  }
+  // UTC: a day has no time zone, and the user's own could move it to the month before.
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
 }

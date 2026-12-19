@@ -14,6 +14,7 @@ const LOUVRE: Place = {
   longitude: 2.34,
   mustDo: true,
   visited: false,
+  paymentMethods: [],
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
 }
@@ -27,6 +28,8 @@ function renderSheet(overrides: Partial<PlaceSheetControls> = {}) {
     remove: vi.fn(),
     removing: false,
     error: null,
+    lookup: null,
+    lookUpHours: vi.fn(),
     ...overrides,
   }
   const onEdit = vi.fn()
@@ -47,6 +50,8 @@ const SHEET: PlaceSheetControls = {
   remove: () => {},
   removing: false,
   error: null,
+  lookup: null,
+  lookUpHours: () => {},
 }
 
 describe('PlaceSheet', () => {

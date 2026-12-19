@@ -409,10 +409,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Look up the opening hours of one of the user's places in OpenStreetMap (Overpass, cached).
-         * @description Reads the OpenStreetMap place the place was found as, or else one of the same name within 50 m. Saves what it finds: the hours, none, or hours too complex to read. A place of another user answers 404, like an unknown one. Hours set by hand: manual_hours (409), delete them first. Overpass down or busy: search_unavailable (503). Too many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+         * Look up the opening hours of one of the user's places in OpenStreetMap (Nominatim, cached).
+         * @description Reads the OpenStreetMap place the place was found as, or else one of the same name within 50 m. Saves what it finds: the hours, none, or hours too complex to read. A place of another user answers 404, like an unknown one. Also saves the day a mapper last checked them, when OpenStreetMap tells. Hours set by hand: manual_hours (409), delete them first. Nominatim down or busy: search_unavailable (503). Too many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
          */
         post: operations["lookupPlaceHours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/osm-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return what OpenStreetMap tells of a place about to be added (Nominatim, cached).
+         * @description Website, phone, free entry and means of payment, offered in the form, never saved. Reads the object given by osmRef, or else the one named `name` within 50 m of lat and lon, as the lookup of hours does, whose cache it shares. Neither a valid osmRef nor a position with a name: invalid_place (400). Nominatim down or busy: search_unavailable (503). Too many calls in a minute: rate_limited (429); the day's calls used up: daily_limit (429).
+         */
+        get: operations["getPlaceOsmInfo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -668,6 +688,14 @@ export interface components {
             hoursStatus?: components["schemas"]["HoursStatus"];
             /** @description IANA time zone of the position (Europe/Paris), to tell whether it is open now. */
             timeZone?: string;
+            /**
+             * Format: date
+             * @description The day a mapper last checked the hours found in OpenStreetMap, when known.
+             */
+            hoursCheckedOn?: string;
+            phone?: string;
+            /** @description The means of payment accepted, card then cash; empty when not known. */
+            paymentMethods: components["schemas"]["PaymentMethod"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -688,6 +716,8 @@ export interface components {
             category?: components["schemas"]["PlaceCategory"];
             /** @description The OpenStreetMap object found ("node/123"), sent back with the place to read its hours. */
             osmRef?: string;
+            /** @description True for an address (a house, a street) rather than a place; its name is then no place's own. */
+            isAddress?: boolean;
         };
         /** @description The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there. */
         LinkedPlace: {
@@ -734,6 +764,9 @@ export interface components {
             website?: string;
             /** @description Trimmed; in characters. */
             notes?: string;
+            /** @description Trimmed; digits, spaces and + ( ) . - /, at least three digits. */
+            phone?: string;
+            paymentMethods?: components["schemas"]["PaymentMethod"][];
             /** @description The OpenStreetMap object the place was found as (FoundPlace), to read its hours. */
             osmRef?: string;
         };
@@ -763,26 +796,53 @@ export interface components {
             website?: string;
             /** @description Empty clears them. */
             notes?: string;
+            /** @description Empty clears it. */
+            phone?: string;
+            /** @description Replaces them; empty clears them. */
+            paymentMethods?: components["schemas"]["PaymentMethod"][];
         };
+        /**
+         * @description A means of payment a place accepts.
+         * @enum {string}
+         */
+        PaymentMethod: "card" | "cash";
         /**
          * @description What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
          * @enum {string}
          */
         HoursStatus: "found" | "manual" | "missing" | "unreadable";
-        /** @description The week, Monday first, in the place's local time. */
+        /** @description The hours of a place, in its local time: one week all year (days), or a week per season (seasons) for hours read in OpenStreetMap that change with the months; exactly one of the two. */
         PlaceHours: {
-            days: components["schemas"]["TimeRange"][][];
+            days?: components["schemas"]["Week"];
+            /** @description The seasons, the one holding January first; together they cover the 12 months. */
+            seasons?: components["schemas"]["HoursSeason"][];
         };
+        /** @description A week that holds from fromMonth to toMonth, both included; past December when toMonth is smaller. */
+        HoursSeason: {
+            fromMonth: number;
+            toMonth: number;
+            days: components["schemas"]["Week"];
+        };
+        /** @description Hours set by hand, one week all year. */
+        PlaceWeek: {
+            days: components["schemas"]["Week"];
+        };
+        /** @description The week, Monday first. */
+        Week: components["schemas"]["TimeRange"][][];
         /** @description A range closing at or before its opening ends the next day (22:00 to 02:00). */
         TimeRange: {
             opens: string;
             /** @description 24:00 for midnight. */
             closes: string;
         };
-        HoursLookup: {
-            place: components["schemas"]["Place"];
-            /** @description The website OpenStreetMap knows, when the place has none yet; offered, never saved. */
+        /** @description What OpenStreetMap tells of a place about to be added; offered, never saved. */
+        OsmInfo: {
             website?: string;
+            phone?: string;
+            /** @description True when the place is known to charge nothing; missing otherwise. */
+            free?: boolean;
+            /** @description The means of payment known to be accepted; empty when none is known. */
+            paymentMethods: components["schemas"]["PaymentMethod"][];
         };
         CurrentUser: {
             /** Format: uuid */
@@ -1400,7 +1460,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlaceHours"];
+                "application/json": components["schemas"]["PlaceWeek"];
             };
         };
         responses: {
@@ -1450,13 +1510,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The place as saved, and the website OpenStreetMap knows, offered to the user. */
+            /** @description The place as saved, with its hours. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HoursLookup"];
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPlaceOsmInfo: {
+        parameters: {
+            query?: {
+                /** @description The OpenStreetMap object the place was found as (FoundPlace). */
+                osmRef?: string;
+                /** @description Latitude, in degrees, without osmRef. */
+                lat?: number;
+                /** @description Longitude, in degrees, without osmRef. */
+                lon?: number;
+                /** @description The place's name, without osmRef. */
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is known; nothing when no object matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OsmInfo"];
                 };
             };
             default: components["responses"]["Error"];

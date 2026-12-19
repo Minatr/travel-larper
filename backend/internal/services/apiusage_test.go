@@ -69,8 +69,8 @@ func TestAPIUsageServiceList(t *testing.T) {
 
 	if err != nil || len(usages) != 4 || usages[0].Service != APIServiceWikivoyage ||
 		usages[1].Service != APIServicePhoton || usages[2].Service != APIServiceGoogleMaps ||
-		usages[3].Service != APIServiceOverpass {
-		t.Fatalf("List() = %+v, %v, want Wikivoyage, Photon, Google Maps then Overpass", usages, err)
+		usages[3].Service != APIServiceNominatim {
+		t.Fatalf("List() = %+v, %v, want Wikivoyage, Photon, Google Maps then Nominatim", usages, err)
 	}
 	// Photon, never called over the period, is listed all the same.
 	if usages[1].Totals != (UsageCounts{}) || len(usages[1].Slices) != 3 {
@@ -132,9 +132,9 @@ func TestAPIUsageServiceRefusals(t *testing.T) {
 	if _, err := service.List(context.Background(), "7d"); !errors.Is(err, ErrUnknownUsagePeriod) {
 		t.Fatalf("List(7d) error = %v, want ErrUnknownUsagePeriod", err)
 	}
-	_, err := service.Detail(context.Background(), "nominatim", UsageLastDay)
+	_, err := service.Detail(context.Background(), "no-such-service", UsageLastDay)
 	if !errors.Is(err, ErrUnknownAPIService) {
-		t.Fatalf("Detail(nominatim) error = %v, want ErrUnknownAPIService", err)
+		t.Fatalf("Detail(no-such-service) error = %v, want ErrUnknownAPIService", err)
 	}
 	_, err = service.Detail(context.Background(), APIServiceWikivoyage, "7d")
 	if !errors.Is(err, ErrUnknownUsagePeriod) {

@@ -30,6 +30,7 @@ const (
 	placeAddressRoute     = basePath + "/places/address"
 	placeLinkRoute        = basePath + "/places/google-link"
 	placeHoursLookupRoute = basePath + "/places/{id}/hours/lookup"
+	placeOsmInfoRoute     = basePath + "/places/osm-info"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -88,7 +89,7 @@ type Options struct {
 	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
 	CountryInfoRateLimitPerMinute int
 	// PlaceSearchRateLimitPerMinute is per account, for the search for new places, the address, the Google Maps links
-	// and the lookups of hours together: each calls Photon, Google or Overpass.
+	// and the lookups in OpenStreetMap together: each calls Photon, Google or Nominatim.
 	PlaceSearchRateLimitPerMinute int
 }
 
@@ -124,7 +125,7 @@ func Routes(
 		// check, the admin check and the rate limits by account.
 		Middlewares: []api.MiddlewareFunc{
 			middleware.UserRateLimit(
-				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute, placeHoursLookupRoute},
+				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute, placeHoursLookupRoute, placeOsmInfoRoute},
 				options.PlaceSearchRateLimitPerMinute,
 				time.Minute,
 				logger,

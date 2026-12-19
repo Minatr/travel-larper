@@ -398,8 +398,12 @@ func TestRoutesLimitPlaceSearchPerAccount(t *testing.T) {
 
 type emptyHoursFinder struct{}
 
-func (emptyHoursFinder) Lookup(context.Context, uuid.UUID, uuid.UUID) (services.HoursLookup, error) {
-	return services.HoursLookup{}, nil
+func (emptyHoursFinder) Lookup(context.Context, uuid.UUID, uuid.UUID) (services.Place, error) {
+	return services.Place{}, nil
+}
+
+func (emptyHoursFinder) Info(context.Context, uuid.UUID, services.OSMTarget) (services.OSMInfo, error) {
+	return services.OSMInfo{}, nil
 }
 
 // The lookups of hours share the search's limit per account: they call an external service too.
@@ -507,6 +511,7 @@ func TestRoutesRefusePlacesToAPendingAccount(t *testing.T) {
 		{http.MethodPut, placePath + "/hours", `{"days":[[],[],[],[],[],[],[]]}`},
 		{http.MethodDelete, placePath + "/hours", ""},
 		{http.MethodPost, placePath + "/hours/lookup", ""},
+		{http.MethodGet, "/api/places/osm-info?osmRef=way%2F63178753", ""},
 		{http.MethodGet, "/api/places/search?q=louvre&lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/address?lat=48.86&lon=2.34&lang=fr", ""},
 		{http.MethodGet, "/api/places/google-link?url=https%3A%2F%2Fmaps.app.goo.gl%2Fx&lang=fr", ""},
