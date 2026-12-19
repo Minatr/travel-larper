@@ -8,6 +8,7 @@ import { OUTLINE_BUTTON, PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.t
 import { PLACE_CATEGORIES } from '../lib/placeCategories.ts'
 import {
   duplicateOf,
+  invalidDetail,
   missingFields,
   PLACE_NAME_MAX_LENGTH,
   type PlacedDraft,
@@ -16,6 +17,7 @@ import {
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
 import { PinAddressLine } from './PlaceDraftCards.tsx'
+import { FIELD, PlaceDetailsFields } from './PlaceDetailsFields.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -29,12 +31,15 @@ const CHOICE =
  * seems to repeat is offered instead, opened by `onOpenPlace`.
  */
 export function PlaceDraftPanel({
+  country,
   draft,
   controls,
   places,
   address,
   onOpenPlace,
 }: {
+  /** The country of the map, upper case. */
+  country: string
   draft: PlacedDraft
   controls: PlaceDraftControls
   places: readonly Place[]
@@ -72,19 +77,28 @@ export function PlaceDraftPanel({
         {onForm && <PinAddressLine address={address} />}
       </div>
       {onForm && (
-        <PlaceForm draft={draft} controls={controls} places={places} address={address} onOpenPlace={onOpenPlace} />
+        <PlaceForm
+          country={country}
+          draft={draft}
+          controls={controls}
+          places={places}
+          address={address}
+          onOpenPlace={onOpenPlace}
+        />
       )}
     </section>
   )
 }
 
 function PlaceForm({
+  country,
   draft,
   controls,
   places,
   address,
   onOpenPlace,
 }: {
+  country: string
   draft: PlaceDraft & { step: 'form' }
   controls: PlaceDraftControls
   places: readonly Place[]
@@ -94,6 +108,7 @@ function PlaceForm({
   const { t } = useTranslation()
   const { fields, editing } = draft
   const missing = missingFields(fields)
+  const invalid = invalidDetail(fields)
   const duplicate = duplicateOf(places, fields.name, draft.position, editing?.id ?? null)
   // The name it was told about: saved again as is, the place goes; renamed, it is checked again.
   const [warnedName, setWarnedName] = useState<string | null>(null)
@@ -109,6 +124,9 @@ function PlaceForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (invalid !== null) {
+      return
+    }
     if (duplicate !== null && !warned && missing === null) {
       setWarnedName(fields.name)
       return
@@ -122,7 +140,10 @@ function PlaceForm({
   }
 
   return (
-    <form onSubmit={submit} className="overflow-y-auto border-t border-card-foreground/12 px-3.5 pt-3.5 pb-4">
+    <form
+      onSubmit={submit}
+      className="scrollbar-paper overflow-y-auto border-t border-card-foreground/12 px-3.5 pt-3 pb-3.5"
+    >
       <label htmlFor={nameId} className={PRINTED_LABEL}>
         {t('placeDraft.form.name')}
       </label>
@@ -135,10 +156,10 @@ function PlaceForm({
         enterKeyHint="done"
         placeholder={t('placeDraft.form.namePlaceholder')}
         onChange={(event) => controls.edit({ name: event.target.value })}
-        className="mt-1.5 block min-h-11 w-full rounded-lg bg-field px-3 text-base text-card-foreground pointer-fine:text-sm shadow-[inset_0_0_0_1.5px_rgb(23_25_30/0.18)] placeholder:text-card-muted-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--primary)] focus-visible:outline-none"
+        className={cn(FIELD, 'mt-1')}
       />
 
-      <fieldset className="mt-4">
+      <fieldset className="mt-3">
         <legend className={PRINTED_LABEL}>
           {t('placeDraft.form.category')}
           {draft.found?.category != null && fields.category === draft.found.category && (
@@ -148,7 +169,7 @@ function PlaceForm({
             </span>
           )}
         </legend>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-1 flex flex-wrap gap-1.5">
           {PLACE_CATEGORIES.map(({ key }) => (
             <button
               key={key}
@@ -164,7 +185,7 @@ function PlaceForm({
         </div>
       </fieldset>
 
-      <fieldset className="mt-4">
+      <fieldset className="mt-3">
         <legend className={PRINTED_LABEL}>
           {t('placeDraft.form.priority')}{' '}
           <span className="tracking-normal text-card-muted-foreground normal-case">
@@ -175,18 +196,26 @@ function PlaceForm({
           type="button"
           aria-pressed={fields.mustDo}
           onClick={() => controls.edit({ mustDo: !fields.mustDo })}
-          className={cn(CHOICE, 'mt-1.5 pl-3')}
+          className={cn(CHOICE, 'mt-1 pl-3')}
         >
           <Star aria-hidden className={cn('size-4', fields.mustDo && 'fill-current')} />
           {t('places.mustDo')}
         </button>
       </fieldset>
 
+      <PlaceDetailsFields
+        fields={fields}
+        onEdit={controls.edit}
+        country={country}
+        invalid={invalid}
+        newPlace={editing === undefined}
+      />
+
       {draft.editing !== undefined && (
         <button
           type="button"
           onClick={() => controls.goTo('position')}
-          className="mt-4 flex min-h-10 items-center gap-1.5 text-[0.8125rem] font-semibold underline underline-offset-2"
+          className="mt-2 flex min-h-10 items-center gap-1.5 text-[0.8125rem] font-semibold underline underline-offset-2"
         >
           <Move aria-hidden className="size-4" />
           {t('placeDraft.form.movePin')}
@@ -221,9 +250,9 @@ function PlaceForm({
           {/* aria-disabled rather than disabled: the button stays reachable, and says what is missing. */}
           <Button
             type="submit"
-            aria-disabled={missing !== null || controls.saving}
+            aria-disabled={missing !== null || invalid !== null || controls.saving}
             aria-describedby={missing === null ? undefined : missingId}
-            className="mt-4 min-h-11 w-full aria-disabled:opacity-50"
+            className="mt-3.5 min-h-11 w-full aria-disabled:opacity-50"
           >
             {controls.saving
               ? t('placeDraft.form.saving')

@@ -249,6 +249,15 @@
   }
 }
 
+/* Radix hides the scrollbar of its lists with an unlayered style, which beats any layer: a long list (currencies)
+   keeps the paper one, to show there is more. */
+.scrollbar-paper[data-radix-select-viewport] {
+  scrollbar-width: thin;
+}
+.scrollbar-paper[data-radix-select-viewport]::-webkit-scrollbar {
+  display: block;
+}
+
 /* The slot opening wide, staying open while the tag comes out, then closing. */
 @keyframes tag-slot {
   12%,

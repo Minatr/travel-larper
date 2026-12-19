@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { EMPTY_FIELDS } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { usePlaceDraft } from './usePlaceDraft.ts'
 
@@ -44,7 +45,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: 'Louvre', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Louvre', category: null, mustDo: false },
     })
   })
 
@@ -70,6 +71,28 @@ describe('usePlaceDraft', () => {
       ...LOUVRE,
       address: 'Rue de Rivoli, Paris',
       city: 'Paris',
+    })
+  })
+
+  it("saves a place's details, and the OpenStreetMap object it was found as", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ id: 'p1' }, { status: 201 }))),
+    )
+    const { result, onAdded } = renderDraft()
+    act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit', 'way/24237451'))
+    act(() => result.current.goTo('form'))
+    act(() => result.current.edit({ price: '22', currency: 'EUR', website: 'louvre.fr', notes: ' Book ahead ' }))
+
+    act(() => result.current.save(null))
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalled())
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({
+      priceCents: 2200,
+      priceCurrency: 'EUR',
+      website: 'https://louvre.fr',
+      notes: 'Book ahead',
+      osmRef: 'way/24237451',
     })
   })
 
@@ -122,7 +145,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: 'Jet d’eau', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Jet d’eau', category: null, mustDo: false },
     })
   })
 
@@ -136,7 +159,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: PARIS,
-      fields: { name: '', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: '', category: null, mustDo: false },
     })
   })
 
@@ -181,7 +204,7 @@ describe('usePlaceDraft, a place found by the search', () => {
 
     act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit'))
 
-    const fields = { name: 'Musée du Louvre', category: 'visit', mustDo: false }
+    const fields = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: 'visit', mustDo: false }
     expect(result.current.draft).toEqual({ step: 'position', position: LOUVRE, fields, found: fields })
     // Nothing typed yet: dropped at once.
     act(() => result.current.cancel())
@@ -200,7 +223,7 @@ describe('usePlaceDraft, waiting for a point', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: '', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: '', category: null, mustDo: false },
     })
   })
 })
@@ -240,7 +263,7 @@ describe('usePlaceDraft, changing a place', () => {
     expect(result.current.draft).toEqual({
       step: 'form',
       position: LOUVRE,
-      fields: { name: 'Louvre', category: 'visit', mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Louvre', category: 'visit', mustDo: false },
       editing: LOUVRE_PLACE,
     })
     act(() => result.current.goTo('position'))

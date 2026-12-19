@@ -1,13 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
 import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
-import { EMPTY_FIELDS, type DraftFields } from '../lib/placeDraft.ts'
+import { EMPTY_FIELDS, fieldsOf, type DraftFields } from '../lib/placeDraft.ts'
 import type { AccountStatus } from '../models/auth.ts'
 import type { Place } from '../models/place.ts'
+import { stubFetch } from '../test/fetch.ts'
 import { PlaceAskCard, PlacePositionCard } from './PlaceDraftCards.tsx'
 import { PlaceDraftPanel } from './PlaceDraftPanel.tsx'
 
@@ -33,7 +34,15 @@ function userWith(status: AccountStatus): AuthState {
   }
 }
 
+// The form asks for the country's fact sheet, for the currency of a price.
+const FRANCE_INFO = { code: 'FR', currencies: ['EUR'], languages: [], summary: null }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 function renderWith(auth: AuthState, children: ReactNode) {
+  stubFetch(Response.json(FRANCE_INFO))
   return render(
     <AuthContext
       value={{
@@ -89,6 +98,7 @@ function renderForm(
   renderWith(
     userWith('active'),
     <PlaceDraftPanel
+      country="FR"
       draft={draft}
       controls={draftControls}
       places={places}
@@ -222,12 +232,13 @@ describe('PlaceDraftPanel', () => {
     const draft = {
       step: 'form' as const,
       position: { longitude: 2.34, latitude: 48.86 },
-      fields: { name: 'Louvre', category: 'visit' as const, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Louvre', category: 'visit' as const, mustDo: false },
       editing: LOUVRE,
     }
     renderWith(
       userWith('active'),
       <PlaceDraftPanel
+        country="FR"
         draft={draft}
         controls={draftControls}
         places={[LOUVRE]}
@@ -355,16 +366,24 @@ describe('PlacePositionCard', () => {
 
 describe('PlaceDraftPanel, a place found by the search', () => {
   it('says the category is guessed, until another one is chosen', () => {
-    const found = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
+    const found = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
     const draft = { step: 'form' as const, position: PARIS, fields: found, found }
     const { rerender } = renderWith(
       userWith('active'),
-      <PlaceDraftPanel draft={draft} controls={controls()} places={[]} address={NO_ADDRESS} onOpenPlace={vi.fn()} />,
+      <PlaceDraftPanel
+        country="FR"
+        draft={draft}
+        controls={controls()}
+        places={[]}
+        address={NO_ADDRESS}
+        onOpenPlace={vi.fn()}
+      />,
     )
     expect(screen.getByText(/guessed from OpenStreetMap/)).toBeInTheDocument()
 
     rerender(
       <PlaceDraftPanel
+        country="FR"
         draft={{ ...draft, fields: { ...found, category: 'food' } }}
         controls={controls()}
         places={[]}
@@ -373,5 +392,68 @@ describe('PlaceDraftPanel, a place found by the search', () => {
       />,
     )
     expect(screen.queryByText(/guessed from OpenStreetMap/)).not.toBeInTheDocument()
+  })
+})
+
+describe('PlaceDraftPanel, the details', () => {
+  it('shows them as optional, and gives the price the currency of the country', async () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit' })
+
+    expect(screen.getByLabelText('Website · optional')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Price per person/), { target: { value: '22' } })
+
+    expect(draft.edit).toHaveBeenCalledWith({ price: '22' })
+    await waitFor(() => expect(draft.edit).toHaveBeenCalledWith({ currency: 'EUR' }))
+    expect(screen.getByText(/looked up on OpenStreetMap/)).toBeInTheDocument()
+  })
+
+  it("shows a place's own", () => {
+    const place = { ...LOUVRE, notes: 'Book ahead' }
+    renderWith(
+      userWith('active'),
+      <PlaceDraftPanel
+        country="FR"
+        draft={{ step: 'form', position: PARIS, fields: { ...EMPTY_FIELDS, ...fieldsOf(place) }, editing: place }}
+        controls={controls()}
+        places={[]}
+        address={NO_ADDRESS}
+        onOpenPlace={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText(/Notes/)).toHaveValue('Book ahead')
+    // Not for a place being changed: its hours are looked up already.
+    expect(screen.queryByText(/looked up on OpenStreetMap/)).not.toBeInTheDocument()
+  })
+
+  it('does not save a price that is not an amount, and says why', () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit', price: '12 euros', currency: 'EUR' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add the place' }))
+
+    expect(draft.save).not.toHaveBeenCalled()
+    expect(screen.getByText('An amount, like 12.50, with its currency.')).toBeInTheDocument()
+  })
+
+  it("lists the country's currencies first, and takes the one chosen", async () => {
+    // jsdom lacks what Radix's list calls once open.
+    Element.prototype.scrollIntoView = vi.fn()
+    Element.prototype.hasPointerCapture = () => false
+    const draft = renderForm({ name: 'Louvre', category: 'visit', currency: 'EUR' })
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Currency' }), { key: 'Enter' })
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getAllByRole('option')[0]).toHaveTextContent('EUR')
+    fireEvent.click(within(listbox).getByRole('option', { name: /^JPY/ }))
+
+    expect(draft.edit).toHaveBeenCalledWith({ currency: 'JPY' })
+  })
+
+  it('clears a website in one tap', () => {
+    const draft = renderForm({ name: 'Louvre', category: 'visit', website: 'https://www.louvre.fr/very/long/link' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the website' }))
+
+    expect(draft.edit).toHaveBeenCalledWith({ website: '' })
   })
 })

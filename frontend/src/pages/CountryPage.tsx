@@ -154,7 +154,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     const position = { longitude: found.longitude, latitude: found.latitude }
     glideTo(position, fly)
     sheet.close()
-    draft.startFound(position, found.name, found.category ?? null)
+    draft.startFound(position, found.name, found.category ?? null, found.osmRef)
   }
   // Another country opened for a place (TL-89): on the same map, which glides there once its files are in. Then the
   // place found there, or the pin brought along, is shown.
@@ -349,6 +349,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
             {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
             {adding !== null && (
               <PlaceDraftPanel
+                country={code.toUpperCase()}
                 draft={adding}
                 controls={draft}
                 places={places.kind === 'ready' ? places.places : []}

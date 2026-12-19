@@ -178,7 +178,20 @@
       "save": "Enregistrer quand même"
     },
     "address": "Près de : {{address}}",
-    "addressLoading": "Recherche de l'adresse…"
+    "addressLoading": "Recherche de l'adresse…",
+    "details": {
+      "currency": "Devise",
+      "priceInvalid": "Un montant, par exemple 12,50, avec sa devise.",
+      "website": "Site web",
+      "websitePlaceholder": "louvre.fr, une page de réservation…",
+      "clearWebsite": "Effacer le site web",
+      "websiteInvalid": "Un lien web, par exemple https://louvre.fr.",
+      "notes": "Notes",
+      "notesPlaceholder": "Réserver avant, quoi commander, le meilleur moment…",
+      "hoursLater": "Les horaires sont cherchés sur OpenStreetMap une fois le lieu ajouté.",
+      "pricePerPerson": "Prix par personne",
+      "countryCurrencies": "Dans ce pays"
+    }
   },
   "placeSearch": {
     "label": "Rechercher un lieu",

@@ -1,6 +1,7 @@
 import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
 import type { KnownAddress } from '../services/placeFinder.ts'
 import { distanceKm } from './geo.ts'
+import { isWebLink, normalizedWebsite, parsePrice, priceText } from './placeDetails.ts'
 import { searchable } from './placeSearch.ts'
 
 /** Longest name of a place, in characters: the API's limit. */
@@ -9,8 +10,19 @@ export const PLACE_NAME_MAX_LENGTH = 200
 /** A point on the map, in degrees. */
 export type Position = { longitude: number; latitude: number }
 
-/** What is typed in the form of a new place, kept when going back to its position. */
-export type DraftFields = { name: string; category: PlaceCategory | null; mustDo: boolean }
+/**
+ * What is typed in the form of a place, kept when going back to its position. Its details as typed: the price as text
+ * ("12,50") and its currency (empty: the country's), the website, the notes.
+ */
+export type DraftFields = {
+  name: string
+  category: PlaceCategory | null
+  mustDo: boolean
+  price: string
+  currency: string
+  website: string
+  notes: string
+}
 
 /**
  * A new place on its way: offered where the user right-clicked or long-pressed (`asking`, at `point` on the map, in
@@ -31,6 +43,8 @@ type PlacedFields = {
   fields: DraftFields
   editing?: Place
   found?: DraftFields
+  /** The OpenStreetMap object of a place found by the search, saved with it to read its hours. */
+  osmRef?: string
 }
 
 /** A new place whose pin is on the map: being placed or named. */
@@ -42,11 +56,53 @@ export function placedDraft(draft: PlaceDraft | null): PlacedDraft | null {
 }
 
 /** The form of a new place before anything is typed. */
-export const EMPTY_FIELDS: DraftFields = { name: '', category: null, mustDo: false }
+export const EMPTY_FIELDS: DraftFields = {
+  name: '',
+  category: null,
+  mustDo: false,
+  price: '',
+  currency: '',
+  website: '',
+  notes: '',
+}
 
 /** The form of `place`, as it is. */
 export function fieldsOf(place: Place): DraftFields {
-  return { name: place.name, category: place.category, mustDo: place.mustDo }
+  return {
+    name: place.name,
+    category: place.category,
+    mustDo: place.mustDo,
+    price: place.priceCents === undefined ? '' : priceText(place.priceCents),
+    currency: place.priceCurrency ?? '',
+    website: place.website ?? '',
+    notes: place.notes ?? '',
+  }
+}
+
+/**
+ * A detail typed so that it cannot be saved: a price that is not an amount, or has no currency; a website that is not
+ * a web link.
+ */
+export function invalidDetail({ price, currency, website }: DraftFields): 'price' | 'website' | null {
+  const cents = parsePrice(price)
+  if (cents === null || (cents !== undefined && currency === '')) {
+    return 'price'
+  }
+  const link = normalizedWebsite(website)
+  return link !== '' && !isWebLink(link) ? 'website' : null
+}
+
+/**
+ * The details of the form, as the API takes them: the price in cents with its currency, the website made a link, the
+ * notes trimmed; empty when not given.
+ */
+export function detailsOf(fields: DraftFields) {
+  const cents = parsePrice(fields.price)
+  return {
+    price: typeof cents === 'number' ? { priceCents: cents, priceCurrency: fields.currency } : null,
+    website: normalizedWebsite(fields.website),
+    notes: fields.notes.trim(),
+  }
 }
 
 /**
@@ -77,6 +133,24 @@ export function placeChanges(
     changes.address = address?.label ?? ''
     changes.city = address?.city ?? ''
   }
+  return { ...changes, ...detailChanges(place, fields) }
+}
+
+// The details that changed: an empty currency without an amount, an empty website or empty notes clear them.
+function detailChanges(place: Place, fields: DraftFields): PlaceUpdate {
+  const { price, website, notes } = detailsOf(fields)
+  const changes: PlaceUpdate = {}
+  if (price === null && place.priceCents !== undefined) {
+    changes.priceCurrency = ''
+  } else if (price !== null && (price.priceCents !== place.priceCents || price.priceCurrency !== place.priceCurrency)) {
+    Object.assign(changes, price)
+  }
+  if (website !== (place.website ?? '')) {
+    changes.website = website
+  }
+  if (notes !== (place.notes ?? '')) {
+    changes.notes = notes
+  }
   return changes
 }
 
@@ -89,9 +163,15 @@ export function hasInput(draft: PlacedDraft): boolean {
   if (draft.editing !== undefined) {
     return Object.keys(placeChanges(draft.editing, draft.fields, draft.position)).length > 0
   }
-  const { name, category, mustDo } = draft.fields
+  const { name, category, mustDo, price, website, notes } = draft.fields
   const start = draft.found ?? EMPTY_FIELDS
-  return name.trim() !== start.name.trim() || category !== start.category || mustDo !== start.mustDo
+  // The currency alone is no input: it only goes with a price.
+  return (
+    name.trim() !== start.name.trim() ||
+    category !== start.category ||
+    mustDo !== start.mustDo ||
+    [price, website, notes].some((text) => text.trim() !== '')
+  )
 }
 
 /**

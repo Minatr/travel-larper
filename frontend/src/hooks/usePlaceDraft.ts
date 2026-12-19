@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import {
+  detailsOf,
   type DraftFields,
   EMPTY_FIELDS,
   fieldsOf,
@@ -49,8 +50,11 @@ export type PlaceDraftControls = {
   edit: (fields: Partial<DraftFields>) => void
   /** Opens the form of an existing place, to change it. */
   startEdit: (place: Place) => void
-  /** Puts the pin of a place found by the search at `position`, named, its category guessed when known. */
-  startFound: (position: Position, name: string, category: PlaceCategory | null) => void
+  /**
+   * Puts the pin of a place found by the search at `position`, named, its category guessed when known; its
+   * OpenStreetMap object (`osmRef`) is saved with it, to read its hours.
+   */
+  startFound: (position: Position, name: string, category: PlaceCategory | null, osmRef?: string) => void
   /**
    * Takes the new place on its way to the map of `country` (upper case), opened for it: its pin and what is typed
    * stay; a place only offered there gets its pin. Not a place being changed, which stays in its country.
@@ -165,9 +169,9 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         setCurrent({ country: next, draft: placed })
       }
     },
-    startFound: (position, name, category) => {
+    startFound: (position, name, category, osmRef) => {
       const found = { ...EMPTY_FIELDS, name, category }
-      update({ step: 'position', position, fields: found, found })
+      update({ step: 'position', position, fields: found, found, ...(osmRef === undefined ? {} : { osmRef }) })
     },
     startEdit: (place) =>
       update({
@@ -180,7 +184,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
       if (draft?.step !== 'form' || saving) {
         return
       }
-      const { position, fields, editing } = draft
+      const { position, fields, editing, osmRef } = draft
       const name = fields.name.trim()
       if (name === '' || fields.category === null) {
         return
@@ -189,6 +193,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         saveChanges(editing, placeChanges(editing, fields, position, address))
         return
       }
+      const { price, website, notes } = detailsOf(fields)
       setSaving(true)
       void createPlace({
         country,
@@ -198,6 +203,10 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         latitude: position.latitude,
         longitude: position.longitude,
         ...(address === null ? {} : { address: address.label, ...(address.city === '' ? {} : { city: address.city }) }),
+        ...price,
+        ...(website === '' ? {} : { website }),
+        ...(notes === '' ? {} : { notes }),
+        ...(osmRef === undefined ? {} : { osmRef }),
       }).then((result) => {
         setSaving(false)
         if (result.ok) {

@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Place } from '../models/place.ts'
-import { duplicateOf, EMPTY_FIELDS, formatDegrees, hasInput, missingFields, placeChanges } from './placeDraft.ts'
+import {
+  duplicateOf,
+  EMPTY_FIELDS,
+  fieldsOf,
+  formatDegrees,
+  hasInput,
+  invalidDetail,
+  missingFields,
+  placeChanges,
+} from './placeDraft.ts'
 
 describe('missingFields', () => {
   it.each([
-    [{ name: '', category: null, mustDo: false }, 'both'],
-    [{ name: '   ', category: 'food' as const, mustDo: false }, 'name'],
-    [{ name: 'Louvre', category: null, mustDo: true }, 'category'],
-    [{ name: 'Louvre', category: 'visit' as const, mustDo: false }, null],
+    [{ ...EMPTY_FIELDS, name: '', category: null, mustDo: false }, 'both'],
+    [{ ...EMPTY_FIELDS, name: '   ', category: 'food' as const, mustDo: false }, 'name'],
+    [{ ...EMPTY_FIELDS, name: 'Louvre', category: null, mustDo: true }, 'category'],
+    [{ ...EMPTY_FIELDS, name: 'Louvre', category: 'visit' as const, mustDo: false }, null],
   ])('tells what %o lacks', (fields, missing) => {
     expect(missingFields(fields)).toBe(missing)
   })
@@ -37,11 +46,13 @@ describe('placeChanges', () => {
   const position = { latitude: 48.86, longitude: 2.34 }
 
   it('finds nothing to change in an untouched form', () => {
-    expect(placeChanges(louvre, { name: ' Louvre ', category: 'visit', mustDo: false }, position)).toEqual({})
+    expect(
+      placeChanges(louvre, { ...EMPTY_FIELDS, name: ' Louvre ', category: 'visit', mustDo: false }, position),
+    ).toEqual({})
   })
 
   it('sends only what changed, and the position as a pair with its address', () => {
-    const fields = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: true }
+    const fields = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: 'visit' as const, mustDo: true }
     const address = { label: 'Rue de Rivoli, Paris', city: 'Paris' }
 
     expect(placeChanges(louvre, fields, { latitude: 48.861, longitude: 2.34 }, address)).toEqual({
@@ -55,7 +66,7 @@ describe('placeChanges', () => {
   })
 
   it('clears the address of a place moved where none is known', () => {
-    const fields = { name: louvre.name, category: louvre.category, mustDo: louvre.mustDo }
+    const fields = { ...EMPTY_FIELDS, name: louvre.name, category: louvre.category, mustDo: louvre.mustDo }
 
     expect(placeChanges(louvre, fields, { latitude: 43.2, longitude: 5.3 }, null)).toMatchObject({
       address: '',
@@ -64,7 +75,7 @@ describe('placeChanges', () => {
   })
 
   it('leaves the address alone while the pin stays', () => {
-    const fields = { name: 'Musée du Louvre', category: louvre.category, mustDo: louvre.mustDo }
+    const fields = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: louvre.category, mustDo: louvre.mustDo }
 
     expect(placeChanges(louvre, fields, louvre, null)).toEqual({ name: 'Musée du Louvre' })
   })
@@ -84,7 +95,7 @@ describe('hasInput', () => {
   })
 
   it('finds nothing typed in a place found by the search, until its fields change', () => {
-    const found = { name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
+    const found = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: 'visit' as const, mustDo: false }
 
     expect(hasInput({ step: 'form', position, fields: found, found })).toBe(false)
     expect(hasInput({ step: 'form', position, fields: { ...found, mustDo: true }, found })).toBe(true)
@@ -118,5 +129,61 @@ describe('duplicateOf', () => {
     ['the place being changed', 'Musée du Louvre', near, 'p1'],
   ])('finds none for %s', (_, name, position, exceptId) => {
     expect(duplicateOf([louvre], name, position, exceptId)).toBeNull()
+  })
+})
+
+describe('the details', () => {
+  const louvre: Place = {
+    id: 'p1',
+    country: 'FR',
+    name: 'Louvre',
+    category: 'visit',
+    mustDo: false,
+    visited: false,
+    latitude: 48.86,
+    longitude: 2.34,
+    priceCents: 2200,
+    priceCurrency: 'EUR',
+    website: 'https://www.louvre.fr',
+    createdAt: '',
+    updatedAt: '',
+  }
+
+  it('reads a place into its form, and back unchanged', () => {
+    const fields = fieldsOf(louvre)
+
+    expect(fields).toMatchObject({ price: '22', currency: 'EUR', website: 'https://www.louvre.fr', notes: '' })
+    expect(placeChanges(louvre, fields, louvre)).toEqual({})
+  })
+
+  it('sends what changed, and clears what was emptied', () => {
+    const fields = { ...fieldsOf(louvre), price: '', website: 'louvre.fr/en', notes: ' Book ahead ' }
+
+    expect(placeChanges(louvre, fields, louvre)).toEqual({
+      priceCurrency: '',
+      website: 'https://louvre.fr/en',
+      notes: 'Book ahead',
+    })
+  })
+
+  it('sends a new price with its currency', () => {
+    const fields = { ...fieldsOf(louvre), price: '24,5' }
+
+    expect(placeChanges(louvre, fields, louvre)).toEqual({ priceCents: 2450, priceCurrency: 'EUR' })
+  })
+
+  it.each([
+    [{ price: '12 euros', currency: 'EUR' }, 'price'],
+    [{ price: '12', currency: '' }, 'price'],
+    [{ website: 'javascript:alert(1)' }, 'website'],
+    [{ price: '12', currency: 'EUR', website: 'louvre.fr' }, null],
+  ])('finds what cannot be saved in %j: %j', (details, want) => {
+    expect(invalidDetail({ ...EMPTY_FIELDS, ...details })).toBe(want)
+  })
+
+  it('counts typed details as input, not the currency alone', () => {
+    const draft = { step: 'form' as const, position: louvre }
+    expect(hasInput({ ...draft, fields: { ...EMPTY_FIELDS, notes: 'Nice' } })).toBe(true)
+    expect(hasInput({ ...draft, fields: { ...EMPTY_FIELDS, currency: 'EUR' } })).toBe(false)
   })
 })

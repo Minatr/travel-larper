@@ -39,3 +39,44 @@ export function websiteLabel(link: string): string {
     return link
   }
 }
+
+/** Longest website of a place, in characters: the API's limit. */
+export const PLACE_WEBSITE_MAX_LENGTH = 2000
+/** Longest notes of a place, in characters: the API's limit. */
+export const PLACE_NOTES_MAX_LENGTH = 5000
+
+/** An amount as typed: whole units up to a million, then at most two decimals, after a point or a comma. */
+const TYPED_AMOUNT = /^(\d{1,7})(?:[.,](\d{1,2}))?$/
+
+/**
+ * The cents of a price as typed ("12", "12,5", "1 500"), worked out on the text, never through a float; null when it
+ * is not one. Empty is no price at all: undefined.
+ */
+export function parsePrice(text: string): number | null | undefined {
+  const compact = text.replace(/\s/g, '')
+  if (compact === '') {
+    return undefined
+  }
+  const match = TYPED_AMOUNT.exec(compact)
+  if (match === null) {
+    return null
+  }
+  const [, units, decimals = ''] = match
+  return Number(units) * CENTS_PER_UNIT + Number(decimals.padEnd(2, '0'))
+}
+
+/** A price in cents, to type over: "22" or "12.50", without the currency. */
+export function priceText(cents: number): string {
+  const units = Math.floor(cents / CENTS_PER_UNIT)
+  const rest = cents % CENTS_PER_UNIT
+  return rest === 0 ? String(units) : `${units}.${String(rest).padStart(2, '0')}`
+}
+
+/** A website as typed, ready to save: trimmed, "https://" put before a bare site ("louvre.fr"); empty stays empty. */
+export function normalizedWebsite(text: string): string {
+  const trimmed = text.trim()
+  if (trimmed === '' || /^[a-z][a-z\d+.-]*:/i.test(trimmed)) {
+    return trimmed
+  }
+  return `https://${trimmed}`
+}

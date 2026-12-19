@@ -178,7 +178,20 @@
       "save": "Save anyway"
     },
     "address": "Near: {{address}}",
-    "addressLoading": "Finding the address…"
+    "addressLoading": "Finding the address…",
+    "details": {
+      "currency": "Currency",
+      "priceInvalid": "An amount, like 12.50, with its currency.",
+      "website": "Website",
+      "websitePlaceholder": "louvre.fr, a booking page…",
+      "clearWebsite": "Clear the website",
+      "websiteInvalid": "A web link, like https://louvre.fr.",
+      "notes": "Notes",
+      "notesPlaceholder": "Book ahead, what to order, the best time…",
+      "hoursLater": "Opening hours are looked up on OpenStreetMap once the place is added.",
+      "pricePerPerson": "Price per person",
+      "countryCurrencies": "In this country"
+    }
   },
   "placeSearch": {
     "label": "Search for a place",
