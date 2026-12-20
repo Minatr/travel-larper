@@ -114,6 +114,16 @@
     );
   }
 
+  /* A sheet rising from the bottom of a phone's screen; a fade only for those who reduce motion. */
+  .sheet-up {
+    animation: sheet-up 250ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-up {
+      animation-name: tag-appear;
+    }
+  }
+
   /* A tag showing up: a short fade, none for those who reduce motion. */
   .tag-appear {
     animation: tag-appear 150ms ease-out;
@@ -329,6 +339,12 @@
 @keyframes tag-appear {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
   }
 }
 

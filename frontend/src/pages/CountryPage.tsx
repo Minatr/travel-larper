@@ -6,7 +6,12 @@ import type { FoundPlace, Place } from '../models/place.ts'
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
-import { FlashMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import {
+  FlashMessage,
+  PlacePickingBanner,
+  PlacePositionCard,
+  PointAdjustBanner,
+} from '../components/PlaceDraftCards.tsx'
 import { PlaceSearchBar } from '../components/PlaceSearchBar.tsx'
 import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
 import { PlaceFiltersTag } from '../components/PlaceFilters.tsx'
@@ -22,6 +27,7 @@ import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlaceFilters } from '../hooks/usePlaceFilters.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
+import { usePlaceSort } from '../hooks/usePlaceSort.ts'
 import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { hasMap } from '../lib/countryCode.ts'
@@ -33,6 +39,7 @@ import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
 import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
+import { isPhoneWidth } from '../lib/screen.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 // A country opened for a place: once its map is in, the place found there, or the position of the pin brought along.
@@ -64,6 +71,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const placesControls = usePlaces(code.toUpperCase())
   const places = placesControls.state
   const filters = usePlaceFilters(code.toUpperCase())
+  const sort = usePlaceSort(code.toUpperCase())
   const [flash, showFlash] = useFlashMessage()
   const sheet = usePlaceSheet(
     code.toUpperCase(),
@@ -118,6 +126,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
       sheet.close()
     }
   }
+  // Picking the point the nearest places are counted from, then adjusting it on a phone, its drawer folded; given up
+  // if a place is added meanwhile.
+  const pickingPoint = sort.status === 'picking' && draft.draft === null
+  const placingPoint = (pickingPoint || sort.status === 'adjusting') && draft.draft === null
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
   const [searching, setSearching] = useState(false)
@@ -334,6 +346,13 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               selectedId={sheet.selected?.id ?? null}
               onSelectPlace={selectPlace}
               area={inset?.id ?? null}
+              origin={{
+                position: sort.sort === 'nearPoint' ? sort.origin : null,
+                picking: pickingPoint,
+                // On a phone, the list waits for the point to be adjusted, the drawer folded out of its way.
+                onPick: (position) => sort.placePoint(position, isPhoneWidth()),
+                onMove: sort.movePoint,
+              }}
             />
             {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
             <div hidden={adding !== null}>
@@ -343,6 +362,8 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 title={title}
                 places={places}
                 filters={filters}
+                sort={sort}
+                placingPoint={placingPoint}
                 reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
                 searching={searching}
                 sheet={{ ...sheet, select: openPlace }}
@@ -367,9 +388,12 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 onOpenChange={onSearchOpen}
               />
             )}
-            {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
+            {draft.draft?.step === 'picking' && <PlacePickingBanner target="place" onCancel={draft.cancel} />}
+            {pickingPoint && <PlacePickingBanner target="point" onCancel={sort.cancelPicking} />}
+            {sort.status === 'adjusting' && draft.draft === null && <PointAdjustBanner onDone={sort.doneAdjusting} />}
             {adding === null &&
               draft.draft?.step !== 'picking' &&
+              !placingPoint &&
               places.kind === 'ready' &&
               filtersActive(filters.filters) && (
                 <PlaceFiltersTag

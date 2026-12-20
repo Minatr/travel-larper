@@ -12,6 +12,7 @@ import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
 import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
+import type { PlaceSortControls } from '../hooks/usePlaceSort.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { useScrollbarGutter } from '../hooks/useScrollbarGutter.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
@@ -41,12 +42,19 @@ type CountryInfoPanelProps = {
   places: PlacesState
   /** The filters of the places, over their list; the tab counts the places they leave. */
   filters: PlaceFilterControls
+  /** The order of the list of places. */
+  sort: PlaceSortControls
   /** On a phone, the passes of its distant territories, in their own tab; null without any. */
   territories: { count: number; list: ReactNode } | null
   /** On a computer, the height of what lies at the bottom of the map (the territories' drawer), in pixels. */
   reservedBottom?: number
   /** True while the search bar's list is open: on a phone, the drawer folds out of its way. */
   searching?: boolean
+  /**
+   * True while a point is picked or adjusted on the map: on a phone, the drawer folds out of its way, and unfolds on
+   * the places after.
+   */
+  placingPoint?: boolean
   /** The selected place's sheet: opening one shows the "Places" tab, and unfolds the drawer on a phone. */
   sheet: PlaceSheetControls
   /** Opens the form of a place, to change it. */
@@ -65,9 +73,11 @@ export function CountryInfoPanel({
   title,
   places,
   filters,
+  sort,
   territories,
   reservedBottom = 0,
   searching = false,
+  placingPoint = false,
   sheet,
   onEditPlace,
 }: CountryInfoPanelProps) {
@@ -85,6 +95,7 @@ export function CountryInfoPanel({
       setOpenFor(null)
     }
   }
+  const [wasPlacingPoint, setWasPlacingPoint] = useState(placingPoint)
   const [tab, setTabState] = useState<Tab>('overview')
   // From which side the shown tab came in: its content slides from there.
   const [tabFrom, setTabFrom] = useState<'next' | 'previous' | null>(null)
@@ -96,6 +107,13 @@ export function CountryInfoPanel({
       setTabFrom(tabs.indexOf(next) > tabs.indexOf(tab) ? 'next' : 'previous')
     }
     setTabState(next)
+  }
+  if (placingPoint !== wasPlacingPoint) {
+    setWasPlacingPoint(placingPoint)
+    setOpenFor(placingPoint ? null : title)
+    if (!placingPoint) {
+      setTab('places')
+    }
   }
   // A place selected (on the map, in the search): its sheet shows, in the "Places" tab.
   const selectedId = sheet.selected?.id ?? null
@@ -258,7 +276,9 @@ export function CountryInfoPanel({
                 <Body state={state} code={code.toUpperCase()} places={places} onSeePlaces={() => setTab('places')} />
               </div>
             )}
-            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} filters={filters} onEdit={onEditPlace} />}
+            {shownTab === 'places' && (
+              <PlacesTab state={places} sheet={sheet} filters={filters} sort={sort} onEdit={onEditPlace} />
+            )}
             {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
           </div>
         </div>

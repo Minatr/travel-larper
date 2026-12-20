@@ -125,10 +125,37 @@
       "openActive_other": "Filter, {{count}} filters on",
       "count_one": "{{count}} place of {{total}}",
       "count_other": "{{count}} places of {{total}}",
-      "title": "Filters"
+      "title": "Filters",
+      "show_one": "Show the place",
+      "show_other": "Show the {{count}} places",
+      "showNone": "No place"
     },
     "count_one": "{{count}} place",
-    "count_other": "{{count}} places"
+    "count_other": "{{count}} places",
+    "sort": {
+      "open": "Sort",
+      "label": "Sort, now {{order}}",
+      "byName": "Name",
+      "nearest": "Nearest",
+      "option": {
+        "default": "Default",
+        "name": "By name",
+        "nearMe": "Nearest to me",
+        "nearPoint": "Nearest to a point…"
+      },
+      "locating": "Looking for your position…",
+      "unavailable": "Your position is unavailable.",
+      "pickInstead": "Pick a point on the map",
+      "fromMe": "From your position",
+      "fromPoint": "From the point chosen",
+      "changePoint": "Change the point",
+      "point": "Point the distances are counted from",
+      "pickingMouse": "Click the map to choose the point",
+      "pickingTouch": "Tap the map to choose the point",
+      "title": "Sort by",
+      "adjust": "Drag the marker to adjust it",
+      "showPlaces": "Show the places"
+    }
   },
   "placeDraft": {
     "pin": "New place, to drag",

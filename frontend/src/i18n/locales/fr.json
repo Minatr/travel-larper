@@ -125,10 +125,37 @@
       "openActive_other": "Filtrer, {{count}} filtres actifs",
       "count_one": "{{count}} lieu sur {{total}}",
       "count_other": "{{count}} lieux sur {{total}}",
-      "title": "Filtres"
+      "title": "Filtres",
+      "show_one": "Voir le lieu",
+      "show_other": "Voir les {{count}} lieux",
+      "showNone": "Aucun lieu"
     },
     "count_one": "{{count}} lieu",
-    "count_other": "{{count}} lieux"
+    "count_other": "{{count}} lieux",
+    "sort": {
+      "open": "Trier",
+      "label": "Trier, actuellement {{order}}",
+      "byName": "Nom",
+      "nearest": "Proches",
+      "option": {
+        "default": "Par défaut",
+        "name": "Par nom",
+        "nearMe": "Les plus proches de moi",
+        "nearPoint": "Les plus proches d'un point…"
+      },
+      "locating": "Recherche de ta position…",
+      "unavailable": "Ta position est indisponible.",
+      "pickInstead": "Choisir un point sur la carte",
+      "fromMe": "Depuis ta position",
+      "fromPoint": "Depuis le point choisi",
+      "changePoint": "Changer le point",
+      "point": "Point d'où sont comptées les distances",
+      "pickingMouse": "Clique sur la carte pour choisir le point",
+      "pickingTouch": "Touche la carte pour choisir le point",
+      "title": "Trier par",
+      "adjust": "Fais glisser le repère pour l'ajuster",
+      "showPlaces": "Voir les lieux"
+    }
   },
   "placeDraft": {
     "pin": "Nouveau lieu, à glisser",

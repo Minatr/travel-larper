@@ -12,9 +12,11 @@ import type { PlaceDraftControls } from '../hooks/usePlaceDraft.ts'
 import { type PlaceFocus, usePlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlacePins } from '../hooks/usePlacePins.ts'
 import { usePlaceShortcut } from '../hooks/usePlaceShortcut.ts'
-import { placedDraft } from '../lib/placeDraft.ts'
+import { usePointPick } from '../hooks/usePointPick.ts'
+import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { DraftPin } from './DraftPin.tsx'
+import { OriginPin } from './OriginPin.tsx'
 import { PlaceAskCard } from './PlaceDraftCards.tsx'
 
 /** Props of {@link CountryMap}. */
@@ -47,6 +49,13 @@ type CountryMapProps = {
   selectedId: string | null
   /** Called with the id of a clicked pin, or null for a click elsewhere on the map. */
   onSelectPlace: (id: string | null) => void
+  /** The point the nearest places are counted from: picked by a click, then shown and dragged. */
+  origin: {
+    position: Position | null
+    picking: boolean
+    onPick: (position: Position) => void
+    onMove: (position: Position) => void
+  }
 }
 
 /** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */
@@ -65,6 +74,7 @@ export function CountryMap({
   area,
   selectedId,
   onSelectPlace,
+  origin,
 }: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -84,6 +94,8 @@ export function CountryMap({
   const step = current?.step ?? null
   useDraftCamera(map, current)
   const pinElement = useDraftMarker(map, placing?.position ?? null, step === 'position', draft.move)
+  usePointPick(map, origin.picking, origin.onPick)
+  const originElement = useDraftMarker(map, origin.position, true, origin.onMove)
 
   return (
     <section aria-label={t('country.mapLabel', { name })} className="absolute inset-0">
@@ -110,6 +122,7 @@ export function CountryMap({
           />,
           pinElement,
         )}
+      {origin.position !== null && createPortal(<OriginPin />, originElement)}
     </section>
   )
 }

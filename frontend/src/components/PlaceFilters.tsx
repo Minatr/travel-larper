@@ -1,133 +1,111 @@
 import { SlidersHorizontal, Star } from 'lucide-react'
-import { Popover } from 'radix-ui'
-import type { CSSProperties, SVGProps } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
-import { PAPER_CARD, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { PAPER_CARD } from '../lib/paperStyles.ts'
 import { usedCategories } from '../lib/placeCategories.ts'
-import { isPhoneWidth } from '../lib/screen.ts'
+import { filterPlaces } from '../lib/placeFilters.ts'
+import { PILL, PILL_ON, PILL_PRESSED } from '../lib/panelPopup.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
+import { PanelMenu } from './PanelPopup.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
+import { Button } from './ui/button.tsx'
 
-// A filter to tick, and the button opening them: turquoise once on (the selection's color).
-const CHIP =
-  'inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full border border-card-foreground/25 px-3 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-const ACTIVE = 'border-selection bg-selection text-selection-foreground'
-const PRESSED = 'aria-pressed:border-selection aria-pressed:bg-selection aria-pressed:text-selection-foreground'
 // The two status filters share the width; their labels may wrap, kept tight and clear of the edge.
 const STATUS = 'flex-1 px-3 py-1.5 text-center leading-tight'
 
-// The pointer from the filters to the button.
-const POINTER_WIDTH_PX = 18
-const POINTER_HEIGHT_PX = 9
-// On a computer, from the button past the panel's 14px padding to 12px over the map, less the pointer it adds.
-const BESIDE_PANEL_OFFSET_PX = 14 + 12 - POINTER_HEIGHT_PX
-// On a phone, above the button.
-const ABOVE_BUTTON_OFFSET_PX = 2
-
 /**
- * "Filter", opening the filters beside the panel on a computer (above the list on a phone), so the places they filter
- * stay in sight, with a pointer to the button: a chip per category used in the country, all shown and wrapping; under
- * a dotted line, "to do absolutely" and, with places visited, "hide the visited ones". "Clear" has its place kept in
- * the header, so ticking a first filter moves nothing. The button turns turquoise with the filters on.
+ * "Filter", opening the filters as a {@link PanelMenu}: a chip per category used in the country, all shown and
+ * wrapping; under a dotted line, "to do absolutely" and, with places visited, "hide the visited ones". "Clear" has its
+ * place kept in the header, so ticking a first filter moves nothing. On a phone, where the list is hidden behind,
+ * the button at the bottom says how many places are left. The button turns turquoise with the filters on.
  */
 export function PlaceFiltersMenu({ places, controls }: { places: readonly Place[]; controls: PlaceFilterControls }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const { filters } = controls
   const anyVisited = places.some((place) => place.visited)
-  const phone = isPhoneWidth()
   const activeCount = filters.categories.length + Number(filters.mustDo) + Number(filters.hideVisited)
+  const shownCount = filterPlaces(places, filters, null).length
   return (
-    <Popover.Root>
-      <Popover.Trigger
-        className={cn(CHIP, 'data-[state=open]:bg-card-foreground/8', activeCount > 0 && ACTIVE)}
-        aria-label={activeCount > 0 ? t('places.filters.openActive', { count: activeCount }) : undefined}
-      >
-        <SlidersHorizontal aria-hidden className="size-4" />
-        {t('places.filters.open')}
-        {activeCount > 0 && <span aria-hidden>· {activeCount}</span>}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          role="group"
-          aria-label={t('places.filters.label')}
-          side={phone ? 'top' : 'right'}
-          align={phone ? 'end' : 'start'}
-          sideOffset={phone ? ABOVE_BUTTON_OFFSET_PX : BESIDE_PANEL_OFFSET_PX}
-          collisionPadding={8}
-          className="tag-appear z-50 w-[min(18rem,calc(100vw-1rem))] rounded-xl bg-card p-3 text-card-foreground shadow-2xl"
+    <PanelMenu
+      open={open}
+      onOpenChange={setOpen}
+      title={t('places.filters.title')}
+      widthClassName="w-[min(18rem,calc(100vw-1rem))]"
+      trigger={
+        <button
+          type="button"
+          className={cn(PILL, 'data-[state=open]:bg-card-foreground/8', activeCount > 0 && PILL_ON)}
+          aria-label={activeCount > 0 ? t('places.filters.openActive', { count: activeCount }) : undefined}
         >
-          <div className="mb-2 flex min-h-6 items-center justify-between">
-            <span aria-hidden className={PRINTED_LABEL}>
-              {t('places.filters.title')}
-            </span>
-            {/* Kept in place while hidden: the first filter ticked moves nothing. */}
+          <SlidersHorizontal aria-hidden className="size-4" />
+          {t('places.filters.open')}
+          {activeCount > 0 && <span aria-hidden>· {activeCount}</span>}
+        </button>
+      }
+      action={
+        // Kept in place while hidden: the first filter ticked moves nothing.
+        <button
+          type="button"
+          onClick={controls.clear}
+          tabIndex={activeCount > 0 ? undefined : -1}
+          aria-hidden={activeCount > 0 ? undefined : true}
+          className={cn(
+            'text-[0.8125rem] font-semibold underline underline-offset-2',
+            activeCount === 0 && 'invisible',
+          )}
+        >
+          {t('places.filters.clear')}
+        </button>
+      }
+      footer={
+        <Button className="min-h-11 w-full" onClick={() => setOpen(false)}>
+          {shownCount === 0 ? t('places.filters.showNone') : t('places.filters.show', { count: shownCount })}
+        </Button>
+      }
+    >
+      <div role="group" aria-label={t('places.filters.label')}>
+        <div className="flex flex-wrap gap-1.5">
+          {usedCategories(places).map((category) => (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={filters.categories.includes(category)}
+              onClick={() => controls.toggleCategory(category)}
+              className={cn(PILL, PILL_PRESSED)}
+            >
+              <PlaceDot category={category} small />
+              {t(`places.category.${category}`)}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2.5 flex gap-1.5 border-t border-dashed border-card-foreground/20 pt-2.5">
+          <button
+            type="button"
+            aria-pressed={filters.mustDo}
+            onClick={controls.toggleMustDo}
+            className={cn(PILL, PILL_PRESSED, STATUS)}
+          >
+            <Star aria-hidden className={cn('size-4 shrink-0', filters.mustDo && 'fill-current')} />
+            {t('places.filters.mustDo')}
+          </button>
+          {anyVisited && (
             <button
               type="button"
-              onClick={controls.clear}
-              tabIndex={activeCount > 0 ? undefined : -1}
-              aria-hidden={activeCount > 0 ? undefined : true}
-              className={cn(
-                'text-[0.8125rem] font-semibold underline underline-offset-2',
-                activeCount === 0 && 'invisible',
-              )}
+              aria-pressed={filters.hideVisited}
+              onClick={controls.toggleHideVisited}
+              className={cn(PILL, PILL_PRESSED, STATUS)}
             >
-              {t('places.filters.clear')}
+              <EyeStrike struck={filters.hideVisited} />
+              {t('places.filters.hideVisited')}
             </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {usedCategories(places).map((category) => (
-              <button
-                key={category}
-                type="button"
-                aria-pressed={filters.categories.includes(category)}
-                onClick={() => controls.toggleCategory(category)}
-                className={cn(CHIP, PRESSED)}
-              >
-                <PlaceDot category={category} small />
-                {t(`places.category.${category}`)}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2.5 flex gap-1.5 border-t border-dashed border-card-foreground/20 pt-2.5">
-            <button
-              type="button"
-              aria-pressed={filters.mustDo}
-              onClick={controls.toggleMustDo}
-              className={cn(CHIP, PRESSED, STATUS)}
-            >
-              <Star aria-hidden className={cn('size-4 shrink-0', filters.mustDo && 'fill-current')} />
-              {t('places.filters.mustDo')}
-            </button>
-            {anyVisited && (
-              <button
-                type="button"
-                aria-pressed={filters.hideVisited}
-                onClick={controls.toggleHideVisited}
-                className={cn(CHIP, PRESSED, STATUS)}
-              >
-                <EyeStrike struck={filters.hideVisited} />
-                {t('places.filters.hideVisited')}
-              </button>
-            )}
-          </div>
-          <Popover.Arrow asChild width={POINTER_WIDTH_PX} height={POINTER_HEIGHT_PX}>
-            <Pointer />
-          </Popover.Arrow>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  )
-}
-
-// Radix's pointer, its base drawn 2 units into the card: drawn edge to edge, a hairline of map showed between them.
-function Pointer(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox="0 0 30 10" preserveAspectRatio="none" className="overflow-visible fill-card">
-      <polygon points="0,-2 30,-2 15,10" />
-    </svg>
+          )}
+        </div>
+      </div>
+    </PanelMenu>
   )
 }
 
