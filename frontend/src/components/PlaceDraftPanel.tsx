@@ -216,7 +216,7 @@ function PlaceForm({
         onEdit={controls.edit}
         country={country}
         invalid={invalid}
-        newPlace={editing === undefined}
+        place={editing}
         osmInfo={osmInfo}
       />
 

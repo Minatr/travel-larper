@@ -2,6 +2,7 @@ import type { OsmInfo, PaymentMethod, Place, PlaceCategory, PlaceUpdate } from '
 import type { KnownAddress } from '../services/placeFinder.ts'
 import type { OsmTarget } from '../services/places.ts'
 import { distanceKm } from './geo.ts'
+import { type HoursChoice, sameWeek, validWeek } from './hoursGrid.ts'
 import { PLACE_PRICE_MAX_CENTS, isPhone, isWebLink, normalizedWebsite, parsePrice, priceText } from './placeDetails.ts'
 import { searchable } from './placeSearch.ts'
 
@@ -13,7 +14,8 @@ export type Position = { longitude: number; latitude: number }
 
 /**
  * What is typed in the form of a place, kept when going back to its position. Its details as typed: the price as text
- * ("12,50") and its currency (empty: the country's), the means of payment ticked, the website, the phone, the notes.
+ * ("12,50") and its currency (empty: the country's), the means of payment ticked, the website, the phone, the notes,
+ * the hours of the grid.
  */
 export type DraftFields = {
   name: string
@@ -25,6 +27,8 @@ export type DraftFields = {
   website: string
   phone: string
   notes: string
+  /** The hours set in the grid, `osm` to go back to OpenStreetMap's; null when left as they are. */
+  hours: HoursChoice | null
 }
 
 /**
@@ -106,6 +110,7 @@ export const EMPTY_FIELDS: DraftFields = {
   website: '',
   phone: '',
   notes: '',
+  hours: null,
 }
 
 /** The form of `place`, as it is. */
@@ -120,17 +125,19 @@ export function fieldsOf(place: Place): DraftFields {
     website: place.website ?? '',
     phone: place.phone ?? '',
     notes: place.notes ?? '',
+    hours: null,
   }
 }
 
 /** A detail of the form that cannot be saved as typed. */
-export type InvalidDetail = 'price' | 'priceTooHigh' | 'website' | 'phone'
+export type InvalidDetail = 'price' | 'priceTooHigh' | 'website' | 'phone' | 'hours'
 
 /**
  * A detail typed so that it cannot be saved: a price that is not an amount, has no currency, or is above the API's
- * limit; a website that is not a web link; a phone number with letters or too few digits.
+ * limit; a website that is not a web link; a phone number with letters or too few digits; a day of the grid whose
+ * ranges do not follow each other.
  */
-export function invalidDetail({ price, currency, website, phone }: DraftFields): InvalidDetail | null {
+export function invalidDetail({ price, currency, website, phone, hours }: DraftFields): InvalidDetail | null {
   const cents = parsePrice(price)
   if (cents === null || (cents !== undefined && currency === '')) {
     return 'price'
@@ -142,7 +149,25 @@ export function invalidDetail({ price, currency, website, phone }: DraftFields):
   if (link !== '' && !isWebLink(link)) {
     return 'website'
   }
-  return phone.trim() !== '' && !isPhone(phone.trim()) ? 'phone' : null
+  if (phone.trim() !== '' && !isPhone(phone.trim())) {
+    return 'phone'
+  }
+  return Array.isArray(hours) && !validWeek(hours) ? 'hours' : null
+}
+
+/**
+ * What to do with the hours once the place is saved: set the week of the grid, go back to OpenStreetMap's, or
+ * nothing (left as they are, or the same week as the place's own set by hand).
+ */
+export function hoursChange(place: Place | undefined, hours: HoursChoice | null): HoursChoice | null {
+  if (hours === 'osm') {
+    return place?.hoursStatus === 'manual' ? 'osm' : null
+  }
+  if (hours === null) {
+    return null
+  }
+  const own = place?.hoursStatus === 'manual' ? place.hours?.days : undefined
+  return own !== undefined && sameWeek(hours, own) ? null : hours
 }
 
 /**
@@ -229,7 +254,7 @@ export function hasInput(draft: PlacedDraft): boolean {
   if (draft.editing !== undefined) {
     return Object.keys(placeChanges(draft.editing, draft.fields, draft.position)).length > 0
   }
-  const { name, category, mustDo, price, paymentMethods, website, phone, notes } = draft.fields
+  const { name, category, mustDo, price, paymentMethods, website, phone, notes, hours } = draft.fields
   const start = draft.found ?? EMPTY_FIELDS
   // The currency alone is no input: it only goes with a price.
   return (
@@ -237,6 +262,7 @@ export function hasInput(draft: PlacedDraft): boolean {
     category !== start.category ||
     mustDo !== start.mustDo ||
     paymentMethods.length > 0 ||
+    hours !== null ||
     [price, website, phone, notes].some((text) => text.trim() !== '')
   )
 }

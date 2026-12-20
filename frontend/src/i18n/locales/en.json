@@ -188,7 +188,6 @@
       "websiteInvalid": "A web link, like https://louvre.fr.",
       "notes": "Notes",
       "notesPlaceholder": "Book ahead, what to order, the best time…",
-      "hoursLater": "Opening hours are looked up on OpenStreetMap once the place is added.",
       "pricePerPerson": "Price per person",
       "countryCurrencies": "In this country",
       "phone": "Phone",
@@ -207,6 +206,32 @@
       "free": "Free",
       "useAll": "Use all",
       "dismiss": "Dismiss"
+    },
+    "hours": {
+      "title": "Opening hours",
+      "later": "Looked up on OpenStreetMap once the place is added.",
+      "byYou": "Set by you.",
+      "fromOsm": "From OpenStreetMap.",
+      "none": "No opening hours known.",
+      "edit": "Change the hours",
+      "add": "Add opening hours",
+      "closed": "Closed",
+      "openOn": "Open on {{day}}",
+      "opensOn": "Opens on {{day}}",
+      "closesOn": "Closes on {{day}}",
+      "removeRange": "Remove a range on {{day}}",
+      "addRangeOn": "Add a range on {{day}}",
+      "copy": "Copy {{day}} over the whole week",
+      "toOsm": "Go back to OpenStreetMap's hours",
+      "confirmTitle": "The hours you set will be replaced.",
+      "cancel": "Cancel",
+      "replace": "Replace",
+      "backToOsm": "Looked up on OpenStreetMap once saved.",
+      "undo": "Undo",
+      "error": {
+        "order": "A range must end after it starts (past midnight only for the last one).",
+        "overlap": "The second range must start once the first has ended."
+      }
     }
   },
   "placeSearch": {

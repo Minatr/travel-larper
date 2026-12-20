@@ -1,4 +1,4 @@
-import type { OsmInfo, Place, PlaceInput, PlaceUpdate } from '../models/place.ts'
+import type { OsmInfo, Place, PlaceInput, PlaceUpdate, Week } from '../models/place.ts'
 import { readErrorCode } from './apiError.ts'
 
 const HTTP_NOT_FOUND = 404
@@ -64,6 +64,30 @@ export async function updatePlace(
 export async function deletePlace(id: string): Promise<{ ok: true } | { ok: false; error: PlaceChangeError }> {
   const result = await send(`/api/places/${encodeURIComponent(id)}`, { method: 'DELETE' })
   return result.ok ? { ok: true } : result
+}
+
+/** Sets the hours of one of the user's places by hand, one week all year. Never throws: the place, or why not. */
+export async function setPlaceHours(
+  id: string,
+  days: Week,
+): Promise<{ ok: true; place: Place } | { ok: false; error: PlaceChangeError }> {
+  const result = await send(`/api/places/${encodeURIComponent(id)}/hours`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ days }),
+  })
+  return result.ok ? { ok: true, place: (await result.response.json()) as Place } : result
+}
+
+/**
+ * Forgets the hours of one of the user's places, set by hand or not: they are looked up in OpenStreetMap again
+ * afterwards. Never throws: the place as saved, or why not.
+ */
+export async function deletePlaceHours(
+  id: string,
+): Promise<{ ok: true; place: Place } | { ok: false; error: PlaceChangeError }> {
+  const result = await send(`/api/places/${encodeURIComponent(id)}/hours`, { method: 'DELETE' })
+  return result.ok ? { ok: true, place: (await result.response.json()) as Place } : result
 }
 
 /**

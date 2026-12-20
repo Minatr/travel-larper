@@ -6,6 +6,7 @@ import {
   EMPTY_FIELDS,
   fieldsOf,
   hasInput,
+  hoursChange,
   placeChanges,
   type PlaceDraft,
   placedDraft,
@@ -13,7 +14,8 @@ import {
 } from '../lib/placeDraft.ts'
 import type { Place, PlaceCategory, PlaceUpdate } from '../models/place.ts'
 import type { KnownAddress } from '../services/placeFinder.ts'
-import { createPlace, type PlaceSaveError, updatePlace } from '../services/places.ts'
+import { createPlace, deletePlaceHours, type PlaceSaveError, setPlaceHours, updatePlace } from '../services/places.ts'
+import type { HoursChoice } from '../lib/hoursGrid.ts'
 
 /** The add flow of a place, from {@link usePlaceDraft}. */
 export type PlaceDraftControls = {
@@ -109,13 +111,21 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
   }
 
   // Nothing changed: the form just closes.
-  const saveChanges = (place: Place, changes: PlaceUpdate) => {
-    if (Object.keys(changes).length === 0) {
+  // The changes of the form, then its hours on their own route: set by hand, or forgotten to look them up again.
+  const saveChanges = (place: Place, changes: PlaceUpdate, hours: HoursChoice | null) => {
+    if (Object.keys(changes).length === 0 && hours === null) {
       update(null)
       return
     }
     setSaving(true)
-    void updatePlace(place.id, changes).then((result) => {
+    void (async () => {
+      let result: Awaited<ReturnType<typeof updatePlace>> = { ok: true, place }
+      if (Object.keys(changes).length > 0) {
+        result = await updatePlace(place.id, changes)
+      }
+      if (result.ok && hours !== null) {
+        result = hours === 'osm' ? await deletePlaceHours(place.id) : await setPlaceHours(place.id, hours)
+      }
       setSaving(false)
       if (result.ok) {
         setCurrent(null)
@@ -126,7 +136,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
       } else {
         setError(result.error)
       }
-    })
+    })()
   }
 
   return {
@@ -190,7 +200,7 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         return
       }
       if (editing !== undefined) {
-        saveChanges(editing, placeChanges(editing, fields, position, address))
+        saveChanges(editing, placeChanges(editing, fields, position, address), hoursChange(editing, fields.hours))
         return
       }
       const { price, paymentMethods, website, phone, notes } = detailsOf(fields)
@@ -209,11 +219,14 @@ export function usePlaceDraft(country: string, outcomes: PlaceDraftOutcomes): Pl
         ...(phone === '' ? {} : { phone }),
         ...(notes === '' ? {} : { notes }),
         ...(osmRef === undefined ? {} : { osmRef }),
-      }).then((result) => {
+      }).then(async (result) => {
+        // Hours typed in the grid, set once the place exists: a failure leaves them to OpenStreetMap.
+        const hours = hoursChange(undefined, fields.hours)
+        const withHours = result.ok && Array.isArray(hours) ? await setPlaceHours(result.place.id, hours) : null
         setSaving(false)
         if (result.ok) {
           setCurrent(null)
-          outcomes.onAdded(result.place)
+          outcomes.onAdded(withHours?.ok === true ? withHours.place : result.place)
         } else {
           setError(result.error)
         }

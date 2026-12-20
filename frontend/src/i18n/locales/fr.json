@@ -188,7 +188,6 @@
       "websiteInvalid": "Un lien web, par exemple https://louvre.fr.",
       "notes": "Notes",
       "notesPlaceholder": "Réserver avant, quoi commander, le meilleur moment…",
-      "hoursLater": "Les horaires sont cherchés sur OpenStreetMap une fois le lieu ajouté.",
       "pricePerPerson": "Prix par personne",
       "countryCurrencies": "Dans ce pays",
       "phone": "Téléphone",
@@ -207,6 +206,32 @@
       "free": "Gratuit",
       "useAll": "Tout utiliser",
       "dismiss": "Ignorer"
+    },
+    "hours": {
+      "title": "Horaires",
+      "later": "Cherchés sur OpenStreetMap après l'ajout.",
+      "byYou": "Saisis par toi.",
+      "fromOsm": "Selon OpenStreetMap.",
+      "none": "Aucun horaire connu.",
+      "edit": "Modifier les horaires",
+      "add": "Ajouter des horaires",
+      "closed": "Fermé",
+      "openOn": "Ouvert le {{day}}",
+      "opensOn": "Ouverture le {{day}}",
+      "closesOn": "Fermeture le {{day}}",
+      "removeRange": "Retirer une plage le {{day}}",
+      "addRangeOn": "Ajouter une plage le {{day}}",
+      "copy": "Copier le {{day}} sur toute la semaine",
+      "toOsm": "Revenir aux horaires d'OpenStreetMap",
+      "confirmTitle": "Les horaires que tu as saisis seront remplacés.",
+      "cancel": "Annuler",
+      "replace": "Remplacer",
+      "backToOsm": "Cherchés sur OpenStreetMap à l'enregistrement.",
+      "undo": "Annuler",
+      "error": {
+        "order": "Une plage finit après son début (après minuit, seulement la dernière).",
+        "overlap": "La deuxième plage commence une fois la première finie."
+      }
     }
   },
   "placeSearch": {

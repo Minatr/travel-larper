@@ -418,7 +418,7 @@ describe('PlaceDraftPanel, the details', () => {
 
     expect(draft.edit).toHaveBeenCalledWith({ price: '22' })
     await waitFor(() => expect(draft.edit).toHaveBeenCalledWith({ currency: 'EUR' }))
-    expect(screen.getByText(/looked up on OpenStreetMap/)).toBeInTheDocument()
+    expect(screen.getByText('Looked up on OpenStreetMap once the place is added.')).toBeInTheDocument()
   })
 
   it("shows a place's own", () => {
@@ -542,6 +542,88 @@ describe('PlaceDraftPanel, the details', () => {
 
     expect(draft.save).not.toHaveBeenCalled()
     expect(screen.getByText('At most 1,000,000,000.')).toBeInTheDocument()
+  })
+
+  describe('the hours', () => {
+    const range = (opens: string, closes: string) => ({ opens, closes })
+
+    function renderEdit(place: Place, fields: Partial<DraftFields> = {}) {
+      const draftControls = controls()
+      renderWith(
+        userWith('active'),
+        <PlaceDraftPanel
+          country="FR"
+          draft={{
+            step: 'form',
+            position: { longitude: place.longitude, latitude: place.latitude },
+            fields: { ...fieldsOf(place), ...fields },
+            editing: place,
+          }}
+          controls={draftControls}
+          places={[place]}
+          address={NO_ADDRESS}
+          onOpenPlace={vi.fn()}
+        />,
+      )
+      return draftControls
+    }
+
+    it("sets a day from the place's week, adds a range and copies a day over the week", () => {
+      const week = Array.from({ length: 7 }, () => [range('14:00', '18:00')])
+      week[0] = []
+      const draft = renderEdit({ ...LOUVRE, hours: { days: week }, hoursStatus: 'found' })
+
+      expect(screen.getByText('From OpenStreetMap.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Change the hours' }))
+      // Monday takes the hours of the nearest day open: Tuesday's.
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Open on Monday' }))
+      expect(draft.edit).toHaveBeenLastCalledWith({ hours: [[range('14:00', '18:00')], ...week.slice(1)] })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add a range on Tuesday' }))
+      expect(draft.edit).toHaveBeenLastCalledWith({
+        hours: [[], [range('14:00', '18:00'), range('14:00', '18:00')], ...week.slice(2)],
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Tuesday over the whole week' }))
+      expect(draft.edit).toHaveBeenLastCalledWith({ hours: Array.from({ length: 7 }, () => [range('14:00', '18:00')]) })
+    })
+
+    it('reads the times typed on 24 hours, once they make a time', () => {
+      const week = Array.from({ length: 7 }, () => [range('14:00', '18:00')])
+      const draft = renderEdit({ ...LOUVRE, hours: { days: week }, hoursStatus: 'found' })
+      fireEvent.click(screen.getByRole('button', { name: 'Change the hours' }))
+      const opens = screen.getByRole('textbox', { name: 'Opens on Monday' })
+
+      fireEvent.change(opens, { target: { value: '930' } })
+      expect(draft.edit).not.toHaveBeenCalled()
+      fireEvent.blur(opens)
+
+      expect(opens).toHaveValue('09:30')
+      expect(draft.edit).toHaveBeenCalledWith({ hours: [[range('09:30', '18:00')], ...week.slice(1)] })
+    })
+
+    it('says why a day cannot be saved, and keeps the place unsaved', () => {
+      const week = Array.from({ length: 7 }, (): { opens: string; closes: string }[] => [])
+      week[2] = [range('18:00', '09:00'), range('19:00', '20:00')]
+      const draft = renderEdit(LOUVRE, { hours: week })
+
+      expect(screen.getByText(/A range must end after it starts/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(draft.save).not.toHaveBeenCalled()
+    })
+
+    it('asks before going back to OpenStreetMap from hours set by hand', () => {
+      const week = Array.from({ length: 7 }, () => [range('10:00', '12:00')])
+      const draft = renderEdit({ ...LOUVRE, hours: { days: week }, hoursStatus: 'manual' })
+
+      expect(screen.getByText('Set by you.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Change the hours' }))
+      fireEvent.click(screen.getByRole('button', { name: "Go back to OpenStreetMap's hours" }))
+      expect(draft.edit).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
+
+      expect(draft.edit).toHaveBeenCalledWith({ hours: 'osm' })
+    })
   })
 
   it('clears a website in one tap', () => {

@@ -130,9 +130,9 @@ export function formatRanges(ranges: TimeRange[], locale: string): string {
  * The name of a day, Monday being 0, in the user's language: capitalized to head a line ("Lundi"), or as written in a
  * sentence ("lundi", "Monday").
  */
-export function dayName(day: number, locale: string, { capitalized = true } = {}): string {
+export function dayName(day: number, locale: string, { capitalized = true, short = false } = {}): string {
   const date = new Date(SOME_MONDAY + day * MILLISECONDS_PER_DAY)
-  const name = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date)
+  const name = new Intl.DateTimeFormat(locale, { weekday: short ? 'short' : 'long', timeZone: 'UTC' }).format(date)
   return capitalized ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : name
 }
 

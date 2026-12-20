@@ -1,4 +1,4 @@
-import { Banknote, Check, ChevronDown, Clock, CreditCard, type LucideIcon, X } from 'lucide-react'
+import { Banknote, Check, ChevronDown, CreditCard, type LucideIcon, X } from 'lucide-react'
 import { Select } from 'radix-ui'
 import { type ReactNode, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +15,8 @@ import {
 } from '../lib/placeDetails.ts'
 import { type DraftFields, type InvalidDetail, osmOffer } from '../lib/placeDraft.ts'
 import { cn } from '../lib/utils.ts'
-import type { OsmInfo, PaymentMethod } from '../models/place.ts'
+import type { OsmInfo, PaymentMethod, Place } from '../models/place.ts'
+import { HoursFields } from './HoursFields.tsx'
 import { OsmInfoOffer } from './OsmInfoOffer.tsx'
 
 /** A text field on paper, as the name's. */
@@ -51,7 +52,7 @@ export function PlaceDetailsFields({
   onEdit,
   country,
   invalid,
-  newPlace,
+  place,
   osmInfo,
 }: {
   fields: DraftFields
@@ -59,12 +60,11 @@ export function PlaceDetailsFields({
   /** The country of the map, upper case: its currency is the price's by default. */
   country: string
   invalid: InvalidDetail | null
-  /** A place being added: its hours are looked up once it is. */
-  newPlace: boolean
+  /** The place being changed; none while it is added, its hours then looked up once it is. */
+  place?: Place
   /** What OpenStreetMap tells of the place, null when nothing (yet). */
   osmInfo: OsmInfo | null
 }) {
-  const { t } = useTranslation()
   const [dismissed, setDismissed] = useState(false)
   const offer = osmInfo === null || dismissed ? {} : osmOffer(osmInfo, fields)
   return (
@@ -82,12 +82,7 @@ export function PlaceDetailsFields({
       <WebsiteField fields={fields} onEdit={onEdit} invalid={invalid === 'website'} />
       <PhoneField fields={fields} onEdit={onEdit} invalid={invalid === 'phone'} />
       <NotesField fields={fields} onEdit={onEdit} />
-      {newPlace && (
-        <p className="mt-2 flex items-center gap-1.5 text-[0.75rem] text-card-muted-foreground">
-          <Clock aria-hidden className="size-3.5 shrink-0" />
-          {t('placeDraft.details.hoursLater')}
-        </p>
-      )}
+      <HoursFields fields={fields} onEdit={onEdit} place={place} />
     </>
   )
 }

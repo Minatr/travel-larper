@@ -69,12 +69,19 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     onAdded: (place) => {
       placesControls.addPlace(place)
       sheet.select(place.id)
-      sheet.lookUpHours(place)
+      // Hours typed in its form stay; otherwise they are looked up in OpenStreetMap.
+      if (place.hoursStatus === undefined) {
+        sheet.lookUpHours(place)
+      }
       showFlash(t('placeDraft.added', { name: place.name }))
     },
     // Once changed, its sheet shows it again, as saved.
     onEdited: (place) => {
       placesControls.replacePlace(place)
+      // Hours set back to OpenStreetMap's: looked up again.
+      if (place.hoursStatus === undefined) {
+        sheet.lookUpHours(place)
+      }
       showFlash(t('placeDraft.edited'))
     },
     onGone: (id) => {

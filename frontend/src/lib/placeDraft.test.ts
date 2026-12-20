@@ -9,6 +9,7 @@ import {
   hasInput,
   invalidDetail,
   missingFields,
+  hoursChange,
   osmOffer,
   osmTarget,
   placeChanges,
@@ -263,5 +264,40 @@ describe('osmOffer', () => {
 
     expect(osmOffer(info, typed)).toEqual({})
     expect(osmOffer({ paymentMethods: [] }, EMPTY_FIELDS)).toEqual({})
+  })
+})
+
+describe('hoursChange', () => {
+  const louvre: Place = {
+    id: 'p1',
+    country: 'FR',
+    name: 'Musée du Louvre',
+    category: 'visit',
+    latitude: 48.8606,
+    longitude: 2.3376,
+    mustDo: false,
+    visited: false,
+    paymentMethods: [],
+    createdAt: '',
+    updatedAt: '',
+  }
+  const week = Array.from({ length: 7 }, () => [{ opens: '10:00', closes: '18:00' }])
+  const manual = { ...louvre, hours: { days: week }, hoursStatus: 'manual' as const }
+
+  it('sets a week typed, unless the same as the one set by hand', () => {
+    expect(hoursChange(undefined, week)).toBe(week)
+    expect(hoursChange({ ...louvre, hours: { days: week }, hoursStatus: 'found' }, week)).toBe(week)
+    expect(
+      hoursChange(
+        manual,
+        week.map((ranges) => [...ranges]),
+      ),
+    ).toBeNull()
+  })
+
+  it('goes back to OpenStreetMap only from hours set by hand, and leaves them alone untouched', () => {
+    expect(hoursChange(manual, 'osm')).toBe('osm')
+    expect(hoursChange(louvre, 'osm')).toBeNull()
+    expect(hoursChange(manual, null)).toBeNull()
   })
 })
