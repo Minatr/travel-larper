@@ -110,7 +110,25 @@
       "shopping": "Shopping",
       "lodging": "Logement",
       "other": "Autre"
-    }
+    },
+    "countOf": "{{shown}} sur {{total}}",
+    "filters": {
+      "label": "Filtrer les lieux",
+      "mustDo": "À faire absolument",
+      "hideVisited": "Cacher les visités",
+      "active": "Filtres actifs",
+      "clear": "Effacer",
+      "none": "Aucun lieu ne correspond à ces filtres.",
+      "clearAll": "Effacer les filtres",
+      "open": "Filtrer",
+      "openActive_one": "Filtrer, {{count}} filtre actif",
+      "openActive_other": "Filtrer, {{count}} filtres actifs",
+      "count_one": "{{count}} lieu sur {{total}}",
+      "count_other": "{{count}} lieux sur {{total}}",
+      "title": "Filtres"
+    },
+    "count_one": "{{count}} lieu",
+    "count_other": "{{count}} lieux"
   },
   "placeDraft": {
     "pin": "Nouveau lieu, à glisser",

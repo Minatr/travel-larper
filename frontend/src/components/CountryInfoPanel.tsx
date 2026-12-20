@@ -10,11 +10,13 @@ import { useDrawerDrag } from '../hooks/useDrawerDrag.ts'
 import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe.ts'
 import { useLiftedCredit } from '../hooks/useLiftedCredit.ts'
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight.ts'
+import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { useScrollbarGutter } from '../hooks/useScrollbarGutter.ts'
 import { currencyLabel, languagesLabel } from '../lib/countryFacts.ts'
 import { PAPER_PANEL, PRINTED_LABEL } from '../lib/paperStyles.ts'
+import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
 import { isPhoneWidth } from '../lib/screen.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
@@ -37,6 +39,8 @@ type CountryInfoPanelProps = {
   title: string
   /** The user's places in the country, in their own tab and summed up in the overview. */
   places: PlacesState
+  /** The filters of the places, over their list; the tab counts the places they leave. */
+  filters: PlaceFilterControls
   /** On a phone, the passes of its distant territories, in their own tab; null without any. */
   territories: { count: number; list: ReactNode } | null
   /** On a computer, the height of what lies at the bottom of the map (the territories' drawer), in pixels. */
@@ -60,6 +64,7 @@ export function CountryInfoPanel({
   code,
   title,
   places,
+  filters,
   territories,
   reservedBottom = 0,
   searching = false,
@@ -195,7 +200,18 @@ export function CountryInfoPanel({
         </TabButton>
         <TabButton selected={shownTab === 'places'} controls={bodyId} onSelect={() => setTab('places')}>
           {t('places.tab')}
-          {places.kind === 'ready' && <Count value={places.places.length} />}
+          {places.kind === 'ready' && (
+            <Count
+              value={
+                filtersActive(filters.filters)
+                  ? t('places.countOf', {
+                      shown: filterPlaces(places.places, filters.filters, null).length,
+                      total: places.places.length,
+                    })
+                  : String(places.places.length)
+              }
+            />
+          )}
         </TabButton>
         {territories !== null && (
           <TabButton
@@ -205,7 +221,7 @@ export function CountryInfoPanel({
             className="sm:hidden"
           >
             {t('country.territories', { count: territories.count })}
-            <Count value={territories.count} />
+            <Count value={String(territories.count)} />
           </TabButton>
         )}
       </div>
@@ -242,7 +258,7 @@ export function CountryInfoPanel({
                 <Body state={state} code={code.toUpperCase()} places={places} onSeePlaces={() => setTab('places')} />
               </div>
             )}
-            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} onEdit={onEditPlace} />}
+            {shownTab === 'places' && <PlacesTab state={places} sheet={sheet} filters={filters} onEdit={onEditPlace} />}
             {showTerritories && <div className="pt-3 sm:hidden">{territories.list}</div>}
           </div>
         </div>
@@ -284,7 +300,7 @@ function TabButton({ selected, controls, onSelect, children, className }: TabBut
 }
 
 // The space keeps "Places 3" apart for screen readers; the margin draws it.
-function Count({ value }: { value: number }) {
+function Count({ value }: { value: string }) {
   return (
     <>
       {' '}

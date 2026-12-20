@@ -110,7 +110,25 @@
       "shopping": "Shopping",
       "lodging": "Lodging",
       "other": "Other"
-    }
+    },
+    "countOf": "{{shown}} of {{total}}",
+    "filters": {
+      "label": "Filter the places",
+      "mustDo": "To do absolutely",
+      "hideVisited": "Hide visited",
+      "active": "Filters on",
+      "clear": "Clear",
+      "none": "No place matches these filters.",
+      "clearAll": "Clear the filters",
+      "open": "Filter",
+      "openActive_one": "Filter, {{count}} filter on",
+      "openActive_other": "Filter, {{count}} filters on",
+      "count_one": "{{count}} place of {{total}}",
+      "count_other": "{{count}} places of {{total}}",
+      "title": "Filters"
+    },
+    "count_one": "{{count}} place",
+    "count_other": "{{count}} places"
   },
   "placeDraft": {
     "pin": "New place, to drag",

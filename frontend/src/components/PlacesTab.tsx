@@ -2,11 +2,14 @@ import { ChevronRight, CircleAlert, Hourglass, MapPinPlus, Star } from 'lucide-r
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { useAuth } from '../hooks/useAuth.ts'
 import { placesToName, shownCategory, usedCategories } from '../lib/placeCategories.ts'
+import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
 import type { Place } from '../models/place.ts'
+import { PlaceFiltersMenu } from './PlaceFilters.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { PlaceSheet } from './PlaceSheet.tsx'
 import { SignInInvite } from './SignInInvite.tsx'
@@ -15,17 +18,19 @@ import { SignInInvite } from './SignInInvite.tsx'
 const SUMMARY_NAMED = 3
 
 /**
- * The "Places" tab of the country's panel: the user's places in the country, those to do absolutely first, each
- * opening its sheet; or the selected place's sheet. A visitor is invited to log in; an account not active is told why
- * it cannot keep places.
+ * The "Places" tab of the country's panel: the filters, then the user's places in the country that pass them, those to
+ * do absolutely first, each opening its sheet; or the selected place's sheet. A visitor is invited to log in; an
+ * account not active is told why it cannot keep places.
  */
 export function PlacesTab({
   state,
   sheet,
+  filters,
   onEdit,
 }: {
   state: PlacesState
   sheet: PlaceSheetControls
+  filters: PlaceFilterControls
   onEdit: (place: Place) => void
 }) {
   const { t } = useTranslation()
@@ -67,12 +72,37 @@ export function PlacesTab({
       </div>
     )
   }
+  const shown = filterPlaces(state.places, filters.filters, null)
   return (
-    <ul className="flex flex-col pt-1.5">
-      {placesToName(state.places, state.places.length).map((place) => (
-        <PlaceRow key={place.id} place={place} onOpen={() => sheet.select(place.id)} />
-      ))}
-    </ul>
+    <>
+      {/* Stays at the top while the list scrolls under it. */}
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-card pt-2.5 pb-1.5">
+        <span className="text-[0.8125rem] text-card-muted-foreground">
+          {filtersActive(filters.filters)
+            ? t('places.filters.count', { count: shown.length, total: state.places.length })
+            : t('places.count', { count: state.places.length })}
+        </span>
+        <PlaceFiltersMenu places={state.places} controls={filters} />
+      </div>
+      {shown.length === 0 ? (
+        <div className="flex flex-col items-center gap-2.5 px-2 pt-5 pb-2 text-center">
+          <p className="text-[0.8125rem] text-card-muted-foreground">{t('places.filters.none')}</p>
+          <button
+            type="button"
+            onClick={filters.clear}
+            className="min-h-9 text-[0.8125rem] font-semibold underline underline-offset-2"
+          >
+            {t('places.filters.clearAll')}
+          </button>
+        </div>
+      ) : (
+        <ul className="flex flex-col pt-1.5">
+          {placesToName(shown, shown.length).map((place) => (
+            <PlaceRow key={place.id} place={place} onOpen={() => sheet.select(place.id)} />
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 

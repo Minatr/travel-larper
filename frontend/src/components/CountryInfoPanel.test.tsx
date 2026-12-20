@@ -4,8 +4,10 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthState } from '../hooks/authContext.ts'
+import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import { NO_FILTERS, type PlaceFilters } from '../lib/placeFilters.ts'
 import type { AccountStatus } from '../models/auth.ts'
 import type { Place } from '../models/place.ts'
 import { CountryInfoPanel } from './CountryInfoPanel.tsx'
@@ -25,11 +27,16 @@ function userWith(status: AccountStatus): AuthState {
   }
 }
 
+function filterControls(filters: PlaceFilters): PlaceFilterControls {
+  return { filters, toggleCategory: vi.fn(), toggleMustDo: vi.fn(), toggleHideVisited: vi.fn(), clear: vi.fn() }
+}
+
 function renderPanel(
   territories: { count: number; list: ReactNode } | null = null,
   auth: AuthState = VISITOR,
   places: PlacesState = { kind: 'locked' },
   sheet: PlaceSheetControls = sheetWith(null),
+  filters: PlaceFilterControls = filterControls(NO_FILTERS),
 ) {
   return render(
     <AuthContext
@@ -49,6 +56,7 @@ function renderPanel(
           places={places}
           territories={territories}
           sheet={sheet}
+          filters={filters}
           onEditPlace={vi.fn()}
         />
       </MemoryRouter>
@@ -392,5 +400,60 @@ describe('CountryInfoPanel', () => {
     expect(await screen.findByRole('heading', { name: 'Louvre' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Places 1' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'Must-do' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('filters the list, counts what is left in the tab and hands the chips to the filters', async () => {
+    stubNotes()
+    const places = [
+      place('Canal Saint-Martin', { category: 'nature', visited: true }),
+      place('Le Comptoir', { category: 'food' }),
+      place('Louvre', { mustDo: true }),
+      place('Orsay'),
+    ]
+    const filters = filterControls({ categories: ['visit'], mustDo: false, hideVisited: false })
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filters)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 2 of 4' }))
+    const rows = screen.getAllByRole('listitem')
+    expect(rows.map((row) => row.querySelector('.truncate')?.textContent)).toEqual(['Louvre', 'Orsay'])
+    expect(screen.getByText('2 places of 4')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter, 1 filter on' }))
+    const bar = await screen.findByRole('group', { name: 'Filter the places' })
+    expect(within(bar).getByRole('button', { name: 'Sight' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Restaurant' }))
+    fireEvent.click(within(bar).getByRole('button', { name: 'To do absolutely' }))
+    fireEvent.click(within(bar).getByRole('button', { name: 'Hide visited' }))
+
+    expect(filters.toggleCategory).toHaveBeenCalledWith('food')
+    expect(filters.toggleMustDo).toHaveBeenCalled()
+    expect(filters.toggleHideVisited).toHaveBeenCalled()
+  })
+
+  it('offers to hide the visited places only when some are', async () => {
+    stubNotes()
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [place('Louvre')] })
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 1' }))
+    expect(screen.getByText('1 place')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+
+    expect(await screen.findByRole('button', { name: 'To do absolutely' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide visited' })).not.toBeInTheDocument()
+  })
+
+  it('says when no place passes the filters, and clears them', async () => {
+    stubNotes()
+    const filters = filterControls({ categories: [], mustDo: true, hideVisited: false })
+    renderPanel(null, userWith('active'), { kind: 'ready', places: [place('Louvre')] }, sheetWith(null), filters)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 0 of 1' }))
+    expect(screen.getByText('No place matches these filters.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the filters' }))
+
+    expect(filters.clear).toHaveBeenCalled()
   })
 })

@@ -9,6 +9,7 @@ import { CountryMap } from '../components/CountryMap.tsx'
 import { FlashMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
 import { PlaceSearchBar } from '../components/PlaceSearchBar.tsx'
 import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
+import { PlaceFiltersTag } from '../components/PlaceFilters.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
 import { useCountry } from '../hooks/useCountry.ts'
@@ -19,6 +20,7 @@ import { countryAt, useCountryBorders, usePlaceArea } from '../hooks/usePlaceAre
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
+import { usePlaceFilters } from '../hooks/usePlaceFilters.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
 import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
@@ -30,6 +32,7 @@ import type { Camera } from '../lib/mercatorCamera.ts'
 import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
+import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 // A country opened for a place: once its map is in, the place found there, or the position of the pin brought along.
@@ -45,6 +48,9 @@ type CountryPageProps = CountryTransition & {
   alone: boolean
 }
 
+// Between the distant territories' drawer and the filters' tag above it, on a computer.
+const FILTERS_TAG_GAP_PX = 12
+
 /**
  * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
  * above the globe, invisible until the map is ready (only its dark ground when opened from its URL, without a globe
@@ -57,6 +63,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const country = useCountry(code)
   const placesControls = usePlaces(code.toUpperCase())
   const places = placesControls.state
+  const filters = usePlaceFilters(code.toUpperCase())
   const [flash, showFlash] = useFlashMessage()
   const sheet = usePlaceSheet(
     code.toUpperCase(),
@@ -301,6 +308,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
           mainBounds: map.bounds,
         }
 
+  // The pins left by the filters; the selected place's always.
+  const shownPlaces =
+    places.kind === 'ready' ? filterPlaces(places.places, filters.filters, sheet.selected?.id ?? null) : null
+
   // Built once the globe has landed: built during the flight, the map and the panel took the frames of its animation.
   const built = !flying
   return (
@@ -315,7 +326,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               onReady={onMapReady}
               onFailed={onMapFailed}
               onMove={onMove}
-              places={places.kind === 'ready' ? places.places : null}
+              places={shownPlaces}
               draft={placeDraft}
               askNeighbor={askNeighbor}
               onOpenNeighbor={openNeighbor}
@@ -331,6 +342,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 code={code}
                 title={title}
                 places={places}
+                filters={filters}
                 reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
                 searching={searching}
                 sheet={{ ...sheet, select: openPlace }}
@@ -356,6 +368,17 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               />
             )}
             {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
+            {adding === null &&
+              draft.draft?.step !== 'picking' &&
+              places.kind === 'ready' &&
+              filtersActive(filters.filters) && (
+                <PlaceFiltersTag
+                  shown={filterPlaces(places.places, filters.filters, null).length}
+                  total={places.places.length}
+                  liftPx={map.insets.length === 0 ? 0 : insetsHeight + FILTERS_TAG_GAP_PX}
+                  onClear={filters.clear}
+                />
+              )}
             {adding !== null && (
               <PlaceDraftPanel
                 country={code.toUpperCase()}
