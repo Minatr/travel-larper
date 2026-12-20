@@ -52,9 +52,9 @@ function stubCountries(code: string, otherParts: number[][][][] = [], others: st
       Promise.resolve(
         url === ME_URL
           ? visitorResponse()
-          : url === `/api/countries/${code}?lang=en`
+          : [code, ...others].some((each) => url === `/api/countries/${each}?lang=en`)
             ? Response.json({
-                code,
+                code: url.slice('/api/countries/'.length, url.indexOf('?')),
                 currencies: ['EUR'],
                 languages: [{ code: 'fr', name: 'French' }],
                 summary: { status: 'available', text: 'A country of Western Europe.', url: 'https://w/France' },

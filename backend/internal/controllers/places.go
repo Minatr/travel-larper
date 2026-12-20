@@ -20,6 +20,8 @@ type PlaceKeeper interface {
 	Create(ctx context.Context, userID uuid.UUID, place services.NewPlace) (services.Place, error)
 	Update(ctx context.Context, userID, id uuid.UUID, changes services.PlaceChanges) (services.Place, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
+	SetHours(ctx context.Context, userID, id uuid.UUID, days [][]services.TimeRange) (services.Place, error)
+	DeleteHours(ctx context.Context, userID, id uuid.UUID) (services.Place, error)
 }
 
 // PlaceController serves the places of the session user's library. RequireSession and RequireActiveAccount guard its
@@ -60,16 +62,26 @@ func (c *PlaceController) CreatePlace(w http.ResponseWriter, r *http.Request) {
 		views.WriteError(w, c.logger, errorCode)
 		return
 	}
-	place, err := c.places.Create(r.Context(), user.ID, services.NewPlace{
-		Country:   body.Country,
-		Name:      body.Name,
-		Category:  string(body.Category),
-		MustDo:    body.MustDo != nil && *body.MustDo,
-		Latitude:  body.Latitude,
-		Longitude: body.Longitude,
-		Address:   orEmpty(body.Address),
-		City:      orEmpty(body.City),
-	})
+	input := services.NewPlace{
+		Country:       body.Country,
+		Name:          body.Name,
+		Category:      string(body.Category),
+		MustDo:        body.MustDo != nil && *body.MustDo,
+		Latitude:      body.Latitude,
+		Longitude:     body.Longitude,
+		Address:       orEmpty(body.Address),
+		City:          orEmpty(body.City),
+		Website:       orEmpty(body.Website),
+		Notes:         orEmpty(body.Notes),
+		OSMRef:        orEmpty(body.OsmRef),
+		Phone:         orEmpty(body.Phone),
+		PriceCents:    body.PriceCents,
+		PriceCurrency: body.PriceCurrency,
+	}
+	if body.PaymentMethods != nil {
+		input.PaymentMethods = paymentMethodNames(*body.PaymentMethods)
+	}
+	place, err := c.places.Create(r.Context(), user.ID, input)
 	if err != nil {
 		c.writeError(w, "create place", err)
 		return
@@ -89,13 +101,22 @@ func (c *PlaceController) UpdatePlace(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	changes := services.PlaceChanges{
-		Name:      body.Name,
-		MustDo:    body.MustDo,
-		Visited:   body.Visited,
-		Latitude:  body.Latitude,
-		Longitude: body.Longitude,
-		Address:   body.Address,
-		City:      body.City,
+		Name:          body.Name,
+		MustDo:        body.MustDo,
+		Visited:       body.Visited,
+		Latitude:      body.Latitude,
+		Longitude:     body.Longitude,
+		Address:       body.Address,
+		City:          body.City,
+		PriceCents:    body.PriceCents,
+		PriceCurrency: body.PriceCurrency,
+		Website:       body.Website,
+		Notes:         body.Notes,
+		Phone:         body.Phone,
+	}
+	if body.PaymentMethods != nil {
+		methods := paymentMethodNames(*body.PaymentMethods)
+		changes.PaymentMethods = &methods
 	}
 	if body.Category != nil {
 		category := string(*body.Category)
@@ -120,6 +141,47 @@ func (c *PlaceController) DeletePlace(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// SetPlaceHours sets the hours of one of the session user's places by hand.
+func (c *PlaceController) SetPlaceHours(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	var body api.PlaceWeek
+	if errorCode, ok := decodeJSONBody(r, &body); !ok {
+		views.WriteError(w, c.logger, errorCode)
+		return
+	}
+	days := make([][]services.TimeRange, 0, len(body.Days))
+	for _, ranges := range body.Days {
+		day := make([]services.TimeRange, 0, len(ranges))
+		for _, timeRange := range ranges {
+			day = append(day, services.TimeRange{Opens: timeRange.Opens, Closes: timeRange.Closes})
+		}
+		days = append(days, day)
+	}
+	place, err := c.places.SetHours(r.Context(), user.ID, id, days)
+	if err != nil {
+		c.writeError(w, "set place hours", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
+}
+
+// DeletePlaceHours forgets the hours of one of the session user's places.
+func (c *PlaceController) DeletePlaceHours(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	user, ok := c.sessionUser(w, r)
+	if !ok {
+		return
+	}
+	place, err := c.places.DeleteHours(r.Context(), user.ID, id)
+	if err != nil {
+		c.writeError(w, "delete place hours", err)
+		return
+	}
+	views.WriteJSON(w, c.logger, http.StatusOK, views.NewPlace(place))
 }
 
 func (c *PlaceController) sessionUser(w http.ResponseWriter, r *http.Request) (services.SessionUser, bool) {
@@ -149,4 +211,13 @@ func orEmpty(text *string) string {
 		return ""
 	}
 	return *text
+}
+
+// paymentMethodNames turns the means of payment of a body into the service's names; the service checks them.
+func paymentMethodNames(methods []api.PaymentMethod) []string {
+	names := make([]string, 0, len(methods))
+	for _, method := range methods {
+		names = append(names, string(method))
+	}
+	return names
 }

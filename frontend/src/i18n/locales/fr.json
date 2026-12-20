@@ -157,7 +157,7 @@
       "guessed": "devinée d'après OpenStreetMap"
     },
     "error": {
-      "invalid": "Vérifie le nom et la catégorie.",
+      "invalid": "Vérifie les champs du formulaire.",
       "failed": "Pas enregistré, réessaie."
     },
     "added": "« {{name}} » ajouté",
@@ -178,7 +178,61 @@
       "save": "Enregistrer quand même"
     },
     "address": "Près de : {{address}}",
-    "addressLoading": "Recherche de l'adresse…"
+    "addressLoading": "Recherche de l'adresse…",
+    "details": {
+      "currency": "Devise",
+      "priceInvalid": "Un montant, par exemple 12,50, avec sa devise.",
+      "website": "Site web",
+      "websitePlaceholder": "louvre.fr, une page de réservation…",
+      "clearWebsite": "Effacer le site web",
+      "websiteInvalid": "Un lien web, par exemple https://louvre.fr.",
+      "notes": "Notes",
+      "notesPlaceholder": "Réserver avant, quoi commander, le meilleur moment…",
+      "pricePerPerson": "Prix par personne",
+      "countryCurrencies": "Dans ce pays",
+      "phone": "Téléphone",
+      "phonePlaceholder": "+33 1 23 45 67 89",
+      "phoneInvalid": "Seulement des chiffres, espaces et + ( ) . -",
+      "payment": "Paiement",
+      "paymentMethod": {
+        "card": "Carte",
+        "cash": "Liquide"
+      },
+      "priceTooHigh": "{{max}} au maximum.",
+      "clearPhone": "Effacer le téléphone"
+    },
+    "osmOffer": {
+      "title": "Trouvé sur OpenStreetMap",
+      "free": "Gratuit",
+      "useAll": "Tout utiliser",
+      "dismiss": "Ignorer"
+    },
+    "hours": {
+      "title": "Horaires",
+      "later": "Cherchés sur OpenStreetMap après l'ajout.",
+      "byYou": "Saisis par toi.",
+      "fromOsm": "Selon OpenStreetMap.",
+      "none": "Aucun horaire connu.",
+      "edit": "Modifier les horaires",
+      "add": "Ajouter des horaires",
+      "closed": "Fermé",
+      "openOn": "Ouvert le {{day}}",
+      "opensOn": "Ouverture le {{day}}",
+      "closesOn": "Fermeture le {{day}}",
+      "removeRange": "Retirer une plage le {{day}}",
+      "addRangeOn": "Ajouter une plage le {{day}}",
+      "copy": "Copier le {{day}} sur toute la semaine",
+      "toOsm": "Revenir aux horaires d'OpenStreetMap",
+      "confirmTitle": "Les horaires que tu as saisis seront remplacés.",
+      "cancel": "Annuler",
+      "replace": "Remplacer",
+      "backToOsm": "Cherchés sur OpenStreetMap à l'enregistrement.",
+      "undo": "Annuler",
+      "error": {
+        "order": "Une plage finit après son début (après minuit, seulement la dernière).",
+        "overlap": "La deuxième plage commence une fois la première finie."
+      }
+    }
   },
   "placeSearch": {
     "label": "Rechercher un lieu",
@@ -226,7 +280,42 @@
     "gone": "Ce lieu n'existe plus.",
     "edit": "Modifier",
     "copyAddress": "Copier l'adresse",
-    "copied": "Copiée"
+    "copied": "Copiée",
+    "details": "Détails",
+    "price": "Prix estimé",
+    "free": "Gratuit",
+    "hours": "Horaires",
+    "website": "Site web",
+    "notes": "Notes",
+    "hoursUnreadable": "Horaires trouvés, mais impossibles à lire : tu peux les saisir.",
+    "week": "Toute la semaine",
+    "closedDay": "Fermé",
+    "hoursFromOsm": "Source : OpenStreetMap",
+    "hoursByYou": "Saisis par toi",
+    "open": "Ouvert",
+    "closed": "Fermé",
+    "allDay": "24 h/24",
+    "closesAt": "ferme à {{time}}",
+    "opensAt": "ouvre à {{time}}",
+    "opensTomorrow": "ouvre demain à {{time}}",
+    "opensOn": "ouvre {{day}} à {{time}}",
+    "hoursNone": "Pas d'horaires sur OpenStreetMap.",
+    "hoursLooking": "Recherche des horaires sur OpenStreetMap…",
+    "hoursDailyLimit": "Assez de recherches pour aujourd'hui : réessaie demain.",
+    "hoursFailed": "OpenStreetMap n'a pas répondu.",
+    "retry": "Réessayer",
+    "hoursLookUp": "Chercher les horaires",
+    "phone": "Téléphone",
+    "payment": "Paiement",
+    "paymentMethod": {
+      "card": "Carte",
+      "cash": "Liquide"
+    },
+    "hoursCheckedOn": "vérifiés en {{month}}",
+    "perPersonShort": "/ pers.",
+    "seasons": "Saisons",
+    "seasonNow": "Saison {{from}} – {{to}} · nouveaux horaires en {{next}}",
+    "seasonRange": "{{from}} – {{to}}"
   },
   "signInInvite": {
     "login": "Se connecter",
@@ -491,6 +580,12 @@
           "what": "Liens Google Maps partagés",
           "use": "Où mène un lien court du bouton « Partager » de Google Maps, collé dans la barre de recherche d'un pays : seule la redirection est lue, sans API.",
           "policy": "Pas de quota ni de clé : une redirection ne coûte rien. Chaque compte peut lire 100 liens courts sur 24 heures, et 60 par minute avec la recherche de lieux ; un lien est gardé 30 jours."
+        },
+        "nominatim": {
+          "name": "Nominatim",
+          "what": "Horaires et infos pratiques des lieux",
+          "use": "Lit les horaires, le site, le téléphone, la gratuité et les moyens de paiement d'un lieu dans OpenStreetMap : dans son formulaire pendant l'ajout, une fois ajouté, ou quand ses horaires repassent en automatique.",
+          "policy": "Pas de clé : le serveur de la fondation OpenStreetMap accepte les recherches déclenchées par un utilisateur, une par seconde au maximum. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
         }
       },
       "detail": {

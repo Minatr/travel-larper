@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { EMPTY_FIELDS } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { usePlaceDraft } from './usePlaceDraft.ts'
 
@@ -44,7 +45,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: 'Louvre', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Louvre', category: null, mustDo: false },
     })
   })
 
@@ -70,6 +71,39 @@ describe('usePlaceDraft', () => {
       ...LOUVRE,
       address: 'Rue de Rivoli, Paris',
       city: 'Paris',
+    })
+  })
+
+  it("saves a place's details, and the OpenStreetMap object it was found as", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ id: 'p1' }, { status: 201 }))),
+    )
+    const { result, onAdded } = renderDraft()
+    act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit', 'way/24237451'))
+    act(() => result.current.goTo('form'))
+    act(() =>
+      result.current.edit({
+        price: '22',
+        currency: 'EUR',
+        paymentMethods: ['card'],
+        website: 'louvre.fr',
+        phone: ' +33 1 40 20 53 17 ',
+        notes: ' Book ahead ',
+      }),
+    )
+
+    act(() => result.current.save(null))
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalled())
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({
+      priceCents: 2200,
+      priceCurrency: 'EUR',
+      paymentMethods: ['card'],
+      website: 'https://louvre.fr',
+      phone: '+33 1 40 20 53 17',
+      notes: 'Book ahead',
+      osmRef: 'way/24237451',
     })
   })
 
@@ -122,7 +156,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: 'Jet d’eau', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Jet d’eau', category: null, mustDo: false },
     })
   })
 
@@ -136,7 +170,7 @@ describe('usePlaceDraft', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: PARIS,
-      fields: { name: '', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: '', category: null, mustDo: false },
     })
   })
 
@@ -181,7 +215,7 @@ describe('usePlaceDraft, a place found by the search', () => {
 
     act(() => result.current.startFound(LOUVRE, 'Musée du Louvre', 'visit'))
 
-    const fields = { name: 'Musée du Louvre', category: 'visit', mustDo: false }
+    const fields = { ...EMPTY_FIELDS, name: 'Musée du Louvre', category: 'visit', mustDo: false }
     expect(result.current.draft).toEqual({ step: 'position', position: LOUVRE, fields, found: fields })
     // Nothing typed yet: dropped at once.
     act(() => result.current.cancel())
@@ -200,7 +234,7 @@ describe('usePlaceDraft, waiting for a point', () => {
     expect(result.current.draft).toEqual({
       step: 'position',
       position: LOUVRE,
-      fields: { name: '', category: null, mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: '', category: null, mustDo: false },
     })
   })
 })
@@ -213,6 +247,7 @@ describe('usePlaceDraft, changing a place', () => {
     category: 'visit',
     mustDo: false,
     visited: false,
+    paymentMethods: [],
     ...LOUVRE,
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-01T10:00:00Z',
@@ -240,7 +275,7 @@ describe('usePlaceDraft, changing a place', () => {
     expect(result.current.draft).toEqual({
       step: 'form',
       position: LOUVRE,
-      fields: { name: 'Louvre', category: 'visit', mustDo: false },
+      fields: { ...EMPTY_FIELDS, name: 'Louvre', category: 'visit', mustDo: false },
       editing: LOUVRE_PLACE,
     })
     act(() => result.current.goTo('position'))
@@ -248,6 +283,66 @@ describe('usePlaceDraft, changing a place', () => {
     act(() => result.current.goTo('form'))
 
     expect(result.current.draft).toMatchObject({ step: 'form', position: PARIS, editing: LOUVRE_PLACE })
+  })
+
+  describe('the hours', () => {
+    const week = Array.from({ length: 7 }, () => [{ opens: '10:00', closes: '18:00' }])
+
+    it('sets the hours typed after the other changes, on their own route', async () => {
+      const saved = { ...LOUVRE_PLACE, mustDo: true, hours: { days: week }, hoursStatus: 'manual' as const }
+      const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+        Promise.resolve(Response.json(saved)),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, onEdited } = renderDraft()
+      act(() => result.current.startEdit(LOUVRE_PLACE))
+      act(() => result.current.edit({ mustDo: true, hours: week }))
+
+      act(() => result.current.save(null))
+
+      await waitFor(() => expect(onEdited).toHaveBeenCalledWith(saved))
+      expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
+        ['/api/places/p1', 'PATCH'],
+        ['/api/places/p1/hours', 'PUT'],
+      ])
+    })
+
+    it('forgets hours set by hand to look them up again, and sends nothing for the same week', async () => {
+      const manual = { ...LOUVRE_PLACE, hours: { days: week }, hoursStatus: 'manual' as const }
+      const fetchMock = vi.fn(() => Promise.resolve(Response.json(LOUVRE_PLACE)))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, onEdited } = renderDraft()
+
+      act(() => result.current.startEdit(manual))
+      act(() => result.current.edit({ hours: week.map((ranges) => [...ranges]) }))
+      act(() => result.current.save(null))
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      act(() => result.current.startEdit(manual))
+      act(() => result.current.edit({ hours: 'osm' }))
+      act(() => result.current.save(null))
+
+      await waitFor(() => expect(onEdited).toHaveBeenCalledWith(LOUVRE_PLACE))
+      expect(fetchMock).toHaveBeenCalledWith('/api/places/p1/hours', { method: 'DELETE' })
+    })
+
+    it('sets the hours of a new place once it exists', async () => {
+      const created = { ...LOUVRE_PLACE }
+      const withHours = { ...created, hours: { days: week }, hoursStatus: 'manual' as const }
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(created, { status: 201 }))
+        .mockResolvedValueOnce(Response.json(withHours))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, onAdded } = renderDraft()
+      openForm(result)
+      act(() => result.current.edit({ name: 'Louvre', category: 'visit', hours: week }))
+
+      act(() => result.current.save(null))
+
+      await waitFor(() => expect(onAdded).toHaveBeenCalledWith(withHours))
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/places/p1/hours', expect.objectContaining({ method: 'PUT' }))
+    })
   })
 
   it('saves only what changed', async () => {

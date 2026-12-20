@@ -13,42 +13,67 @@ import (
 )
 
 const createPlace = `-- name: CreatePlace :one
-INSERT INTO places (user_id, country_code, name, category, must_do, location, address, city)
+INSERT INTO places (
+  user_id, country_code, name, category, must_do, location, address, city, price_cents, price_currency, website,
+  notes, osm_ref, time_zone, phone, payment_methods
+)
 VALUES (
   $1, $2, $3, $4, $5,
   ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography,
-  $8, $9
+  $8, $9, $10, $11, $12,
+  $13, $14, $15, $16,
+  COALESCE($17::text[], '{}')
 )
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  address, city, created_at, updated_at
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
 `
 
 type CreatePlaceParams struct {
-	UserID      uuid.UUID
-	CountryCode string
-	Name        string
-	Category    string
-	MustDo      bool
-	Longitude   float64
-	Latitude    float64
-	Address     *string
-	City        *string
+	UserID         uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Longitude      float64
+	Latitude       float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	OsmRef         *string
+	TimeZone       *string
+	Phone          *string
+	PaymentMethods []string
 }
 
 type CreatePlaceRow struct {
-	ID          uuid.UUID
-	CountryCode string
-	Name        string
-	Category    string
-	MustDo      bool
-	Visited     bool
-	Latitude    float64
-	Longitude   float64
-	Address     *string
-	City        *string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (CreatePlaceRow, error) {
@@ -62,6 +87,14 @@ func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (Creat
 		arg.Latitude,
 		arg.Address,
 		arg.City,
+		arg.PriceCents,
+		arg.PriceCurrency,
+		arg.Website,
+		arg.Notes,
+		arg.OsmRef,
+		arg.TimeZone,
+		arg.Phone,
+		arg.PaymentMethods,
 	)
 	var i CreatePlaceRow
 	err := row.Scan(
@@ -75,6 +108,17 @@ func (q *Queries) CreatePlace(ctx context.Context, arg CreatePlaceParams) (Creat
 		&i.Longitude,
 		&i.Address,
 		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.Phone,
+		&i.PaymentMethods,
+		&i.HoursCheckedOn,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -99,10 +143,83 @@ func (q *Queries) DeletePlace(ctx context.Context, arg DeletePlaceParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const getPlace = `-- name: GetPlace :one
+SELECT id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
+FROM places
+WHERE id = $1 AND user_id = $2
+`
+
+type GetPlaceParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type GetPlaceRow struct {
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// A place of the user: none for someone else's, like an unknown one.
+func (q *Queries) GetPlace(ctx context.Context, arg GetPlaceParams) (GetPlaceRow, error) {
+	row := q.db.QueryRow(ctx, getPlace, arg.ID, arg.UserID)
+	var i GetPlaceRow
+	err := row.Scan(
+		&i.ID,
+		&i.CountryCode,
+		&i.Name,
+		&i.Category,
+		&i.MustDo,
+		&i.Visited,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Address,
+		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.Phone,
+		&i.PaymentMethods,
+		&i.HoursCheckedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listPlaces = `-- name: ListPlaces :many
 SELECT id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  address, city, created_at, updated_at
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
 FROM places
 WHERE user_id = $1 AND country_code = $2
 ORDER BY created_at, id
@@ -114,18 +231,29 @@ type ListPlacesParams struct {
 }
 
 type ListPlacesRow struct {
-	ID          uuid.UUID
-	CountryCode string
-	Name        string
-	Category    string
-	MustDo      bool
-	Visited     bool
-	Latitude    float64
-	Longitude   float64
-	Address     *string
-	City        *string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // The position is stored as a PostGIS geography and read back as latitude and longitude. Every place query returns
@@ -150,6 +278,17 @@ func (q *Queries) ListPlaces(ctx context.Context, arg ListPlacesParams) ([]ListP
 			&i.Longitude,
 			&i.Address,
 			&i.City,
+			&i.PriceCents,
+			&i.PriceCurrency,
+			&i.Website,
+			&i.Notes,
+			&i.Hours,
+			&i.HoursStatus,
+			&i.TimeZone,
+			&i.OsmRef,
+			&i.Phone,
+			&i.PaymentMethods,
+			&i.HoursCheckedOn,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -161,6 +300,99 @@ func (q *Queries) ListPlaces(ctx context.Context, arg ListPlacesParams) ([]ListP
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPlaceHours = `-- name: SetPlaceHours :one
+UPDATE places SET
+  hours = $1::jsonb,
+  hours_status = $2::text,
+  hours_checked_on = $3::date,
+  time_zone = COALESCE($4::text, time_zone),
+  updated_at = now()
+WHERE id = $5 AND user_id = $6
+  AND (NOT $7::boolean OR hours_status IS DISTINCT FROM 'manual')
+RETURNING id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
+`
+
+type SetPlaceHoursParams struct {
+	Hours          []byte
+	HoursStatus    *string
+	HoursCheckedOn *time.Time
+	TimeZone       *string
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	KeepManual     bool
+}
+
+type SetPlaceHoursRow struct {
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// Sets the hours of a place of the user, their status and the day OpenStreetMap's were last checked (NULL for hours
+// set by hand or none); NULL hours and status forget them. A NULL time zone keeps the one it has. With keep_manual, hours set by hand are left alone and no row comes back: a lookup never replaces them,
+// even when the user sets them while it runs.
+func (q *Queries) SetPlaceHours(ctx context.Context, arg SetPlaceHoursParams) (SetPlaceHoursRow, error) {
+	row := q.db.QueryRow(ctx, setPlaceHours,
+		arg.Hours,
+		arg.HoursStatus,
+		arg.HoursCheckedOn,
+		arg.TimeZone,
+		arg.ID,
+		arg.UserID,
+		arg.KeepManual,
+	)
+	var i SetPlaceHoursRow
+	err := row.Scan(
+		&i.ID,
+		&i.CountryCode,
+		&i.Name,
+		&i.Category,
+		&i.MustDo,
+		&i.Visited,
+		&i.Latitude,
+		&i.Longitude,
+		&i.Address,
+		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.Phone,
+		&i.PaymentMethods,
+		&i.HoursCheckedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updatePlace = `-- name: UpdatePlace :one
@@ -175,43 +407,78 @@ UPDATE places SET
   END,
   address = CASE WHEN $7::text IS NULL THEN address ELSE NULLIF($7::text, '') END,
   city = CASE WHEN $8::text IS NULL THEN city ELSE NULLIF($8::text, '') END,
+  price_cents = CASE
+    WHEN $9::text IS NULL THEN price_cents
+    WHEN $9::text = '' THEN NULL
+    ELSE $10::bigint
+  END,
+  price_currency = CASE
+    WHEN $9::text IS NULL THEN price_currency
+    ELSE NULLIF($9::text, '')
+  END,
+  website = CASE WHEN $11::text IS NULL THEN website ELSE NULLIF($11::text, '') END,
+  notes = CASE WHEN $12::text IS NULL THEN notes ELSE NULLIF($12::text, '') END,
+  phone = CASE WHEN $13::text IS NULL THEN phone ELSE NULLIF($13::text, '') END,
+  payment_methods = COALESCE($14::text[], payment_methods),
+  time_zone = COALESCE($15::text, time_zone),
   updated_at = now()
-WHERE id = $9 AND user_id = $10
+WHERE id = $16 AND user_id = $17
 RETURNING id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
-  address, city, created_at, updated_at
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
 `
 
 type UpdatePlaceParams struct {
-	Name      *string
-	Category  *string
-	MustDo    *bool
-	Visited   *bool
-	Latitude  *float64
-	Longitude *float64
-	Address   *string
-	City      *string
-	ID        uuid.UUID
-	UserID    uuid.UUID
+	Name           *string
+	Category       *string
+	MustDo         *bool
+	Visited        *bool
+	Latitude       *float64
+	Longitude      *float64
+	Address        *string
+	City           *string
+	PriceCurrency  *string
+	PriceCents     *int64
+	Website        *string
+	Notes          *string
+	Phone          *string
+	PaymentMethods []string
+	TimeZone       *string
+	ID             uuid.UUID
+	UserID         uuid.UUID
 }
 
 type UpdatePlaceRow struct {
-	ID          uuid.UUID
-	CountryCode string
-	Name        string
-	Category    string
-	MustDo      bool
-	Visited     bool
-	Latitude    float64
-	Longitude   float64
-	Address     *string
-	City        *string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // A null argument leaves its column as it is; the position changes when a latitude is given, the service sending the
-// longitude with it. An empty address or city clears it: the place moved where none is known.
+// longitude with it. An empty address or city clears it: the place moved where none is known. The price changes when
+// a currency is given, the service sending the amount with it; an empty currency clears the price. An empty website,
+// notes or phone clears them; the means of payment are replaced when given, an empty list clearing them.
 func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (UpdatePlaceRow, error) {
 	row := q.db.QueryRow(ctx, updatePlace,
 		arg.Name,
@@ -222,6 +489,13 @@ func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (Updat
 		arg.Longitude,
 		arg.Address,
 		arg.City,
+		arg.PriceCurrency,
+		arg.PriceCents,
+		arg.Website,
+		arg.Notes,
+		arg.Phone,
+		arg.PaymentMethods,
+		arg.TimeZone,
 		arg.ID,
 		arg.UserID,
 	)
@@ -237,6 +511,17 @@ func (q *Queries) UpdatePlace(ctx context.Context, arg UpdatePlaceParams) (Updat
 		&i.Longitude,
 		&i.Address,
 		&i.City,
+		&i.PriceCents,
+		&i.PriceCurrency,
+		&i.Website,
+		&i.Notes,
+		&i.Hours,
+		&i.HoursStatus,
+		&i.TimeZone,
+		&i.OsmRef,
+		&i.Phone,
+		&i.PaymentMethods,
+		&i.HoursCheckedOn,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

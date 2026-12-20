@@ -29,6 +29,7 @@ const SAVED: Place = {
   category: 'visit',
   mustDo: false,
   visited: false,
+  paymentMethods: [],
   longitude: 5,
   latitude: 5,
   createdAt: '',

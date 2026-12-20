@@ -65,15 +65,23 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     () => showFlash(t('placeSheet.gone')),
   )
   const draft = usePlaceDraft(code.toUpperCase(), {
-    // Once added, a place is selected: its pin turns turquoise and its sheet opens.
+    // Once added, a place is selected: its pin turns turquoise and its sheet opens, while its hours are looked up.
     onAdded: (place) => {
       placesControls.addPlace(place)
       sheet.select(place.id)
+      // Hours typed in its form stay; otherwise they are looked up in OpenStreetMap.
+      if (place.hoursStatus === undefined) {
+        sheet.lookUpHours(place)
+      }
       showFlash(t('placeDraft.added', { name: place.name }))
     },
     // Once changed, its sheet shows it again, as saved.
     onEdited: (place) => {
       placesControls.replacePlace(place)
+      // Hours set back to OpenStreetMap's: looked up again.
+      if (place.hoursStatus === undefined) {
+        sheet.lookUpHours(place)
+      }
       showFlash(t('placeDraft.edited'))
     },
     onGone: (id) => {
@@ -149,12 +157,13 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     }
     setFocus({ position, area, key: Date.now(), fly })
   }
-  // A new place found online: the map glides to it, and its pin appears there.
+  // A new place found online: the map glides to it, and its pin appears there. An address found is no name: the form
+  // asks for one, the address kept under the pin.
   const chooseFound = (found: FoundPlace, fly = false) => {
     const position = { longitude: found.longitude, latitude: found.latitude }
     glideTo(position, fly)
     sheet.close()
-    draft.startFound(position, found.name, found.category ?? null)
+    draft.startFound(position, found.isAddress === true ? '' : found.name, found.category ?? null, found.osmRef)
   }
   // Another country opened for a place (TL-89): on the same map, which glides there once its files are in. Then the
   // place found there, or the pin brought along, is shown.
@@ -349,6 +358,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
             {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
             {adding !== null && (
               <PlaceDraftPanel
+                country={code.toUpperCase()}
                 draft={adding}
                 controls={draft}
                 places={places.kind === 'ready' ? places.places : []}

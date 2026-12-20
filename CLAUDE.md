@@ -61,8 +61,9 @@
 - Ajout **manuel** uniquement, aucun lieu affiché par défaut.
 - Trois façons d'ajouter : recherche par nom ou adresse (autocomplétion), lien Google Maps collé, clic sur la carte. Le **pin reste toujours déplaçable** pour confirmer la position.
 - **Recherche** : une barre sur la carte du pays trouve d'abord ses propres lieux, puis de nouveaux lieux en ligne (Photon, dès 3 lettres, autour du centre de la carte) ; ceux d'un autre pays sont affichés à part, et en choisir un ouvre son pays après confirmation. Un lien Google Maps collé dans la barre est reconnu (lien court du bouton « Partager », lien long, pin posé) et donne une seule proposition. Un lieu a une **adresse** optionnelle : celle du lieu trouvé, ou l'adresse postale la plus proche du pin (100 m), numéro placé selon l'usage du pays.
-- Obligatoire : nom, position, catégorie. Optionnel : « à faire absolument » (« must-do », une étoile ; sans elle, le lieu compte comme « peut-être »), prix estimé, horaires, notes, lien, photos, statut « visité » + note.
-- Horaires : simple information (OSM ou saisie), utilisée seulement pour alerter si un lieu risque d'être fermé.
+- Obligatoire : nom, position, catégorie. Optionnel : « à faire absolument » (« must-do », une étoile ; sans elle, le lieu compte comme « peut-être »), prix estimé, moyens de paiement (carte, liquide), horaires, site web, téléphone, notes, photos, statut « visité » + note.
+- **Infos d'OpenStreetMap** : pour un lieu venu de la recherche ou d'un lien, le formulaire propose dans un encadré ce qu'OSM connaît (site, téléphone, gratuité, moyens de paiement) ; « Tout utiliser » ne remplit que les champs vides, rien n'est pré-rempli d'office. Les horaires sont cherchés après l'ajout, avec la date de leur dernière vérification dans OSM.
+- Horaires : simple information (OSM ou saisie), utilisée seulement pour alerter si un lieu risque d'être fermé. Une semaine type, ou une semaine par saison quand OSM en donne plusieurs (`Oct-May …; Jun-Sep …`) : la fiche montre la saison du jour et permet de voir les autres. La saisie à la main reste une seule semaine.
 - Filtres par catégorie, « à faire absolument » et « masquer les lieux visités », appliqués à la liste comme à la carte.
 - **Explorer autour** : on coche des catégories et un lien ouvre Google Maps centré sur le lieu avec ces catégories autour (gratuit, sans API). Google Maps combine mal plusieurs catégories : à tester, sinon un lien par catégorie.
 
@@ -129,7 +130,7 @@ SQLite et MongoDB ont été écartés. Le module Go sera `github.com/Minatr/trav
 | Infos pays | REST Countries (monnaies et langues, par `make country-data` : forfait gratuit de 1 000 requêtes par mois), Wikidata (titres des articles), Wikivoyage (résumé, en direct) |
 | Frontières (globe et cartes) | Natural Earth (GeoJSON) : 1:110m + petits pays et îles manquantes (20 km² ou plus) du 1:50m pour le globe, 1:10m pays par pays pour la carte d'un pays ; frontières alignées sur Google Maps (Sahara occidental séparé, Crimée en Ukraine, Somaliland et Chypre du Nord rattachés). Masque de la carte d'un pays : frontières d'OpenStreetMap avec les eaux territoriales (geo-maps, précises à 10 m, simplifiées à 40 m sauf pour les pays de moins d'un degré), les mêmes que les tuiles ; Natural Earth là où elles s'écartent de Google Maps (Maroc avec le Sahara occidental, Russie avec la Crimée). Micro-États (Andorre, Liechtenstein, Monaco, Saint-Marin, Vatican, `src/lib/microstates.ts`) : sur le globe, forme OpenStreetMap terre seule simplifiée en polygone d'une dizaine de points comme les pays voisins (bien placée, contrairement au 1:50m), dessinée au-dessus de leurs frontières, et cadrés de près (2 km au minimum, 20 km pour les autres pays) |
 | Géocodage | Photon (instance publique de komoot, sans clé) : recherche de lieux et adresse sous un pin ; 500 requêtes par compte sur 24 h, 60 par minute, cache 7 jours |
-| Horaires | OpenStreetMap ou saisie |
+| Horaires et infos pratiques d'un lieu | OpenStreetMap via Nominatim (`lookup` avec `extratags` : horaires, site, téléphone, gratuité, paiement ; 1 requête/s, cache 7 jours) ou saisie |
 | Trajets pied/vélo/voiture | OpenRouteService |
 | Transports en commun | Transitous (couverture variable selon les pays) |
 | Taux de change | Frankfurter (BCE) |
@@ -296,6 +297,7 @@ Les valeurs vivent dans `frontend/src/index.css` (variables shadcn/ui), `fronten
 | Texte secondaire sur papier (`--card-muted-foreground`) | `#6a6252` |
 | Champ de saisie sur papier (`--field`) | `#fbf8f1` (papier plus clair) |
 | Erreur sur papier (`--destructive`) | `#b42318` (rouge, distinct de l'encre ; 5,6:1 sur le papier) |
+| « Ouvert » sur la fiche d'un lieu (`--success`) | `#18693f` (vert, 5,5:1 sur le papier) |
 | Encre (`--ink`) | `#a8450f` |
 | Action (`--primary`) | `#0d0f13`, texte `#efe9dc` (`--primary-foreground`) |
 | Sélection (`--ring`, `--selection`) | `#2dd4bf`, texte `#04201c` |

@@ -1,80 +1,101 @@
 import { Check, ChevronLeft, CircleAlert, Copy, MapPin, Pencil, Star } from 'lucide-react'
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
-import { OUTLINE_BUTTON, PRINTED_LABEL } from '../lib/paperStyles.ts'
-import { shownCategory } from '../lib/placeCategories.ts'
-import { formatDegrees } from '../lib/placeDraft.ts'
+import { OUTLINE_BUTTON } from '../lib/paperStyles.ts'
+import { PLACE_ICON_COLOR, categoryColor, shownCategory } from '../lib/placeCategories.ts'
+import { PLACE_ICONS } from '../lib/placeIcons.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
-import { PlaceDot } from './PlaceIcon.tsx'
+import { PlaceDetails } from './PlaceDetails.tsx'
 import { Button } from './ui/button.tsx'
 
-/** Characters of the place's id in its decorative barcode: enough to tell two tags apart at a glance. */
-const BARCODE_ID_CHARACTERS = 3
-
 /**
- * The top of a place's sheet, in place of the country's in the panel: the way back to "My places", where the big black
- * button to the globe was (a hand goes there by habit), the "must-do" star, the category and the name. Folded on a
- * phone, the drawer still shows it.
+ * The top of a place's sheet, in place of the country's in the panel: a band in the category's color with the way back
+ * to "My places", "visited" and the "must-do" star, the category's badge astride its edge, then the name and the
+ * address. Folded drawer or not, it always shows.
  */
 export function PlaceSheetHeader({ place, sheet }: { place: Place; sheet: PlaceSheetControls }) {
-  const { t, i18n } = useTranslation()
-  const latitude = `${formatDegrees(place.latitude, i18n.language)}° ${t(place.latitude < 0 ? 'placeDraft.ask.south' : 'placeDraft.ask.north')}`
-  const longitude = `${formatDegrees(place.longitude, i18n.language)}° ${t(place.longitude < 0 ? 'placeDraft.ask.west' : 'placeDraft.ask.east')}`
-  const coordinates = `${latitude} · ${longitude}`
+  const { t } = useTranslation()
+  const Icon = PLACE_ICONS[shownCategory(place.category)]
+  const category = t(`places.category.${shownCategory(place.category)}`)
   return (
-    <div className="@container">
-      <div className="flex items-center justify-between gap-2">
+    <div style={{ '--cat': categoryColor(place.category) } as CSSProperties}>
+      {/*
+       * The band spans the panel to its edges: on a phone, up over the drawer's handle, whose taps go through it
+       * (pointer-events-none) except on its buttons.
+       */}
+      <div className="pointer-events-none relative -mx-3.5 flex h-20 items-start gap-2 rounded-t-2xl bg-(--cat) px-3 pt-2 text-card-foreground max-sm:-mt-7 max-sm:h-[6.75rem] max-sm:pt-7 sm:-mt-3 sm:rounded-t-xl">
+        {/* The drawer's handle, drawn again on the band that covers it. */}
+        <span
+          aria-hidden
+          className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-card-foreground/30 sm:hidden"
+        />
         <button
           type="button"
           onClick={sheet.close}
-          className="flex min-h-11 items-center gap-1.5 rounded-[10px] border-2 border-primary py-1 pr-4 pl-2.5 text-sm font-semibold hover:bg-card-foreground/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label={t('placeSheet.back')}
+          title={t('placeSheet.back')}
+          className="pointer-events-auto grid size-10 shrink-0 place-items-center rounded-[10px] border-2 border-card-foreground hover:bg-card-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ChevronLeft aria-hidden className="size-5" />
-          {t('placeSheet.back')}
         </button>
-        {/*
-         * Printed like a luggage tag's (Code 39: the asterisks start and stop it), from the place's id. Only where it
-         * fits whole between the two buttons: a barcode cut off looks broken.
-         */}
-        <span
-          aria-hidden
-          className="hidden min-w-0 flex-1 text-center font-barcode text-base leading-none whitespace-nowrap text-ink @[16rem]:block @[19rem]:text-xl @[22rem]:text-[1.75rem]"
+        <button
+          type="button"
+          aria-pressed={place.visited}
+          onClick={() => sheet.toggle('visited')}
+          className={cn(
+            'pointer-events-auto mt-0.5 ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full border-2 border-card-foreground pr-3 pl-2 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            place.visited ? 'bg-card-foreground text-(--cat)' : 'hover:bg-card-foreground/10',
+          )}
         >
-          *{place.id.slice(0, BARCODE_ID_CHARACTERS).toUpperCase()}*
-        </span>
+          {place.visited ? (
+            <Check aria-hidden className="size-4" strokeWidth={3} />
+          ) : (
+            <span aria-hidden className="size-4 rounded-full border-2 border-current" />
+          )}
+          {t('placeSheet.visited')}
+        </button>
         <button
           type="button"
           aria-pressed={place.mustDo}
           aria-label={t('places.mustDo')}
+          title={t('places.mustDo')}
           onClick={() => sheet.toggle('mustDo')}
-          className="-mr-1.5 grid size-11 place-items-center rounded-[10px] hover:bg-card-foreground/8"
+          className="pointer-events-auto -mr-1 grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-card-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Star aria-hidden className={cn('size-5', place.mustDo && 'fill-current')} />
         </button>
       </div>
-      {/* Printed like a ticket: the category, and where the place lies. */}
-      <p className={cn(PRINTED_LABEL, 'mt-3 flex items-center gap-2')}>
-        <PlaceDot category={place.category} small />
-        {t(`places.category.${shownCategory(place.category)}`)}
-        <span className="ml-auto tracking-[0.08em] tabular-nums">{coordinates}</span>
-      </p>
-      <h2 className="tag-title mt-1 line-clamp-2 text-[1.75rem] leading-[0.95] [overflow-wrap:anywhere]">
-        {place.name}
-      </h2>
-      {/* The tear line of a ticket, between its stub and the rest. */}
-      <div aria-hidden className="mt-3.5 border-t-2 border-dashed border-card-foreground/20" />
+      {/* Pulled up astride the band's edge, over it (relative, as the band is). */}
+      <div className="relative -mt-[35px]">
+        <div className="flex flex-col items-center pt-[5px] text-center">
+          {/* The category's badge, as on its pin, cut out of the paper around it. */}
+          <span
+            role="img"
+            aria-label={category}
+            title={category}
+            className="grid size-[58px] shrink-0 place-items-center rounded-full bg-(--cat) shadow-[0_0_0_5px_var(--color-card)]"
+          >
+            <Icon aria-hidden color={PLACE_ICON_COLOR} strokeWidth={2.2} className="size-7" />
+          </span>
+          <h2 className="tag-title mt-1 line-clamp-2 max-w-full text-[1.875rem] leading-[0.95] text-balance [overflow-wrap:anywhere]">
+            {place.name}
+          </h2>
+          {place.address !== undefined && <AddressLine address={place.address} />}
+          {/* The tear line of a ticket, between its stub and the rest. */}
+          <div aria-hidden className="mt-3 w-full border-t-2 border-dashed border-card-foreground/20" />
+        </div>
+      </div>
     </div>
   )
 }
 
 /**
- * The rest of a place's sheet, in the panel's body: "visited" saved at once, the way to change it (`onEdit`), and its
- * deletion after a confirmation.
- * Only what is filled in shows.
+ * The rest of a place's sheet, in the panel's body: its details (PlaceDetails), the way to change it (`onEdit`), and
+ * its deletion after a confirmation.
  */
 export function PlaceSheet({
   place,
@@ -89,23 +110,8 @@ export function PlaceSheet({
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <div className="pt-1">
-      {place.address !== undefined && <AddressLine address={place.address} />}
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.9375rem] font-semibold">
-        <input
-          type="checkbox"
-          checked={place.visited}
-          onChange={() => sheet.toggle('visited')}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className="grid size-6 place-items-center rounded-md border-2 border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
-        >
-          {place.visited && <Check className="size-4" strokeWidth={3} />}
-        </span>
-        {t('placeSheet.visited')}
-      </label>
+    <div>
+      <PlaceDetails place={place} sheet={sheet} />
 
       <Button className="mt-3 min-h-11 w-full" onClick={() => onEdit(place)}>
         <Pencil aria-hidden />
@@ -156,23 +162,23 @@ export function PlaceSheet({
   )
 }
 
-// A place's address, with a button to copy it: for a taxi, a GPS, a message.
+// A place's address, centered under its name, with a button to copy it: for a taxi, a GPS, a message.
 function AddressLine({ address }: { address: string }) {
   const { t } = useTranslation()
   const { copy, copied } = useCopyToClipboard()
   return (
-    <div className="mb-2 flex items-start gap-2 text-sm">
-      <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-card-muted-foreground" />
-      <p className="min-w-0 flex-1 select-text [overflow-wrap:anywhere]">{address}</p>
+    <p className="mt-0.5 max-w-full text-[0.8125rem] text-balance text-card-muted-foreground select-text [overflow-wrap:anywhere]">
+      <MapPin aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
+      {address}
       <button
         type="button"
         onClick={() => copy(address)}
         aria-label={t(copied ? 'placeSheet.copied' : 'placeSheet.copyAddress')}
         title={t(copied ? 'placeSheet.copied' : 'placeSheet.copyAddress')}
-        className="-my-2.5 -mr-2 grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-card-foreground/8"
+        className="-my-2 ml-0.5 inline-grid size-8 place-items-center rounded-[8px] align-middle text-card-foreground hover:bg-card-foreground/8"
       >
-        {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+        {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
       </button>
-    </div>
+    </p>
   )
 }

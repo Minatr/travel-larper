@@ -23,6 +23,9 @@ var ErrInvalidResponse = errors.New("invalid response")
 // ErrUnexpectedStatus is returned for an HTTP status the client does not expect.
 var ErrUnexpectedStatus = errors.New("unexpected status")
 
+// ErrInvalidRequest is returned, without calling the service, for a request the client will not send.
+var ErrInvalidRequest = errors.New("invalid request")
+
 // StatusError is an answer of the service that is not the one asked for: its HTTP status, around what it means
 // (ErrNotFound, a RateLimitedError, ErrInvalidResponse, ErrUnexpectedStatus).
 type StatusError struct {

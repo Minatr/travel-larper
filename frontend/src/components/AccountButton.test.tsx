@@ -58,6 +58,8 @@ describe('AccountButton', () => {
   })
 
   it('stays on a country page once logged out', async () => {
+    // Only the menu is under test: the country page's map and places, answered empty, fail to load.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     stubFetch(new Response(null, { status: 204 }), userWith('active'))
     const router = renderAt('/countries/FR')
 

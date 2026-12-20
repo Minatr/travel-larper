@@ -6,4 +6,6 @@ SELECT pg_advisory_xact_lock(hashtext('create extension unaccent'));
 CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public;
 
 -- +goose Down
-DROP EXTENSION IF EXISTS unaccent;
+-- The extension stays: it belongs to the whole database, and the test packages migrating their own schemas at the
+-- same time still use it (dropping it here broke their account search while the migration test ran down).
+SELECT 1;

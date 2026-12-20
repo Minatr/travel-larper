@@ -80,6 +80,8 @@ var (
 		CountryCode: "fr",
 		OSMKey:      "tourism",
 		OSMValue:    "museum",
+		OSMType:     "W",
+		OSMID:       24237451,
 	}
 )
 
@@ -109,6 +111,8 @@ func TestPlaceSearch(t *testing.T) {
 		louvre,
 		// An address alone: named after its street.
 		{HouseNumber: "12", Street: "Rue Mercière", City: "Lyon", CountryCode: "fr"},
+		// A street: an address too, though named.
+		{Name: "Rue Dorée", City: "Châteauroux", CountryCode: "fr", OSMKey: "highway", OSMValue: "residential"},
 		// A region alone: of no use.
 		{State: "Bretagne", CountryCode: "fr"},
 	}}
@@ -128,8 +132,11 @@ func TestPlaceSearch(t *testing.T) {
 			Longitude: 2.3376,
 			Country:   "FR",
 			Category:  "visit",
+			OSMRef:    "way/24237451",
 		},
-		{Name: "12 Rue Mercière", Address: "Lyon", Country: "FR"},
+		// No OpenStreetMap object given: no reference.
+		{Name: "12 Rue Mercière", Address: "Lyon", Country: "FR", IsAddress: true},
+		{Name: "Rue Dorée", Address: "Châteauroux", Country: "FR", IsAddress: true},
 	}
 	if !reflect.DeepEqual(places, want) {
 		t.Fatalf("Search() = %+v, want %+v", places, want)

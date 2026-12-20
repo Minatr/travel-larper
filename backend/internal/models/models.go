@@ -31,18 +31,29 @@ type CountryNote struct {
 }
 
 type Place struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	CountryCode string
-	Name        string
-	Category    string
-	MustDo      bool
-	Visited     bool
-	Location    interface{}
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Address     *string
-	City        *string
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Location       interface{}
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	OsmRef         *string
+	TimeZone       *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
 }
 
 type Session struct {

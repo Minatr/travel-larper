@@ -21,14 +21,16 @@ const basePath = "/api"
 
 // Chi patterns of the routes that get their own rate limit.
 const (
-	registerRoute        = basePath + "/auth/register"
-	loginRoute           = basePath + "/auth/login"
-	twoFactorVerifyRoute = basePath + "/auth/totp/verify"
-	unblockAccountRoute  = basePath + "/admin/users/{id}/unblock"
-	countryInfoRoute     = basePath + "/countries/{code}"
-	placeSearchRoute     = basePath + "/places/search"
-	placeAddressRoute    = basePath + "/places/address"
-	placeLinkRoute       = basePath + "/places/google-link"
+	registerRoute         = basePath + "/auth/register"
+	loginRoute            = basePath + "/auth/login"
+	twoFactorVerifyRoute  = basePath + "/auth/totp/verify"
+	unblockAccountRoute   = basePath + "/admin/users/{id}/unblock"
+	countryInfoRoute      = basePath + "/countries/{code}"
+	placeSearchRoute      = basePath + "/places/search"
+	placeAddressRoute     = basePath + "/places/address"
+	placeLinkRoute        = basePath + "/places/google-link"
+	placeHoursLookupRoute = basePath + "/places/{id}/hours/lookup"
+	placeOsmInfoRoute     = basePath + "/places/osm-info"
 )
 
 // publicRoutes are the only routes reachable without a session; every other route requires one. They are the routes
@@ -61,6 +63,7 @@ type Controllers struct {
 	*controllers.PlaceController
 	*controllers.PlaceSearchController
 	*controllers.PlaceLinkController
+	*controllers.PlaceHoursController
 	*controllers.TwoFactorController
 	*controllers.AccountAdminController
 	*controllers.APIUsageController
@@ -85,8 +88,8 @@ type Options struct {
 	TwoFactorRateLimitPerMinute int
 	// CountryInfoRateLimitPerMinute applies to the country fact sheet, which may call Wikivoyage.
 	CountryInfoRateLimitPerMinute int
-	// PlaceSearchRateLimitPerMinute is per account, for the search for new places, the address and the Google Maps
-	// links together: each calls Photon or Google.
+	// PlaceSearchRateLimitPerMinute is per account, for the search for new places, the address, the Google Maps links
+	// and the lookups in OpenStreetMap together: each calls Photon, Google or Nominatim.
 	PlaceSearchRateLimitPerMinute int
 }
 
@@ -122,7 +125,7 @@ func Routes(
 		// check, the admin check and the rate limits by account.
 		Middlewares: []api.MiddlewareFunc{
 			middleware.UserRateLimit(
-				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute},
+				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute, placeHoursLookupRoute, placeOsmInfoRoute},
 				options.PlaceSearchRateLimitPerMinute,
 				time.Minute,
 				logger,
