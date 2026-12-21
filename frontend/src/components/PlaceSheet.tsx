@@ -1,14 +1,38 @@
-import { Check, ChevronLeft, CircleAlert, Copy, MapPin, Pencil, Star } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Banknote,
+  Beer,
+  Check,
+  ChevronLeft,
+  CircleAlert,
+  Coffee,
+  Compass,
+  Copy,
+  ExternalLink,
+  Landmark,
+  type LucideIcon,
+  MapPin,
+  Navigation,
+  Pencil,
+  Pill,
+  ShoppingCart,
+  Star,
+  Trees,
+  Utensils,
+} from 'lucide-react'
 import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
+import { directionsUrl, EXPLORE_KINDS, type ExploreKind, searchAroundUrl } from '../lib/googleMaps.ts'
+import { PILL } from '../lib/panelPopup.ts'
 import { OUTLINE_BUTTON } from '../lib/paperStyles.ts'
 import { PLACE_ICON_COLOR, categoryColor, shownCategory } from '../lib/placeCategories.ts'
 import { PLACE_ICONS } from '../lib/placeIcons.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
+import { PanelMenu } from './PanelPopup.tsx'
 import { PlaceDetails } from './PlaceDetails.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -94,8 +118,8 @@ export function PlaceSheetHeader({ place, sheet }: { place: Place; sheet: PlaceS
 }
 
 /**
- * The rest of a place's sheet, in the panel's body: its details (PlaceDetails), the way to change it (`onEdit`), and
- * its deletion after a confirmation.
+ * The rest of a place's sheet, in the panel's body: its details (PlaceDetails), the way to change it (`onEdit`), the
+ * way there and what lies around it in Google Maps, and its deletion after a confirmation.
  */
 export function PlaceSheet({
   place,
@@ -117,6 +141,7 @@ export function PlaceSheet({
         <Pencil aria-hidden />
         {t('placeSheet.edit')}
       </Button>
+      <GoogleMapsLinks place={place} />
 
       {sheet.error !== null && (
         <p role="alert" className="mt-2 flex gap-2 text-[0.8125rem] text-destructive">
@@ -158,6 +183,78 @@ export function PlaceSheet({
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+// Each kind of places to look for around a place, with its icon.
+const EXPLORE_ICONS = {
+  restaurants: Utensils,
+  cafes: Coffee,
+  bars: Beer,
+  supermarkets: ShoppingCart,
+  pharmacies: Pill,
+  atms: Banknote,
+  museums: Landmark,
+  parks: Trees,
+} as const satisfies Record<ExploreKind, LucideIcon>
+
+// Opened in a new tab: the app stays where it was.
+const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const
+
+/**
+ * "Go there" and "Explore around", in Google Maps: the way to the place from where the user is, and the kinds of
+ * places to look for around it, in a {@link PanelMenu} as the list's menus, each opening its own search (Google Maps
+ * searches one text at a time). An arrow out on each says it leaves for Google Maps.
+ */
+function GoogleMapsLinks({ place }: { place: Place }) {
+  const { t } = useTranslation()
+  const [exploring, setExploring] = useState(false)
+  return (
+    <div className="mt-2 flex gap-2">
+      <Button asChild variant="outline" className={OUTLINE_BUTTON}>
+        <a href={directionsUrl(place)} {...NEW_TAB}>
+          <Navigation aria-hidden />
+          {t('placeSheet.goThere')}
+          <ArrowUpRight aria-hidden className="text-card-muted-foreground" />
+        </a>
+      </Button>
+      <PanelMenu
+        open={exploring}
+        onOpenChange={setExploring}
+        title={t('placeSheet.explore')}
+        widthClassName="w-72"
+        anchorClassName="flex flex-1"
+        trigger={
+          <Button variant="outline" className={cn(OUTLINE_BUTTON, 'data-[state=open]:bg-card-foreground/8')}>
+            <Compass aria-hidden />
+            {t('placeSheet.explore')}
+          </Button>
+        }
+      >
+        <p className="mb-2.5 flex items-start gap-1.5 text-xs text-card-muted-foreground">
+          <ExternalLink aria-hidden className="mt-px size-3.5 shrink-0" />
+          {t('placeSheet.exploreHint', { name: place.name })}
+        </p>
+        <ul aria-label={t('placeSheet.exploreLabel')} className="flex flex-wrap gap-1.5">
+          {EXPLORE_KINDS.map((kind) => {
+            const Icon = EXPLORE_ICONS[kind]
+            return (
+              <li key={kind}>
+                <a
+                  href={searchAroundUrl(t(`placeSheet.exploreKinds.${kind}.query`), place)}
+                  {...NEW_TAB}
+                  className={cn(PILL, 'pr-2 hover:bg-card-foreground/8')}
+                >
+                  <Icon aria-hidden className="size-4" />
+                  {t(`placeSheet.exploreKinds.${kind}.label`)}
+                  <ArrowUpRight aria-hidden className="size-3.5 text-card-muted-foreground" />
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </PanelMenu>
     </div>
   )
 }

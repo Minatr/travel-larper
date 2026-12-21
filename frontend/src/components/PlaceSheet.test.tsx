@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
@@ -57,6 +57,34 @@ const SHEET: PlaceSheetControls = {
 describe('PlaceSheet', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('leads to the place in Google Maps, in a new tab', () => {
+    renderSheet()
+
+    const way = screen.getByRole('link', { name: 'Go there' })
+    expect(way).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=48.86,2.34')
+    expect(way).toHaveAttribute('target', '_blank')
+  })
+
+  it('opens the kinds of places to look for around it, each its own search in Google Maps', async () => {
+    renderSheet()
+    const explore = screen.getByRole('button', { name: 'Explore around' })
+    expect(screen.queryByRole('link', { name: 'Restaurants' })).not.toBeInTheDocument()
+
+    fireEvent.click(explore)
+
+    await screen.findByRole('list', { name: 'Kinds of places to look for around, in Google Maps' })
+    expect(explore).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Each one opens Google Maps, searching around Louvre.')).toBeInTheDocument()
+    const kinds = screen.getByRole('list', { name: 'Kinds of places to look for around, in Google Maps' })
+    expect(within(kinds).getAllByRole('listitem')).toHaveLength(8)
+    expect(screen.getByRole('link', { name: 'ATMs' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/ATMs/@48.86,2.34,15z',
+    )
+    fireEvent.click(explore)
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'ATMs' })).not.toBeInTheDocument())
   })
 
   it('shows the place, and ticks "must-do" and "visited"', () => {

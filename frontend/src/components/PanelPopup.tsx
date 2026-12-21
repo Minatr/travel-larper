@@ -22,13 +22,15 @@ type PanelMenuProps = {
   footer?: ReactNode
   /** The card's width on a computer. */
   widthClassName: string
+  /** The layout of the button and those after it; by default, as wide as they are. */
+  anchorClassName?: string
   children: ReactNode
 }
 
 /**
- * A menu opened from the row of buttons over the list of places ("Sort", "Filter"). On a computer, a card beside the
- * panel, pointing at its buttons: the list stays in sight. On a phone, a sheet over the whole screen, the rest dimmed:
- * the drawer grows and shrinks as the list does, a menu tied to it would move under the finger.
+ * A menu opened from a button by the panel's right edge ("Sort", "Filter", "Explore around"). On a computer, a card
+ * beside the panel, pointing at its buttons: the panel stays in sight. On a phone, a sheet over the whole screen, the
+ * rest dimmed: the drawer grows and shrinks as the list does, a menu tied to it would move under the finger.
  */
 export function PanelMenu({
   open,
@@ -39,6 +41,7 @@ export function PanelMenu({
   action,
   footer,
   widthClassName,
+  anchorClassName = 'flex shrink-0 gap-1.5',
   children,
 }: PanelMenuProps) {
   // On a phone, the title names the sheet.
@@ -51,7 +54,7 @@ export function PanelMenu({
   if (isPhoneWidth()) {
     return (
       <Dialog.Root open={open} onOpenChange={onOpenChange}>
-        <span className="flex shrink-0 gap-1.5">
+        <span className={anchorClassName}>
           <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
           {after}
         </span>
@@ -71,7 +74,7 @@ export function PanelMenu({
   }
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Anchor className="flex shrink-0 gap-1.5">
+      <Popover.Anchor className={anchorClassName}>
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
         {after}
       </Popover.Anchor>

@@ -370,7 +370,45 @@
     "perPersonShort": "/ pers.",
     "seasons": "Saisons",
     "seasonNow": "Saison {{from}} – {{to}} · nouveaux horaires en {{next}}",
-    "seasonRange": "{{from}} – {{to}}"
+    "seasonRange": "{{from}} – {{to}}",
+    "goThere": "Y aller",
+    "explore": "Explorer autour",
+    "exploreLabel": "Types de lieux à chercher autour, dans Google Maps",
+    "exploreKinds": {
+      "restaurants": {
+        "label": "Restaurants",
+        "query": "restaurants"
+      },
+      "cafes": {
+        "label": "Cafés",
+        "query": "cafés"
+      },
+      "bars": {
+        "label": "Bars",
+        "query": "bars"
+      },
+      "supermarkets": {
+        "label": "Supermarchés",
+        "query": "supermarchés"
+      },
+      "pharmacies": {
+        "label": "Pharmacies",
+        "query": "pharmacies"
+      },
+      "atms": {
+        "label": "Distributeurs",
+        "query": "distributeurs de billets"
+      },
+      "museums": {
+        "label": "Musées",
+        "query": "musées"
+      },
+      "parks": {
+        "label": "Parcs",
+        "query": "parcs"
+      }
+    },
+    "exploreHint": "Chacun ouvre Google Maps, avec une recherche autour de « {{name}} »."
   },
   "signInInvite": {
     "login": "Se connecter",
