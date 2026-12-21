@@ -128,7 +128,8 @@
       "title": "Filtres",
       "show_one": "Voir le lieu",
       "show_other": "Voir les {{count}} lieux",
-      "showNone": "Aucun lieu"
+      "showNone": "Aucun lieu",
+      "visibleOnly": "Seulement la zone visible"
     },
     "count_one": "{{count}} lieu",
     "count_other": "{{count}} lieux",

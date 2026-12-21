@@ -223,7 +223,7 @@ export function CountryInfoPanel({
               value={
                 filtersActive(filters.filters)
                   ? t('places.countOf', {
-                      shown: filterPlaces(places.places, filters.filters, null).length,
+                      shown: filterPlaces(places.places, filters.filters, null, filters.area).length,
                       total: places.places.length,
                     })
                   : String(places.places.length)

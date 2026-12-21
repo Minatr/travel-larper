@@ -128,7 +128,8 @@
       "title": "Filters",
       "show_one": "Show the place",
       "show_other": "Show the {{count}} places",
-      "showNone": "No place"
+      "showNone": "No place",
+      "visibleOnly": "Only the area in sight"
     },
     "count_one": "{{count}} place",
     "count_other": "{{count}} places",

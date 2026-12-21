@@ -8,6 +8,7 @@ import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
 import type { PlaceSortControls } from '../hooks/usePlaceSort.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
+import type { Bounds } from '../lib/geo.ts'
 import type { Position } from '../lib/placeDraft.ts'
 import { NO_FILTERS, type PlaceFilters } from '../lib/placeFilters.ts'
 import type { PlaceSort } from '../lib/placeSort.ts'
@@ -30,8 +31,17 @@ function userWith(status: AccountStatus): AuthState {
   }
 }
 
-function filterControls(filters: PlaceFilters): PlaceFilterControls {
-  return { filters, toggleCategory: vi.fn(), toggleMustDo: vi.fn(), toggleHideVisited: vi.fn(), clear: vi.fn() }
+function filterControls(filters: PlaceFilters, area: Bounds | null = null): PlaceFilterControls {
+  return {
+    filters,
+    area,
+    toggleCategory: vi.fn(),
+    toggleMustDo: vi.fn(),
+    toggleHideVisited: vi.fn(),
+    toggleVisibleOnly: vi.fn(),
+    setArea: vi.fn(),
+    clear: vi.fn(),
+  }
 }
 
 function sortControls(sort: PlaceSort, origin: Position | null = null, placeId: string | null = null) {
@@ -432,7 +442,7 @@ describe('CountryInfoPanel', () => {
       place('Louvre', { mustDo: true }),
       place('Orsay'),
     ]
-    const filters = filterControls({ categories: ['visit'], mustDo: false, hideVisited: false })
+    const filters = filterControls({ ...NO_FILTERS, categories: ['visit'] })
     renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filters)
     await screen.findByText('A country.')
 
@@ -468,7 +478,7 @@ describe('CountryInfoPanel', () => {
 
   it('says when no place passes the filters, and clears them', async () => {
     stubNotes()
-    const filters = filterControls({ categories: [], mustDo: true, hideVisited: false })
+    const filters = filterControls({ ...NO_FILTERS, mustDo: true })
     renderPanel(null, userWith('active'), { kind: 'ready', places: [place('Louvre')] }, sheetWith(null), filters)
     await screen.findByText('A country.')
 
@@ -540,7 +550,7 @@ describe('CountryInfoPanel', () => {
     vi.stubGlobal('innerWidth', 375)
     stubNotes()
     const places = [place('Louvre'), place('Le Comptoir', { category: 'food' })]
-    const filters = filterControls({ categories: ['food'], mustDo: false, hideVisited: false })
+    const filters = filterControls({ ...NO_FILTERS, categories: ['food'] })
     renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filters)
     await screen.findByText('A country.')
     fireEvent.click(screen.getByRole('button', { name: 'Show the whole country sheet' }))
@@ -598,5 +608,24 @@ describe('CountryInfoPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
 
     expect(sort.clear).toHaveBeenCalled()
+  })
+
+  it('keeps only the places in the area in sight once asked, on a computer', async () => {
+    stubNotes()
+    const places = [place('Louvre'), place('Bouchon', { latitude: 45.76, longitude: 4.83 })]
+    const filters = filterControls({ ...NO_FILTERS, visibleOnly: true }, [2.2, 48.8, 2.5, 48.9])
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filters)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 1 of 2' }))
+    expect(screen.getAllByRole('listitem').map((row) => row.querySelector('.truncate')?.textContent)).toEqual([
+      'Louvre',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Filter, 1 filter on' }))
+    const area = await screen.findByRole('switch', { name: 'Only the area in sight' })
+    expect(area).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(area)
+
+    expect(filters.toggleVisibleOnly).toHaveBeenCalled()
   })
 })

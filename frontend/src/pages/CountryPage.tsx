@@ -366,6 +366,8 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 onPick: (position) => sort.placePoint(position, isPhoneWidth()),
                 onMove: sort.movePoint,
               }}
+              // On a computer only: on a phone, the drawer leaves too little of the map in sight.
+              onVisibleArea={filters.filters.visibleOnly && !isPhoneWidth() ? filters.setArea : undefined}
             />
             {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
             <div hidden={adding !== null}>
@@ -410,7 +412,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               places.kind === 'ready' &&
               filtersActive(filters.filters) && (
                 <PlaceFiltersTag
-                  shown={filterPlaces(places.places, filters.filters, null).length}
+                  shown={filterPlaces(places.places, filters.filters, null, filters.area).length}
                   total={places.places.length}
                   liftPx={map.insets.length === 0 ? 0 : insetsHeight + FILTERS_TAG_GAP_PX}
                   onClear={filters.clear}

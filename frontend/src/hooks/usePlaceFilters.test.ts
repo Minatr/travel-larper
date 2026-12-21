@@ -11,7 +11,8 @@ describe('usePlaceFilters', () => {
     act(() => result.current.toggleCategory('food'))
     act(() => result.current.toggleMustDo())
     act(() => result.current.toggleHideVisited())
-    expect(result.current.filters).toEqual({ categories: ['food'], mustDo: true, hideVisited: true })
+    act(() => result.current.toggleVisibleOnly())
+    expect(result.current.filters).toEqual({ categories: ['food'], mustDo: true, hideVisited: true, visibleOnly: true })
 
     act(() => result.current.clear())
     expect(result.current.filters).toEqual(NO_FILTERS)

@@ -1,4 +1,5 @@
-import { SlidersHorizontal, Star } from 'lucide-react'
+import { ScanSearch, SlidersHorizontal, Star } from 'lucide-react'
+import { Switch } from 'radix-ui'
 import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,6 +7,7 @@ import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import { PAPER_CARD } from '../lib/paperStyles.ts'
 import { usedCategories } from '../lib/placeCategories.ts'
 import { filterPlaces } from '../lib/placeFilters.ts'
+import { isPhoneWidth } from '../lib/screen.ts'
 import { PILL, PILL_ON, PILL_PRESSED } from '../lib/panelPopup.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place } from '../models/place.ts'
@@ -18,7 +20,8 @@ const STATUS = 'flex-1 px-3 py-1.5 text-center leading-tight'
 
 /**
  * "Filter", opening the filters as a {@link PanelMenu}: a chip per category used in the country, all shown and
- * wrapping; under a dotted line, "to do absolutely" and, with places visited, "hide the visited ones". "Clear" has its
+ * wrapping; under a dotted line, "to do absolutely" and, with places visited, "hide the visited ones"; on a computer,
+ * "only the area in sight", following the map as it moves (on a phone, the drawer leaves too little). "Clear" has its
  * place kept in the header, so ticking a first filter moves nothing. On a phone, where the list is hidden behind,
  * the button at the bottom says how many places are left. The button turns turquoise with the filters on.
  */
@@ -27,8 +30,9 @@ export function PlaceFiltersMenu({ places, controls }: { places: readonly Place[
   const [open, setOpen] = useState(false)
   const { filters } = controls
   const anyVisited = places.some((place) => place.visited)
-  const activeCount = filters.categories.length + Number(filters.mustDo) + Number(filters.hideVisited)
-  const shownCount = filterPlaces(places, filters, null).length
+  const activeCount =
+    filters.categories.length + Number(filters.mustDo) + Number(filters.hideVisited) + Number(filters.visibleOnly)
+  const shownCount = filterPlaces(places, filters, null, controls.area).length
   return (
     <PanelMenu
       open={open}
@@ -104,6 +108,21 @@ export function PlaceFiltersMenu({ places, controls }: { places: readonly Place[
             </button>
           )}
         </div>
+        {!isPhoneWidth() && (
+          <label className="mt-2.5 flex cursor-pointer items-center justify-between gap-3 border-t border-dashed border-card-foreground/20 pt-2.5 text-[0.8125rem] font-semibold">
+            <span className="flex items-center gap-1.5">
+              <ScanSearch aria-hidden className="size-4 shrink-0" />
+              {t('places.filters.visibleOnly')}
+            </span>
+            <Switch.Root
+              checked={filters.visibleOnly}
+              onCheckedChange={controls.toggleVisibleOnly}
+              className="relative h-5 w-9 shrink-0 rounded-full bg-card-foreground/25 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:bg-selection motion-reduce:transition-none"
+            >
+              <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-field shadow transition-transform data-[state=checked]:translate-x-[1.125rem] motion-reduce:transition-none" />
+            </Switch.Root>
+          </label>
+        )}
       </div>
     </PanelMenu>
   )

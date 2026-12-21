@@ -13,6 +13,7 @@ import { type PlaceFocus, usePlaceFocus } from '../hooks/usePlaceFocus.ts'
 import { usePlacePins } from '../hooks/usePlacePins.ts'
 import { usePlaceShortcut } from '../hooks/usePlaceShortcut.ts'
 import { usePointPick } from '../hooks/usePointPick.ts'
+import { useVisibleArea } from '../hooks/useVisibleArea.ts'
 import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import type { Place } from '../models/place.ts'
 import { DraftPin } from './DraftPin.tsx'
@@ -56,6 +57,8 @@ type CountryMapProps = {
     onPick: (position: Position) => void
     onMove: (position: Position) => void
   }
+  /** Called with the part of the map in sight after each move, when given: for "only the area in sight". */
+  onVisibleArea?: (area: Bounds) => void
 }
 
 /** Detailed map of a country, filling its parent, with the user's places on it and the one being added. */
@@ -75,6 +78,7 @@ export function CountryMap({
   selectedId,
   onSelectPlace,
   origin,
+  onVisibleArea,
 }: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -95,6 +99,7 @@ export function CountryMap({
   useDraftCamera(map, current)
   const pinElement = useDraftMarker(map, placing?.position ?? null, step === 'position', draft.move)
   usePointPick(map, origin.picking, origin.onPick)
+  useVisibleArea(map, onVisibleArea)
   const originElement = useDraftMarker(map, origin.position, true, origin.onMove)
 
   return (

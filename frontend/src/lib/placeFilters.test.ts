@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Place } from '../models/place.ts'
-import { filterPlaces, filtersActive, NO_FILTERS, passesFilters, toggleCategory } from './placeFilters.ts'
+import { filterPlaces, filtersActive, isInside, NO_FILTERS, passesFilters, toggleCategory } from './placeFilters.ts'
 
 function place(id: string, change: Partial<Place> = {}): Place {
   return {
@@ -44,6 +44,26 @@ describe('passesFilters and filterPlaces', () => {
 
   it('always keeps the selected place', () => {
     expect(filterPlaces(places, { ...NO_FILTERS, mustDo: true }, 'orsay')).toEqual([louvre, orsay, bar])
+  })
+})
+
+describe('the part of the map in sight', () => {
+  const lyon = place('lyon', { latitude: 45.76, longitude: 4.84 })
+  const paris: [number, number, number, number] = [2.2, 48.8, 2.5, 48.9]
+
+  it('keeps the places in it once asked, and only for the list', () => {
+    const visibleOnly = { ...NO_FILTERS, visibleOnly: true }
+    expect(filtersActive(visibleOnly)).toBe(true)
+    expect(filterPlaces([louvre, lyon], visibleOnly, null, paris)).toEqual([louvre])
+    expect(filterPlaces([louvre, lyon], visibleOnly, null)).toEqual([louvre, lyon])
+    expect(filterPlaces([louvre, lyon], NO_FILTERS, null, paris)).toEqual([louvre, lyon])
+  })
+
+  it('reads a map seen across the antimeridian', () => {
+    const fiji: [number, number, number, number] = [177, -19, 183, -15]
+    expect(isInside({ longitude: -179.9, latitude: -16.5 }, fiji)).toBe(true)
+    expect(isInside({ longitude: 178, latitude: -17 }, fiji)).toBe(true)
+    expect(isInside({ longitude: 170, latitude: -17 }, fiji)).toBe(false)
   })
 })
 

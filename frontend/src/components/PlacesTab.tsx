@@ -77,7 +77,7 @@ export function PlacesTab({
       </div>
     )
   }
-  const shown = filterPlaces(state.places, filters.filters, null)
+  const shown = filterPlaces(state.places, filters.filters, null, filters.area)
   // Sorted around a place: from where it stands now, moved or not since.
   const around = sort.sort === 'nearPlace' ? (state.places.find(({ id }) => id === sort.placeId) ?? null) : null
   const origin = around ?? (sortsByDistance(sort.sort) ? sort.origin : null)

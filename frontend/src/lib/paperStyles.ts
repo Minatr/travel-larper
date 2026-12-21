@@ -10,6 +10,17 @@ export const PAPER_PANEL = [
   'sm:inset-x-auto sm:top-4 sm:bottom-auto sm:left-4 sm:w-[300px] sm:rounded-xl sm:pb-0 sm:shadow-2xl 2xl:w-[340px]',
 ].join(' ')
 
+// The panel on a computer, as PAPER_PANEL places it: 1rem from the left, 300px wide, 340px from Tailwind's 2xl.
+const PANEL_LEFT_PX = 16
+const PANEL_WIDTH_PX = 300
+const WIDE_PANEL_WIDTH_PX = 340
+const WIDE_SCREEN_MIN_PX = 1536
+
+/** On a computer `screenWidth` wide, how far from the left edge the country's panel reaches, in pixels. */
+export function panelReachPx(screenWidth: number): number {
+  return PANEL_LEFT_PX + (screenWidth >= WIDE_SCREEN_MIN_PX ? WIDE_PANEL_WIDTH_PX : PANEL_WIDTH_PX)
+}
+
 /** A small paper card floating over the map, with a question or a message. */
 export const PAPER_CARD = 'rounded-xl bg-card p-3.5 text-card-foreground shadow-2xl'
 
