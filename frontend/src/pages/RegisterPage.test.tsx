@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { routes } from '../routes.ts'
+import { preloadPages, routes } from '../routes.ts'
 import { stubFetch } from '../test/fetch.ts'
+
+// The globe and the admin panel, loaded on demand in the app: loaded first, for the pages to show at once.
+beforeAll(preloadPages)
 
 const REGISTER_URL = '/api/auth/register'
 

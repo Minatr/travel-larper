@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useMatch } from 'react-router'
 
@@ -8,6 +8,7 @@ import { cn } from '../lib/utils.ts'
 import { AccountButton } from './AccountButton.tsx'
 import { AuthProvider } from './AuthProvider.tsx'
 import { HeaderContext } from './headerContext.ts'
+import { PageLoading } from './PageLoading.tsx'
 
 /**
  * Frame shared by every page: a header floating over the page, so the globe runs under it up to the top of the screen.
@@ -78,7 +79,10 @@ export function Layout() {
         <main className="flex flex-1 flex-col">
           {/* React Router renders here the page that matches the URL. */}
           <HeaderContext value={setHiddenByPage}>
-            <Outlet />
+            {/* While a page loaded on demand (routes.ts) downloads. */}
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </HeaderContext>
         </main>
       </div>

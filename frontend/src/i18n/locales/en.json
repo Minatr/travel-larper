@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Travel Larper"
+    "name": "Travel Larper",
+    "loading": "Loading…"
   },
   "health": {
     "title": "Service status",

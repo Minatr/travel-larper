@@ -233,6 +233,7 @@ travel-larper/
 - Composants fonctionnels et hooks uniquement. La logique (appels API, état) vit dans des hooks, pas dans les composants d'affichage.
 - Les types de l'API viennent du code généré depuis `openapi.yaml` : on ne les réécrit pas à la main.
 - Mobile d'abord : chaque écran est vérifié sur une largeur de téléphone.
+- **Découpage du build** (`vite.config.ts`) : MapLibre, React et les autres bibliothèques ont chacun leur fichier, qui reste en cache d'une mise en ligne à l'autre. Le globe (et donc MapLibre) et le panneau d'administration sont chargés à la demande (`routes.ts`, `lazy`), pour que les pages sans carte restent légères ; une nouvelle page légère s'importe directement. L'avertissement de taille (500 Ko) vaut pour tous les fichiers sauf celui de MapLibre.
 
 ### Tests
 - Chaque fonctionnalité arrive avec ses tests : **le cas nominal et les accès refusés** (non connecté, compte en attente, non-membre du voyage, mauvais rôle).
