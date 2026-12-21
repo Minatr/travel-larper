@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { AdminAccount, AdminOverview } from '../models/admin.ts'
 import type { CurrentUser } from '../models/auth.ts'
-import { routes } from '../routes.ts'
+import { preloadPages, routes } from '../routes.ts'
+
+// The globe and the admin panel, loaded on demand in the app: loaded first, for the pages to show at once.
+beforeAll(preloadPages)
 
 const admin: CurrentUser = {
   id: '6f1c2a9e-0d4b-4c1e-9a55-2b7c3d4e5f60',

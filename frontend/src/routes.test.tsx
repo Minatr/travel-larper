@@ -1,12 +1,15 @@
 import { render, screen, within } from '@testing-library/react'
 import type { MultiPolygon, Polygon } from 'geojson'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { countryMapFile } from './lib/countryMap.ts'
 import { countryMapData } from './lib/countryMapData.ts'
-import { routes } from './routes.ts'
+import { preloadPages, routes } from './routes.ts'
 import { ME_URL, stubFetch, visitorResponse } from './test/fetch.ts'
+
+// The globe and the admin panel, loaded on demand in the app: loaded first, for the pages to show at once.
+beforeAll(preloadPages)
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
