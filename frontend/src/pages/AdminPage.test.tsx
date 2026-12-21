@@ -57,9 +57,9 @@ describe('AdminPage', () => {
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
-    // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Account: Admin' }), { key: 'Enter' })
-    expect(await screen.findByRole('menuitem', { name: 'Administration' })).toHaveAttribute('href', '/admin')
+    // The account passport opens on a click too: jsdom has no pointer to rest on it.
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Admin' }))
+    expect(await screen.findByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin')
   })
 
   it('shows the not found page to a user who is not an admin, with no admin link', async () => {
@@ -73,9 +73,9 @@ describe('AdminPage', () => {
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Account: Bob' }), { key: 'Enter' })
-    await screen.findByRole('menuitem', { name: 'Log out' })
-    expect(screen.queryByRole('menuitem', { name: 'Administration' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Bob' }))
+    await screen.findByRole('button', { name: 'Log out' })
+    expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument()
   })
 
   it('sends a visitor to the login page, then back to the same section', async () => {

@@ -206,10 +206,10 @@ describe('header account action', () => {
     )
   })
 
-  // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.
+  // The account passport opens on a click too: jsdom has no pointer to rest on it.
   async function logOut() {
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'Account: Léa' }), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Account: Léa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
   }
 
   it('shows the initial of a logged-in user', async () => {

@@ -426,6 +426,60 @@
     "accountInactive": "Compte : {{name}}, {{status}}",
     "admin": "Administration"
   },
+  "profile": {
+    "backToGlobe": "Globe",
+    "sections": "Rubriques du profil",
+    "since": "Voyage depuis {{date}}",
+    "sectionNames": {
+      "overview": "Aperçu",
+      "trips": "Mes voyages",
+      "places": "Mes lieux",
+      "countries": "Pays visités",
+      "settings": "Réglages"
+    },
+    "tabs": {
+      "overview": "Aperçu",
+      "trips": "Voyages",
+      "places": "Lieux",
+      "countries": "Pays",
+      "settings": "Réglages"
+    },
+    "identity": {
+      "title": "Passeport · Passport",
+      "name": "Nom / Name",
+      "since": "Voyage depuis / Since",
+      "number": "N° de passeport / No.",
+      "language": "Langue / Language",
+      "signature": "Signature du titulaire",
+      "approved": "Validé"
+    },
+    "nextDeparture": {
+      "label": "Prochain départ",
+      "empty": "Prépare ton prochain voyage",
+      "hint": "Les voyages arrivent bientôt : ton prochain départ s'affichera ici."
+    },
+    "trips": {
+      "empty": "Ton premier voyage",
+      "emptyHint": "s'écrira ici, seul ou à plusieurs.",
+      "soon": "Les voyages arrivent dans une prochaine version : une destination, des dates, des membres, tes lieux, l'itinéraire et les dépenses."
+    },
+    "places": {
+      "soon": "Bientôt : tous tes lieux, tous pays confondus, en registre sur les deux pages."
+    },
+    "countries": {
+      "soon": "Bientôt : la carte et le registre des pays où tu es allé."
+    },
+    "settings": {
+      "preferences": "Préférences",
+      "account": "Compte",
+      "email": "E-mail",
+      "soon": "Bientôt : ta photo, ta langue et ton mot de passe."
+    }
+  },
+  "accountPassport": {
+    "title": "Passeport",
+    "profile": "Mon profil"
+  },
   "auth": {
     "close": "Fermer"
   },

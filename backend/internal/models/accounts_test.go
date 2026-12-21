@@ -213,6 +213,55 @@ func TestApplyAccountStatus(t *testing.T) {
 	}
 }
 
+func TestApplyAccountStatusKeepsTheFirstApproval(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	user := createSession(t, queries, "token", time.Now().Add(time.Hour))
+	activatedAt := func() *time.Time {
+		t.Helper()
+		row, found, err := queries.FindSessionUser(ctx, []byte("token"))
+		if err != nil || !found {
+			t.Fatalf("FindSessionUser() = %v, %v, want the session", found, err)
+		}
+		return row.ActivatedAt
+	}
+	apply := func(from, to string) {
+		t.Helper()
+		if _, applied, err := queries.ApplyAccountStatus(ctx, models.ChangeAccountStatusParams{
+			AccountID: user.ID, FromStatus: from, ToStatus: to,
+		}); err != nil || !applied {
+			t.Fatalf("ApplyAccountStatus(%s to %s) = %v, %v, want applied", from, to, applied, err)
+		}
+	}
+
+	if got := activatedAt(); got != nil {
+		t.Fatalf("activated at %v while pending, want nil", got)
+	}
+	apply("pending", "active")
+	first := activatedAt()
+	if first == nil {
+		t.Fatal("activated at nil after the approval, want its time")
+	}
+	time.Sleep(10 * time.Millisecond)
+	apply("active", "suspended")
+	apply("suspended", "active")
+	if got := activatedAt(); got == nil || !got.Equal(*first) {
+		t.Fatalf("activated at %v after a suspension, want the first approval %v", got, first)
+	}
+}
+
+func TestCreateAdminIsActivated(t *testing.T) {
+	admin, err := newQueries(t).CreateAdmin(context.Background(), models.CreateAdminParams{
+		Email: "admin@example.com", PasswordHash: "hash",
+	})
+	if err != nil {
+		t.Fatalf("CreateAdmin() error = %v", err)
+	}
+	if admin.ActivatedAt == nil || !admin.ActivatedAt.Equal(admin.CreatedAt) {
+		t.Fatalf("admin activated at %v, want its creation %v", admin.ActivatedAt, admin.CreatedAt)
+	}
+}
+
 func TestFindUserByID(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()

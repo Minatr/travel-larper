@@ -7,8 +7,8 @@ RETURNING *;
 -- name: CreateAdmin :one
 -- An admin only opens the admin panel, where nobody sees its name: the start of its email, as for the accounts that
 -- existed before names.
-INSERT INTO users (email, password_hash, display_name, role, status)
-VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active')
+INSERT INTO users (email, password_hash, display_name, role, status, activated_at)
+VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active', now())
 ON CONFLICT ((lower(email))) DO NOTHING
 RETURNING *;
 
@@ -74,9 +74,12 @@ LIMIT sqlc.arg(row_limit)::bigint;
 
 -- name: ChangeAccountStatus :one
 -- The status only changes if it is still from_status, so two admins cannot apply conflicting actions. The sessions are
--- closed in the same statement when asked: both happen or neither does.
+-- closed in the same statement when asked: both happen or neither does. activated_at keeps the first approval: a
+-- suspended account made active again keeps its "travelling since".
 WITH changed AS (
-  UPDATE users SET status = sqlc.arg(to_status), status_changed_at = now(), updated_at = now()
+  UPDATE users SET status = sqlc.arg(to_status), status_changed_at = now(), updated_at = now(),
+    activated_at = CASE WHEN sqlc.arg(to_status) = 'active' THEN coalesce(users.activated_at, now())
+      ELSE users.activated_at END
   WHERE users.id = sqlc.arg(account_id) AND users.status = sqlc.arg(from_status)
   RETURNING users.id, users.email, users.display_name, users.status, users.role, users.created_at,
     users.status_changed_at

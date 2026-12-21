@@ -697,9 +697,11 @@ type CountrySummaryStatus string
 
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
-	DisplayName string    `json:"displayName"`
-	Email       string    `json:"email"`
-	Id          uuid.UUID `json:"id"`
+	// ActivatedAt When an admin first approved the account (its creation for an admin): the "travelling since" of the profile. Absent while the account was never approved.
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	DisplayName string     `json:"displayName"`
+	Email       string     `json:"email"`
+	Id          uuid.UUID  `json:"id"`
 
 	// Role An admin uses the app like any user and can also open the admin panel.
 	Role   CurrentUserRole   `json:"role"`

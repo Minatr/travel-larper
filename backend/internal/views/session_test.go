@@ -2,6 +2,7 @@ package views
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -21,6 +22,18 @@ func TestNewCurrentUser(t *testing.T) {
 	}
 	if user.TwoFactor != nil {
 		t.Fatalf("user twoFactor = %q, want none", *user.TwoFactor)
+	}
+	if user.ActivatedAt != nil {
+		t.Fatalf("user activatedAt = %v, want none for an account never approved", *user.ActivatedAt)
+	}
+}
+
+func TestNewCurrentUserShowsWhenTheAccountWasApproved(t *testing.T) {
+	approved := time.Date(2026, time.November, 3, 9, 0, 0, 0, time.UTC)
+	user := NewCurrentUser(services.SessionUser{ID: uuid.New(), Status: "active", Role: "user", ActivatedAt: &approved})
+
+	if user.ActivatedAt == nil || !user.ActivatedAt.Equal(approved) {
+		t.Fatalf("user activatedAt = %v, want %v", user.ActivatedAt, approved)
 	}
 }
 

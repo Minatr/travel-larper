@@ -1,15 +1,19 @@
 import { ChevronRight, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
+import { useLogOut } from '../hooks/useLogOut.ts'
 import { useShownCountry } from '../hooks/useShownCountry.ts'
 import { ACCOUNT_STATUS_LOOK } from '../lib/accountStatus.ts'
 import { linkStateOver } from '../lib/authLinkState.ts'
-import { afterLogout, redirectQuery } from '../lib/redirect.ts'
+import { initialOf } from '../lib/passport.ts'
+import { PROFILE_PATH } from '../lib/profileSections.ts'
+import { redirectQuery } from '../lib/redirect.ts'
 import { cn } from '../lib/utils.ts'
 import { ACCOUNT_PATH, ADMIN_PATH, type CurrentUser, type InactiveAccountStatus } from '../models/auth.ts'
+import { AccountPassport } from './AccountPassport.tsx'
 
 /** The pages that log in: never a redirect to themselves. */
 const AUTH_PATHS = ['/login', '/register']
@@ -23,28 +27,20 @@ const itemClass =
   'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-highlighted:bg-selection data-highlighted:text-selection-foreground'
 
 /**
- * The account, top right of the header, with no text. A visitor gets a paper icon leading to the login page; a user
- * gets their initial on black, opening a small paper menu: the admin panel for an admin, then log out, until the
- * profile page exists (TL-25). An account that is not active wears a paper mark with its status in the corner, and its
- * menu leads to the page telling why. Logging in brings back to the page it started from.
+ * The account, top right of the header, with no text. A visitor gets a paper icon leading to the login page. An active
+ * user gets, on a computer, the edge of a passport opening on the profile's sections (AccountPassport); on a phone,
+ * their initial leading to the profile page. An account that is not active wears a paper mark with its status in the
+ * corner, and opens a small menu leading to the page telling why, and to the logout. Logging in brings back to the
+ * page it started from. `gone`: hidden with the header's labels (Layout).
  */
-export function AccountButton() {
+export function AccountButton({ gone }: { gone: boolean }) {
   const { t } = useTranslation()
-  const { state, signOut } = useAuth()
+  const { state } = useAuth()
   // From the login or sign-up page, the redirect it already carries is kept.
   const { pathname, search } = useLocation()
   const loginTarget = AUTH_PATHS.includes(pathname) ? `/login${search}` : `/login${redirectQuery(pathname + search)}`
   // From a tag over a country page, the tag opened stays over it.
   const over = useShownCountry()
-  const navigate = useNavigate()
-  // Leaves a page that needs an account first: logged out there, it would ask to log in again.
-  const logOut = () => {
-    const target = afterLogout(pathname)
-    if (target !== null) {
-      void navigate(target, { replace: true })
-    }
-    void signOut()
-  }
 
   switch (state.status) {
     case 'loading':
@@ -62,18 +58,30 @@ export function AccountButton() {
         </Link>
       )
     case 'authenticated':
-      return <UserMenu user={state.user} onSignOut={logOut} />
+      return state.user.status === 'active' ? (
+        <>
+          <Link
+            to={PROFILE_PATH}
+            aria-label={t('accountPassport.profile')}
+            className={cn(
+              squareClass,
+              'tag-title bg-primary text-xl text-primary-foreground ring-2 ring-card sm:hidden',
+            )}
+          >
+            {initialOf(state.user.displayName)}
+          </Link>
+          <AccountPassport user={state.user} gone={gone} />
+        </>
+      ) : (
+        <InactiveMenu user={state.user} status={state.user.status} />
+      )
   }
 }
 
-// TODO(TL-25): lead to the profile page, with the profile photo instead of the initial.
-function UserMenu({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void }) {
+function InactiveMenu({ user, status }: { user: CurrentUser; status: InactiveAccountStatus }) {
   const { t } = useTranslation()
-  const inactiveStatus = user.status === 'active' ? null : user.status
-  const label =
-    inactiveStatus === null
-      ? t('nav.account', { name: user.displayName })
-      : t('nav.accountInactive', { name: user.displayName, status: t(`account.${inactiveStatus}.menu`) })
+  const logOut = useLogOut()
+  const label = t('nav.accountInactive', { name: user.displayName, status: t(`account.${status}.menu`) })
 
   return (
     <DropdownMenu.Root>
@@ -83,7 +91,7 @@ function UserMenu({ user, onSignOut }: { user: CurrentUser; onSignOut: () => voi
         className={cn(squareClass, 'tag-title relative bg-primary text-xl text-primary-foreground ring-2 ring-card')}
       >
         {initialOf(user.displayName)}
-        {inactiveStatus !== null && <StatusMark status={inactiveStatus} />}
+        <StatusMark status={status} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -95,7 +103,7 @@ function UserMenu({ user, onSignOut }: { user: CurrentUser; onSignOut: () => voi
             <span className="block truncate font-semibold">{user.displayName}</span>
             <span className="block truncate text-xs text-card-muted-foreground">{user.email}</span>
           </DropdownMenu.Label>
-          {inactiveStatus !== null && <StatusItem status={inactiveStatus} />}
+          <StatusItem status={status} />
           {user.role === 'admin' && (
             <DropdownMenu.Item asChild className={itemClass}>
               <Link to={ADMIN_PATH}>
@@ -105,7 +113,7 @@ function UserMenu({ user, onSignOut }: { user: CurrentUser; onSignOut: () => voi
             </DropdownMenu.Item>
           )}
           <DropdownMenu.Separator className="mx-1 my-1.5 h-px bg-card-foreground/10" />
-          <DropdownMenu.Item onSelect={onSignOut} className={itemClass}>
+          <DropdownMenu.Item onSelect={logOut} className={itemClass}>
             <LogOut aria-hidden className="size-4.5" />
             {t('nav.logout')}
           </DropdownMenu.Item>
@@ -141,10 +149,4 @@ function StatusItem({ status }: { status: InactiveAccountStatus }) {
       </Link>
     </DropdownMenu.Item>
   )
-}
-
-// The name's first character stands for the user, until the profile photo (TL-25). Spread, not charAt: an emoji
-// spans two UTF-16 units.
-function initialOf(displayName: string): string {
-  return ([...displayName][0] ?? '').toUpperCase()
 }

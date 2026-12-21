@@ -44,6 +44,8 @@ type SessionUser struct {
 	Role        string
 	SessionID   uuid.UUID
 	TwoFactor   string
+	// ActivatedAt is nil while no admin ever approved the account.
+	ActivatedAt *time.Time
 }
 
 // Session is an open session. Renewed tells that its expiry moved, so the
@@ -143,6 +145,7 @@ func (s *SessionService) Login(ctx context.Context, email, password, previousTok
 			Role:        user.Role,
 			SessionID:   sessionID,
 			TwoFactor:   twoFactorState(user.Role, user.TotpEnabledAt, nil, now, s.adminVerification),
+			ActivatedAt: user.ActivatedAt,
 		},
 	}, nil
 }
@@ -173,6 +176,7 @@ func (s *SessionService) Authenticate(ctx context.Context, token string) (Sessio
 			Role:        row.Role,
 			SessionID:   row.SessionID,
 			TwoFactor:   twoFactorState(row.Role, row.TotpEnabledAt, row.AdminVerifiedAt, now, s.adminVerification),
+			ActivatedAt: row.ActivatedAt,
 		},
 	}
 	if row.ExpiresAt.Sub(now) >= s.idleTimeout/2 {

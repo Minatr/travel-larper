@@ -857,6 +857,11 @@ export interface components {
              */
             role: "user" | "admin";
             /**
+             * Format: date-time
+             * @description When an admin first approved the account (its creation for an admin): the "travelling since" of the profile. Absent while the account was never approved.
+             */
+            activatedAt?: string;
+            /**
              * @description Admins only: whether the admin routes are open to this session. not_enrolled: two-factor authentication is not set up yet; it is set up on the server only (make create-admin, make reset-admin-2fa). required: a code is needed (never verified, or the verification expired). verified: open.
              * @enum {string}
              */

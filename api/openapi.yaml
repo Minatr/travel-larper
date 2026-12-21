@@ -1493,6 +1493,12 @@ components:
           type: string
           description: An admin uses the app like any user and can also open the admin panel.
           enum: [user, admin]
+        activatedAt:
+          type: string
+          format: date-time
+          description: >-
+            When an admin first approved the account (its creation for an admin): the "travelling since" of the
+            profile. Absent while the account was never approved.
         twoFactor:
           type: string
           description: >-

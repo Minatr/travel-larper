@@ -426,6 +426,60 @@
     "accountInactive": "Account: {{name}}, {{status}}",
     "admin": "Administration"
   },
+  "profile": {
+    "backToGlobe": "Globe",
+    "sections": "Profile sections",
+    "since": "Travelling since {{date}}",
+    "sectionNames": {
+      "overview": "Overview",
+      "trips": "My trips",
+      "places": "My places",
+      "countries": "Visited countries",
+      "settings": "Settings"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "trips": "Trips",
+      "places": "Places",
+      "countries": "Countries",
+      "settings": "Settings"
+    },
+    "identity": {
+      "title": "Passport",
+      "name": "Name",
+      "since": "Travelling since",
+      "number": "Passport No.",
+      "language": "Language",
+      "signature": "Holder's signature",
+      "approved": "Approved"
+    },
+    "nextDeparture": {
+      "label": "Next departure",
+      "empty": "Prepare your next trip",
+      "hint": "Trips are coming soon: your next departure will show here."
+    },
+    "trips": {
+      "empty": "Your first trip",
+      "emptyHint": "will be written here, alone or with friends.",
+      "soon": "Trips are coming in a later version: a destination, dates, members, your places, the itinerary and the expenses."
+    },
+    "places": {
+      "soon": "Soon: all your places, every country together, as a register across the two pages."
+    },
+    "countries": {
+      "soon": "Soon: the map and the register of the countries you've been to."
+    },
+    "settings": {
+      "preferences": "Preferences",
+      "account": "Account",
+      "email": "Email",
+      "soon": "Soon: your photo, your language and your password."
+    }
+  },
+  "accountPassport": {
+    "title": "Passport",
+    "profile": "My profile"
+  },
   "auth": {
     "close": "Close"
   },
