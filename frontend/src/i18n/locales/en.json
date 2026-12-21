@@ -424,7 +424,8 @@
     "loggedOut": "You are logged out.",
     "account": "Account: {{name}}",
     "accountInactive": "Account: {{name}}, {{status}}",
-    "admin": "Administration"
+    "admin": "Administration",
+    "accountDeleted": "Your account is deleted."
   },
   "profile": {
     "backToGlobe": "Globe",
@@ -473,7 +474,20 @@
       "preferences": "Preferences",
       "account": "Account",
       "email": "Email",
-      "soon": "Soon: your photo, your language and your password."
+      "language": "Language",
+      "languageFailed": "Your language could not be saved. Try again.",
+      "password": {
+        "title": "Change the password",
+        "current": "Current password",
+        "new": "New password",
+        "confirm": "Confirm the new password",
+        "hint": "At least {{min}} characters. Your other devices will be logged out.",
+        "submit": "Save",
+        "submitting": "Saving…",
+        "changed": "Password changed. Your other devices are logged out.",
+        "wrongPassword": "The current password is incorrect.",
+        "cancel": "Cancel"
+      }
     }
   },
   "accountPassport": {
@@ -834,5 +848,20 @@
     "alaska": "Alaska",
     "hawaii": "Hawaii",
     "socotra": "Socotra"
+  },
+  "deleteAccount": {
+    "open": "Delete my account",
+    "openPending": "Delete my sign-up",
+    "title": "Delete your account?",
+    "warning": "Your account, your places and your notes will be erased for good. There is no going back.",
+    "warningPending": "Your sign-up will be erased. You can sign up again later with the same address.",
+    "password": "Your password, to confirm",
+    "submit": "Delete for good",
+    "submitting": "Deleting…",
+    "cancel": "Cancel",
+    "errors": {
+      "wrongPassword": "The password is incorrect.",
+      "statusChanged": "An admin changed the status of your account meanwhile: reload the page."
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
 import { AuthContext, type AuthNotice, type AuthState } from '../hooks/authContext.ts'
+import { useAccountLanguage } from '../hooks/useAccountLanguage.ts'
 import type { CurrentUser } from '../models/auth.ts'
 import { fetchCurrentUser, logout } from '../services/auth.ts'
 
@@ -15,6 +16,7 @@ const NOTICE_MS = 3000
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const [notice, setNotice] = useState<AuthNotice>(null)
+  useAccountLanguage(state)
 
   useEffect(() => {
     if (notice === null) {
@@ -70,8 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice('signedOut')
   }
 
+  function accountDeleted() {
+    setState({ status: 'anonymous' })
+    setNotice('accountDeleted')
+  }
+
   return (
-    <AuthContext value={{ state, notice, signedIn, refreshed, expireAdminVerification, signOut }}>
+    <AuthContext value={{ state, notice, signedIn, refreshed, expireAdminVerification, signOut, accountDeleted }}>
       {children}
     </AuthContext>
   )

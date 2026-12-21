@@ -1,0 +1,41 @@
+import type { CurrentUser } from '../models/auth.ts'
+import type { ApiErrorCode } from '../models/error.ts'
+import type { Language } from '../i18n/languages.ts'
+import { readErrorCode } from './apiError.ts'
+
+const PREFERENCES_URL = '/api/account/preferences'
+const PASSWORD_URL = '/api/account/password'
+const ACCOUNT_URL = '/api/account'
+
+/** Outcome of a change of the preferences: the user as saved. */
+export type PreferencesResult = { ok: true; user: CurrentUser } | { ok: false; code: ApiErrorCode }
+
+/** Outcome of a change of the password, or of the deletion of the account. */
+export type AccountActionResult = { ok: true } | { ok: false; code: ApiErrorCode }
+
+/** Calls PATCH /api/account/preferences; throws only if the API is unreachable. */
+export async function updateLanguage(language: Language): Promise<PreferencesResult> {
+  const response = await sendJSON('PATCH', PREFERENCES_URL, { language })
+  if (response.ok) {
+    return { ok: true, user: (await response.json()) as CurrentUser }
+  }
+  return { ok: false, code: await readErrorCode(response) }
+}
+
+/** Calls PUT /api/account/password; throws only if the API is unreachable. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<AccountActionResult> {
+  return actionResult(await sendJSON('PUT', PASSWORD_URL, { currentPassword, newPassword }))
+}
+
+/** Calls DELETE /api/account; throws only if the API is unreachable. */
+export async function deleteAccount(password: string): Promise<AccountActionResult> {
+  return actionResult(await sendJSON('DELETE', ACCOUNT_URL, { password }))
+}
+
+async function actionResult(response: Response): Promise<AccountActionResult> {
+  return response.ok ? { ok: true } : { ok: false, code: await readErrorCode(response) }
+}
+
+function sendJSON(method: string, url: string, body: unknown): Promise<Response> {
+  return fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+}

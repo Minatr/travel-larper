@@ -128,7 +128,7 @@ const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, display_name, role, status, activated_at)
 VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active', now())
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language
 `
 
 type CreateAdminParams struct {
@@ -155,6 +155,7 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.DisplayName,
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
+		&i.Language,
 	)
 	return i, err
 }
@@ -163,7 +164,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name)
 VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language
 `
 
 type CreateUserParams struct {
@@ -189,8 +190,39 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.DisplayName,
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
+		&i.Language,
 	)
 	return i, err
+}
+
+const deleteAdmin = `-- name: DeleteAdmin :one
+DELETE FROM users
+WHERE lower(email) = lower($1) AND role = 'admin'
+RETURNING id
+`
+
+// Only make delete-admin calls it: no API route deletes an admin.
+func (q *Queries) DeleteAdmin(ctx context.Context, email string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteAdmin, email)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteOwnAccount = `-- name: DeleteOwnAccount :execrows
+DELETE FROM users
+WHERE id = $1 AND role = 'user' AND status IN ('active', 'pending')
+`
+
+// A user deletes an active or pending account only: a refused or suspended account stays, as the trace of the
+// decision, and an admin is deleted on the server. Checked here too, so an admin's action meanwhile wins. The sessions,
+// notes and places go with it (ON DELETE CASCADE); its calls to the external services stay counted, without it.
+func (q *Queries) DeleteOwnAccount(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const enableTotp = `-- name: EnableTotp :execrows
@@ -227,7 +259,7 @@ func (q *Queries) GetOldestPendingSignup(ctx context.Context) (time.Time, error)
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -248,12 +280,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.DisplayName,
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
+		&i.Language,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language FROM users
 WHERE id = $1
 `
 
@@ -274,6 +307,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.DisplayName,
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
+		&i.Language,
 	)
 	return i, err
 }
@@ -363,6 +397,29 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 	return items, nil
 }
 
+const replacePassword = `-- name: ReplacePassword :exec
+WITH changed AS (
+  UPDATE users SET password_hash = $2, updated_at = now()
+  WHERE users.id = $3
+  RETURNING users.id
+)
+DELETE FROM sessions
+WHERE sessions.user_id IN (SELECT id FROM changed) AND sessions.id <> $1
+`
+
+type ReplacePasswordParams struct {
+	KeptSessionID uuid.UUID
+	PasswordHash  string
+	UserID        uuid.UUID
+}
+
+// Closes the account's other sessions in the same statement: whoever else held one is logged out with the old
+// password, and both happen or neither does.
+func (q *Queries) ReplacePassword(ctx context.Context, arg ReplacePasswordParams) error {
+	_, err := q.db.Exec(ctx, replacePassword, arg.KeptSessionID, arg.PasswordHash, arg.UserID)
+	return err
+}
+
 const resetTotp = `-- name: ResetTotp :one
 WITH reset AS (
   UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
@@ -381,6 +438,21 @@ func (q *Queries) ResetTotp(ctx context.Context, email string) (uuid.UUID, error
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const setUserLanguage = `-- name: SetUserLanguage :exec
+UPDATE users SET language = $2, updated_at = now()
+WHERE id = $1
+`
+
+type SetUserLanguageParams struct {
+	ID       uuid.UUID
+	Language *string
+}
+
+func (q *Queries) SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) error {
+	_, err := q.db.Exec(ctx, setUserLanguage, arg.ID, arg.Language)
+	return err
 }
 
 const startTotpEnrollment = `-- name: StartTotpEnrollment :execrows

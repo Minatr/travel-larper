@@ -1,16 +1,22 @@
 /**
  * The sections of the profile's booklet (ProfilePage), one per address, each opening on two pages (BookSpread). The
- * overview and part of the settings have their content; the rest says what will come.
+ * overview and the settings have their content; the rest says what will come.
  */
 
 import { LogOut, Send, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { DeleteAccountForm } from '../components/DeleteAccountForm.tsx'
+import { LanguagePicker } from '../components/LanguagePicker.tsx'
+
 import { PassportIdentity } from '../components/PassportIdentity.tsx'
+import { PasswordSetting } from '../components/PasswordSetting.tsx'
 import { BookSpread, PageHeader } from '../components/ProfileBook.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
 import { useLogOut } from '../hooks/useLogOut.ts'
+import { PAGE_OUTLINE_BUTTON } from '../lib/paperStyles.ts'
 import { ADMIN_PATH } from '../models/auth.ts'
 
 /** The overview: the passport's identity page, then the next departure. */
@@ -87,12 +93,15 @@ export function ProfileCountriesPage() {
   )
 }
 
-// TODO(TL-25): language, photo, password and deletion of the account.
-/** The settings: the preferences on the left, the account on the right, with the admin panel and the logout. */
+/**
+ * The settings: the preferences on the left; the account on the right, with its password, the admin panel, the logout
+ * and its deletion (not for an admin, deleted on the server only).
+ */
 export function ProfileSettingsPage() {
   const { t } = useTranslation()
   const { state } = useAuth()
   const logOut = useLogOut()
+  const [deleting, setDeleting] = useState(false)
   if (state.status !== 'authenticated') {
     return null
   }
@@ -103,7 +112,7 @@ export function ProfileSettingsPage() {
       left={
         <>
           <PageHeader title={t('profile.settings.preferences')} as="h1" />
-          <Soon>{t('profile.settings.soon')}</Soon>
+          <LanguagePicker />
         </>
       }
       right={
@@ -112,28 +121,40 @@ export function ProfileSettingsPage() {
           <p className="text-[0.625rem] tracking-[0.12em] text-card-muted-foreground uppercase">
             {t('profile.settings.email')}
           </p>
-          <p className="mt-0.5 text-sm break-all">{user.email}</p>
-          <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-dashed border-card-foreground/20 pt-3">
-            {user.role === 'admin' && (
-              <Link to={ADMIN_PATH} className={outlineButtonClass}>
-                <ShieldCheck aria-hidden className="size-4" />
-                {t('nav.admin')}
-              </Link>
+          <p className="mt-0.5 mb-5 text-sm break-all">{user.email}</p>
+          <PasswordSetting />
+          <div className="mt-auto pt-6">
+            {deleting ? (
+              <DeleteAccountForm onCancel={() => setDeleting(false)} />
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-card-foreground/20 pt-3">
+                {user.role === 'admin' && (
+                  <Link to={ADMIN_PATH} className={PAGE_OUTLINE_BUTTON}>
+                    <ShieldCheck aria-hidden className="size-4" />
+                    {t('nav.admin')}
+                  </Link>
+                )}
+                <button type="button" onClick={logOut} className={PAGE_OUTLINE_BUTTON}>
+                  <LogOut aria-hidden className="size-4" />
+                  {t('nav.logout')}
+                </button>
+                {user.role !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(true)}
+                    className="ml-auto min-h-10 text-sm font-semibold text-destructive underline underline-offset-2"
+                  >
+                    {t('deleteAccount.open')}
+                  </button>
+                )}
+              </div>
             )}
-            <button type="button" onClick={logOut} className={outlineButtonClass}>
-              <LogOut aria-hidden className="size-4" />
-              {t('nav.logout')}
-            </button>
           </div>
         </>
       }
     />
   )
 }
-
-// A secondary action printed on the page: outlined, black like any button.
-const outlineButtonClass =
-  'inline-flex min-h-10 items-center gap-2 rounded-md border-[1.5px] border-card-foreground px-3 text-sm font-semibold hover:bg-card-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 function Soon({ children }: { children: string }) {
   return <p className="text-sm leading-relaxed text-card-muted-foreground">{children}</p>

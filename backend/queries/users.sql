@@ -110,3 +110,31 @@ WHERE role = 'user' AND created_at > sqlc.arg(since)::timestamptz;
 -- How many accounts wait for approval.
 SELECT count(*) FROM users
 WHERE status = 'pending';
+
+-- name: SetUserLanguage :exec
+UPDATE users SET language = $2, updated_at = now()
+WHERE id = $1;
+
+-- name: ReplacePassword :exec
+-- Closes the account's other sessions in the same statement: whoever else held one is logged out with the old
+-- password, and both happen or neither does.
+WITH changed AS (
+  UPDATE users SET password_hash = sqlc.arg(password_hash), updated_at = now()
+  WHERE users.id = sqlc.arg(user_id)
+  RETURNING users.id
+)
+DELETE FROM sessions
+WHERE sessions.user_id IN (SELECT id FROM changed) AND sessions.id <> sqlc.arg(kept_session_id);
+
+-- name: DeleteOwnAccount :execrows
+-- A user deletes an active or pending account only: a refused or suspended account stays, as the trace of the
+-- decision, and an admin is deleted on the server. Checked here too, so an admin's action meanwhile wins. The sessions,
+-- notes and places go with it (ON DELETE CASCADE); its calls to the external services stay counted, without it.
+DELETE FROM users
+WHERE id = $1 AND role = 'user' AND status IN ('active', 'pending');
+
+-- name: DeleteAdmin :one
+-- Only make delete-admin calls it: no API route deletes an admin.
+DELETE FROM users
+WHERE lower(email) = lower(sqlc.arg(email)) AND role = 'admin'
+RETURNING id;

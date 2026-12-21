@@ -66,3 +66,33 @@ func TestAdminCreationServiceCreateAdmin(t *testing.T) {
 		})
 	}
 }
+
+type fakeAdminRemover struct {
+	found bool
+	err   error
+}
+
+func (f fakeAdminRemover) RemoveAdmin(context.Context, string) (bool, error) {
+	return f.found, f.err
+}
+
+func TestDeleteAdmin(t *testing.T) {
+	errDatabase := errors.New("connection reset")
+	tests := []struct {
+		name    string
+		store   fakeAdminRemover
+		wantErr error
+	}{
+		{name: "admin deleted", store: fakeAdminRemover{found: true}},
+		{name: "no such admin", store: fakeAdminRemover{}, wantErr: ErrAdminNotFound},
+		{name: "database failure", store: fakeAdminRemover{err: errDatabase}, wantErr: errDatabase},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := DeleteAdmin(context.Background(), tt.store, "admin@example.com"); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("DeleteAdmin() error = %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}

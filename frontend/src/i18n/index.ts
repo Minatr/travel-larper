@@ -4,7 +4,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
-import { DEFAULT_LANGUAGE, detectLanguage, readStoredLanguage } from './languages.ts'
+import { DEFAULT_LANGUAGE, detectLanguage } from './languages.ts'
 import en from './locales/en.json'
 import fr from './locales/fr.json'
 
@@ -21,8 +21,8 @@ export const resources = {
 
 void i18n.use(initReactI18next).init({
   resources,
-  // A choice made earlier on this browser first, then the browser language.
-  lng: readStoredLanguage() ?? detectLanguage(navigator.languages),
+  // The browser's language; the one of the profile replaces it once the user is known (useAccountLanguage).
+  lng: detectLanguage(navigator.languages),
   // Shown when a key has no translation in the current language.
   fallbackLng: DEFAULT_LANGUAGE,
   // React already escapes what it renders.

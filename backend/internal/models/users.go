@@ -102,3 +102,15 @@ func (q *Queries) ApplyAccountStatus(
 	}
 	return account, true, nil
 }
+
+// RemoveAdmin deletes the admin with this email, whatever its case, and returns false when there is no such admin.
+func (q *Queries) RemoveAdmin(ctx context.Context, email string) (bool, error) {
+	_, err := q.DeleteAdmin(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("remove admin: %w", err)
+	}
+	return true, nil
+}

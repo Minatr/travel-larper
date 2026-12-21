@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { detectLanguage, readStoredLanguage } from './languages.ts'
+import { detectLanguage, isLanguage, nativeLanguageName } from './languages.ts'
 import en from './locales/en.json'
 import fr from './locales/fr.json'
 
@@ -32,18 +32,14 @@ describe('detectLanguage', () => {
   })
 })
 
-describe('stored language', () => {
-  it('reads back a language stored earlier', () => {
-    window.localStorage.setItem('language', 'fr')
-    expect(readStoredLanguage()).toBe('fr')
+describe('isLanguage', () => {
+  it('accepts the languages of the interface only', () => {
+    expect(['en', 'fr', 'de', 'EN'].filter(isLanguage)).toEqual(['en', 'fr'])
   })
+})
 
-  it('ignores an unknown stored value', () => {
-    window.localStorage.setItem('language', 'klingon')
-    expect(readStoredLanguage()).toBeNull()
-  })
-
-  it('returns null when nothing was chosen', () => {
-    expect(readStoredLanguage()).toBeNull()
+describe('nativeLanguageName', () => {
+  it('names each language in itself', () => {
+    expect([nativeLanguageName('en'), nativeLanguageName('fr')]).toEqual(['English', 'Français'])
   })
 })

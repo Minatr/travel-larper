@@ -78,6 +78,7 @@ function renderPanel(
         refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
+        accountDeleted: () => {},
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>

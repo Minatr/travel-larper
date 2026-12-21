@@ -32,6 +32,8 @@ func describeError(code api.ErrorCode) (int, string) {
 		return http.StatusConflict, "This email address is already used by another account."
 	case api.ErrorCodeInvalidCredentials:
 		return http.StatusUnauthorized, "The email or the password is incorrect."
+	case api.ErrorCodeWrongPassword:
+		return http.StatusBadRequest, "The password is incorrect."
 	case api.ErrorCodeUnauthorized:
 		return http.StatusUnauthorized, "You must be logged in."
 	case api.ErrorCodeAccountPending:

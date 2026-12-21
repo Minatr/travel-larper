@@ -21,6 +21,9 @@ var (
 // password
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
+// ErrWrongPassword is returned when the password confirming an action on one's own account is not the account's.
+var ErrWrongPassword = errors.New("wrong password")
+
 // ErrTooManyLoginFailures is returned while an account is blocked after too
 // many failed logins.
 var ErrTooManyLoginFailures = errors.New("too many login failures")

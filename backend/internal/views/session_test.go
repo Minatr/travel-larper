@@ -26,6 +26,18 @@ func TestNewCurrentUser(t *testing.T) {
 	if user.ActivatedAt != nil {
 		t.Fatalf("user activatedAt = %v, want none for an account never approved", *user.ActivatedAt)
 	}
+	if user.Language != nil {
+		t.Fatalf("user language = %q, want none until one is chosen", *user.Language)
+	}
+}
+
+func TestNewCurrentUserShowsTheChosenLanguage(t *testing.T) {
+	french := "fr"
+	user := NewCurrentUser(services.SessionUser{ID: uuid.New(), Status: "active", Role: "user", Language: &french})
+
+	if user.Language == nil || *user.Language != "fr" {
+		t.Fatalf("user language = %v, want fr", user.Language)
+	}
 }
 
 func TestNewCurrentUserShowsWhenTheAccountWasApproved(t *testing.T) {

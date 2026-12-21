@@ -424,7 +424,8 @@
     "loggedOut": "Tu es déconnecté.",
     "account": "Compte : {{name}}",
     "accountInactive": "Compte : {{name}}, {{status}}",
-    "admin": "Administration"
+    "admin": "Administration",
+    "accountDeleted": "Ton compte est supprimé."
   },
   "profile": {
     "backToGlobe": "Globe",
@@ -473,7 +474,20 @@
       "preferences": "Préférences",
       "account": "Compte",
       "email": "E-mail",
-      "soon": "Bientôt : ta photo, ta langue et ton mot de passe."
+      "language": "Langue",
+      "languageFailed": "Ta langue n'a pas pu être enregistrée. Réessaie.",
+      "password": {
+        "title": "Changer le mot de passe",
+        "current": "Mot de passe actuel",
+        "new": "Nouveau mot de passe",
+        "confirm": "Confirmer le nouveau mot de passe",
+        "hint": "Au moins {{min}} caractères. Tes autres appareils seront déconnectés.",
+        "submit": "Enregistrer",
+        "submitting": "Enregistrement…",
+        "changed": "Mot de passe changé. Tes autres appareils sont déconnectés.",
+        "wrongPassword": "Le mot de passe actuel est incorrect.",
+        "cancel": "Annuler"
+      }
     }
   },
   "accountPassport": {
@@ -834,5 +848,20 @@
     "alaska": "Alaska",
     "hawaii": "Hawaï",
     "socotra": "Socotra"
+  },
+  "deleteAccount": {
+    "open": "Supprimer mon compte",
+    "openPending": "Supprimer mon inscription",
+    "title": "Supprimer ton compte ?",
+    "warning": "Ton compte, tes lieux et tes notes seront effacés définitivement. Impossible de revenir en arrière.",
+    "warningPending": "Ton inscription sera effacée. Tu pourras te réinscrire plus tard avec la même adresse.",
+    "password": "Ton mot de passe, pour confirmer",
+    "submit": "Supprimer définitivement",
+    "submitting": "Suppression…",
+    "cancel": "Annuler",
+    "errors": {
+      "wrongPassword": "Le mot de passe est incorrect.",
+      "statusChanged": "Un admin a changé le statut de ton compte entre-temps : recharge la page."
+    }
   }
 }

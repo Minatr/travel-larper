@@ -23,6 +23,7 @@ function renderWith(auth: AuthState) {
         refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
+        accountDeleted: () => {},
       }}
     >
       {children}

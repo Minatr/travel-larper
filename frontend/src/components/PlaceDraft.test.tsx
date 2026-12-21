@@ -59,6 +59,7 @@ function renderWith(auth: AuthState, children: ReactNode, osmInfo?: OsmInfo) {
         refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
+        accountDeleted: () => {},
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>{children}</MemoryRouter>

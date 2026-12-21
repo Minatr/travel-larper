@@ -112,6 +112,70 @@ paths:
           description: The session is verified.
         default:
           $ref: "#/components/responses/Error"
+  /account/preferences:
+    patch:
+      operationId: updatePreferences
+      summary: Change the preferences of the logged-in user; only the fields sent change.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencesUpdate"
+      responses:
+        "200":
+          description: The user, with the preferences saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+  /account/password:
+    put:
+      operationId: changePassword
+      summary: Replace the password of the logged-in user; every other session of the account is closed.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: The password is replaced; this session stays open.
+        default:
+          $ref: "#/components/responses/Error"
+  /account:
+    delete:
+      operationId: deleteAccount
+      summary: >-
+        Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending
+        account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended),
+        and an admin account is deleted on the server only (admin_account_protected).
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletion"
+      responses:
+        "204":
+          description: The account is deleted and the session cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+        default:
+          $ref: "#/components/responses/Error"
   /admin/users:
     get:
       operationId: listAdminAccounts
@@ -764,6 +828,9 @@ components:
             admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
             /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
             account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+            wrong_password (400): the password confirming an action on the account is not the account's. On DELETE
+            /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status
+            changed meanwhile.
           enum:
             - invalid_parameter
             - invalid_body
@@ -773,6 +840,7 @@ components:
             - password_too_long
             - email_taken
             - invalid_credentials
+            - wrong_password
             - unauthorized
             - account_pending
             - account_refused
@@ -1042,6 +1110,32 @@ components:
           type: string
           description: The 6-digit code shown by the authenticator app.
           pattern: "^[0-9]{6}$"
+    Language:
+      type: string
+      description: A language of the interface.
+      enum: [en, fr]
+    PreferencesUpdate:
+      type: object
+      properties:
+        language:
+          $ref: "#/components/schemas/Language"
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          description: Same bounds as RegisterRequest.password.
+          type: string
+          minLength: 8
+          maxLength: 128
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
     LoginRequest:
       type: object
       required: [email, password]
@@ -1499,6 +1593,10 @@ components:
           description: >-
             When an admin first approved the account (its creation for an admin): the "travelling since" of the
             profile. Absent while the account was never approved.
+        language:
+          description: The language chosen in the profile, which wins over the browser's. Absent until one is chosen.
+          allOf:
+            - $ref: "#/components/schemas/Language"
         twoFactor:
           type: string
           description: >-

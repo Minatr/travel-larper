@@ -39,3 +39,21 @@ func (s *AdminCreationService) CreateAdmin(ctx context.Context, email, password 
 	}
 	return id, nil
 }
+
+// AdminRemover deletes an admin and reports false when no admin has this email.
+type AdminRemover interface {
+	RemoveAdmin(ctx context.Context, email string) (bool, error)
+}
+
+// DeleteAdmin deletes the admin with this email for good (make delete-admin), with its sessions and everything it
+// saved. No API route can: an admin account is managed on the server only.
+func DeleteAdmin(ctx context.Context, store AdminRemover, email string) error {
+	removed, err := store.RemoveAdmin(ctx, email)
+	if err != nil {
+		return fmt.Errorf("delete admin: %w", err)
+	}
+	if !removed {
+		return ErrAdminNotFound
+	}
+	return nil
+}

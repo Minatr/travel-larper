@@ -25,11 +25,6 @@ function renderAt(path: string) {
   return router
 }
 
-// The menu of an inactive account (Radix) opens with the keyboard: jsdom has no pointer events.
-async function openMenu(name: string) {
-  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' })
-}
-
 describe('AccountButton', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -72,12 +67,16 @@ describe('AccountButton', () => {
     ['pending', 'Account pending'],
     ['refused', 'Account refused'],
     ['suspended', 'Account suspended'],
-  ] as const)('leads a %s account to its page', async (status, line) => {
+  ] as const)('opens a shorter passport for a %s account, leading to its page', async (status, line) => {
     stubFetch(new Response(null, { status: 204 }), userWith(status))
     const router = renderAt('/')
 
-    await openMenu(`Account: Bob, ${line}`)
-    fireEvent.click(await screen.findByRole('menuitem', { name: line }))
+    fireEvent.click(await screen.findByRole('button', { name: `Account: Bob, ${line}` }))
+    const passport = screen.getByRole('navigation', { name: 'Passport' })
+    // No profile before an admin's approval: none of its sections.
+    expect(within(passport).queryByRole('link', { name: 'My places' })).not.toBeInTheDocument()
+    expect(within(passport).getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    fireEvent.click(within(passport).getByRole('link', { name: line }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/account'))
   })

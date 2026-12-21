@@ -40,8 +40,8 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
-// TwoFactor is empty for a user who is not an admin, and ActivatedAt nil for an account never approved: both are
-// then left out.
+// TwoFactor is empty for a user who is not an admin, ActivatedAt nil for an account never approved and Language nil
+// until the user picks one: each is then left out.
 func NewCurrentUser(user services.SessionUser) api.CurrentUser {
 	view := api.CurrentUser{
 		Id:          user.ID,
@@ -50,6 +50,10 @@ func NewCurrentUser(user services.SessionUser) api.CurrentUser {
 		Status:      api.CurrentUserStatus(user.Status),
 		Role:        api.CurrentUserRole(user.Role),
 		ActivatedAt: user.ActivatedAt,
+	}
+	if user.Language != nil {
+		language := api.Language(*user.Language)
+		view.Language = &language
 	}
 	if user.TwoFactor != "" {
 		state := api.CurrentUserTwoFactor(user.TwoFactor)

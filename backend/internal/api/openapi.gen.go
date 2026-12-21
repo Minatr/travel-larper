@@ -214,6 +214,7 @@ const (
 	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
 	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
 	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
+	ErrorCodeWrongPassword           ErrorCode = "wrong_password"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -277,6 +278,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeUnauthorized:
 		return true
+	case ErrorCodeWrongPassword:
+		return true
 	default:
 		return false
 	}
@@ -336,6 +339,24 @@ func (e HoursStatus) Valid() bool {
 	case HoursStatusMissing:
 		return true
 	case HoursStatusUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Language.
+const (
+	LanguageEn Language = "en"
+	LanguageFr Language = "fr"
+)
+
+// Valid indicates whether the value is a known member of the Language enum.
+func (e Language) Valid() bool {
+	switch e {
+	case LanguageEn:
+		return true
+	case LanguageFr:
 		return true
 	default:
 		return false
@@ -510,6 +531,11 @@ type AccountCounts struct {
 	Pending   int64 `json:"pending"`
 	Refused   int64 `json:"refused"`
 	Suspended int64 `json:"suspended"`
+}
+
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	Password string `json:"password"`
 }
 
 // AccountStatus defines model for AccountStatus.
@@ -703,6 +729,9 @@ type CurrentUser struct {
 	Email       string     `json:"email"`
 	Id          uuid.UUID  `json:"id"`
 
+	// Language The language chosen in the profile, which wins over the browser's. Absent until one is chosen.
+	Language *Language `json:"language,omitempty"`
+
 	// Role An admin uses the app like any user and can also open the admin panel.
 	Role   CurrentUserRole   `json:"role"`
 	Status CurrentUserStatus `json:"status"`
@@ -722,12 +751,12 @@ type CurrentUserTwoFactor string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile.
 type ErrorCode string
 
 // FoundPlace A place found in OpenStreetMap, not saved yet.
@@ -774,6 +803,9 @@ type HoursSeason struct {
 // HoursStatus What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
 type HoursStatus string
 
+// Language A language of the interface.
+type Language string
+
 // LinkedPlace The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there.
 type LinkedPlace struct {
 	Address  *string        `json:"address,omitempty"`
@@ -801,6 +833,14 @@ type OsmInfo struct {
 	PaymentMethods []PaymentMethod `json:"paymentMethods"`
 	Phone          *string         `json:"phone,omitempty"`
 	Website        *string         `json:"website,omitempty"`
+}
+
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword Same bounds as RegisterRequest.password.
+	NewPassword string `json:"newPassword"`
 }
 
 // PaymentMethod A means of payment a place accepts.
@@ -961,6 +1001,12 @@ type PlaceWeek struct {
 	Days Week `json:"days"`
 }
 
+// PreferencesUpdate defines model for PreferencesUpdate.
+type PreferencesUpdate struct {
+	// Language A language of the interface.
+	Language *Language `json:"language,omitempty"`
+}
+
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
 	// DisplayName First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name.
@@ -1104,6 +1150,15 @@ type SearchPlacesParams struct {
 // SearchPlacesParamsLang defines parameters for SearchPlaces.
 type SearchPlacesParamsLang string
 
+// DeleteAccountJSONRequestBody defines body for DeleteAccount for application/json ContentType.
+type DeleteAccountJSONRequestBody = AccountDeletion
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChange
+
+// UpdatePreferencesJSONRequestBody defines body for UpdatePreferences for application/json ContentType.
+type UpdatePreferencesJSONRequestBody = PreferencesUpdate
+
 // UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
 type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
 
@@ -1133,6 +1188,15 @@ type SetPlaceHoursJSONRequestBody = PlaceWeek
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// DeleteAccount Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended), and an admin account is deleted on the server only (admin_account_protected).
+	// (DELETE /account)
+	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Replace the password of the logged-in user; every other session of the account is closed.
+	// (PUT /account/password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// UpdatePreferences Change the preferences of the logged-in user; only the fields sent change.
+	// (PATCH /account/preferences)
+	UpdatePreferences(w http.ResponseWriter, r *http.Request)
 	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
 	// (GET /admin/api-usage)
 	ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams)
@@ -1216,6 +1280,24 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// DeleteAccount Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended), and an admin account is deleted on the server only (admin_account_protected).
+// (DELETE /account)
+func (_ Unimplemented) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangePassword Replace the password of the logged-in user; every other session of the account is closed.
+// (PUT /account/password)
+func (_ Unimplemented) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePreferences Change the preferences of the logged-in user; only the fields sent change.
+// (PATCH /account/preferences)
+func (_ Unimplemented) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
 // (GET /admin/api-usage)
@@ -1381,6 +1463,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// DeleteAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAPIUsage operation middleware
 func (siw *ServerInterfaceWrapper) ListAPIUsage(w http.ResponseWriter, r *http.Request) {
@@ -2316,6 +2440,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/totp/verify", wrapper.VerifyTwoFactorCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/account/preferences", wrapper.UpdatePreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/account/password", wrapper.ChangePassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/account", wrapper.DeleteAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/users", wrapper.ListAdminAccounts)

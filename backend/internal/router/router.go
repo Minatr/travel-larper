@@ -24,6 +24,8 @@ const (
 	registerRoute         = basePath + "/auth/register"
 	loginRoute            = basePath + "/auth/login"
 	twoFactorVerifyRoute  = basePath + "/auth/totp/verify"
+	passwordRoute         = basePath + "/account/password"
+	accountRoute          = basePath + "/account"
 	unblockAccountRoute   = basePath + "/admin/users/{id}/unblock"
 	countryInfoRoute      = basePath + "/countries/{code}"
 	placeSearchRoute      = basePath + "/places/search"
@@ -45,9 +47,10 @@ var publicRoutes = []string{
 	countryInfoRoute,
 }
 
-// anyStatusRoutes need a session but accept any account status, so the app can show an inactive account why it is
-// blocked. Every other route with a session requires an active account.
-var anyStatusRoutes = []string{basePath + "/auth/me"}
+// anyStatusRoutes need a session but accept any account status: the app shows an inactive account why it is blocked,
+// and a pending account may delete itself (the service refuses the refused and suspended ones). Every other route with
+// a session requires an active account.
+var anyStatusRoutes = []string{basePath + "/auth/me", accountRoute}
 
 // adminRoutePrefix is the route of the admin panel and the start of all its other routes: they are all reserved to
 // admins.
@@ -58,6 +61,7 @@ type Controllers struct {
 	*controllers.HealthController
 	*controllers.RegistrationController
 	*controllers.SessionController
+	*controllers.AccountSettingsController
 	*controllers.CountryController
 	*controllers.CountryNoteController
 	*controllers.PlaceController
@@ -135,6 +139,9 @@ func Routes(
 			middleware.RequireSession(publicRoutes, authenticator, options.SecureCookies, logger),
 			middleware.RouteRateLimit(registerRoute, options.RegisterRateLimitPerHour, time.Hour, logger),
 			middleware.RouteRateLimit(loginRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
+			// They check a password too.
+			middleware.RouteRateLimit(passwordRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(accountRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(unblockAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(countryInfoRoute, options.CountryInfoRateLimitPerMinute, time.Minute, logger),

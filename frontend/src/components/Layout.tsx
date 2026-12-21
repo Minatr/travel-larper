@@ -92,7 +92,14 @@ export function Layout() {
   )
 }
 
-// Confirms a login or a logout. Always there, empty when silent: a live region only reads out what changes inside it.
+const NOTICE_TEXT = {
+  signedIn: 'nav.loggedIn',
+  signedOut: 'nav.loggedOut',
+  accountDeleted: 'nav.accountDeleted',
+} as const
+
+// Confirms a login, a logout or a deletion of the account. Always there, empty when silent: a live region only reads
+// out what changes inside it.
 function AuthNoticeNote() {
   const { t } = useTranslation()
   const { notice } = useAuth()
@@ -104,7 +111,7 @@ function AuthNoticeNote() {
     >
       {notice !== null && (
         <span className="tag-appear rounded-md bg-card px-3 py-2 text-card-foreground shadow-lg">
-          {notice === 'signedIn' ? t('nav.loggedIn') : t('nav.loggedOut')}
+          {t(NOTICE_TEXT[notice])}
         </span>
       )}
     </p>

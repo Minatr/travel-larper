@@ -119,6 +119,11 @@ func buildHandler(
 		queries, passwordHasher, loginAttempts, cfg.SessionIdleTimeout, cfg.AdminVerificationDuration,
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
+	// The same counter as the logins: a wrong password in the settings blocks the logins too, and the other way round.
+	accountSettingsService := services.NewAccountSettingsService(queries, passwordHasher, passwordHasher, loginAttempts)
+	accountSettingsController := controllers.NewAccountSettingsController(
+		accountSettingsService, cfg.Production, logger,
+	)
 
 	catalog, err := models.LoadCountryCatalog()
 	if err != nil {
@@ -166,19 +171,20 @@ func buildHandler(
 	overviewController := controllers.NewOverviewController(overviewService, logger)
 
 	handlers := router.Controllers{
-		HealthController:       healthController,
-		RegistrationController: registrationController,
-		SessionController:      sessionController,
-		CountryController:      countryController,
-		CountryNoteController:  countryNoteController,
-		PlaceController:        placeController,
-		PlaceSearchController:  placeSearchController,
-		PlaceLinkController:    placeLinkController,
-		PlaceHoursController:   placeHoursController,
-		TwoFactorController:    twoFactorController,
-		AccountAdminController: accountAdminController,
-		APIUsageController:     apiUsageController,
-		OverviewController:     overviewController,
+		HealthController:          healthController,
+		RegistrationController:    registrationController,
+		SessionController:         sessionController,
+		AccountSettingsController: accountSettingsController,
+		CountryController:         countryController,
+		CountryNoteController:     countryNoteController,
+		PlaceController:           placeController,
+		PlaceSearchController:     placeSearchController,
+		PlaceLinkController:       placeLinkController,
+		PlaceHoursController:      placeHoursController,
+		TwoFactorController:       twoFactorController,
+		AccountAdminController:    accountAdminController,
+		APIUsageController:        apiUsageController,
+		OverviewController:        overviewController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,

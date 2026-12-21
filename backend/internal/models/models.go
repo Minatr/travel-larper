@@ -79,4 +79,5 @@ type User struct {
 	DisplayName     string
 	StatusChangedAt time.Time
 	ActivatedAt     *time.Time
+	Language        *string
 }
