@@ -2,12 +2,18 @@ import { ChevronRight, CircleAlert, Hourglass, MapPinPlus, Star } from 'lucide-r
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { PlaceFilterControls } from '../hooks/usePlaceFilters.ts'
 import type { PlaceSheetControls } from '../hooks/usePlaceSheet.ts'
+import type { PlaceSortControls } from '../hooks/usePlaceSort.ts'
 import type { PlacesState } from '../hooks/usePlaces.ts'
 import { useAuth } from '../hooks/useAuth.ts'
 import { placesToName, shownCategory, usedCategories } from '../lib/placeCategories.ts'
+import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
+import { distanceMeters, formatDistance, sortPlaces, sortsByDistance } from '../lib/placeSort.ts'
 import type { Place } from '../models/place.ts'
+import { PlaceFiltersMenu } from './PlaceFilters.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
+import { PlaceSortMenu, PlaceSortOrigin } from './PlaceSortMenu.tsx'
 import { PlaceSheet } from './PlaceSheet.tsx'
 import { SignInInvite } from './SignInInvite.tsx'
 
@@ -15,20 +21,24 @@ import { SignInInvite } from './SignInInvite.tsx'
 const SUMMARY_NAMED = 3
 
 /**
- * The "Places" tab of the country's panel: the user's places in the country, those to do absolutely first, each
- * opening its sheet; or the selected place's sheet. A visitor is invited to log in; an account not active is told why
- * it cannot keep places.
+ * The "Places" tab of the country's panel: the order and the filters, then the user's places in the country that pass
+ * them, in that order (with their distance when sorted by it), each opening its sheet; or the selected place's sheet.
+ * A visitor is invited to log in; an account not active is told why it cannot keep places.
  */
 export function PlacesTab({
   state,
   sheet,
+  filters,
+  sort,
   onEdit,
 }: {
   state: PlacesState
   sheet: PlaceSheetControls
+  filters: PlaceFilterControls
+  sort: PlaceSortControls
   onEdit: (place: Place) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { state: auth } = useAuth()
 
   if (state.kind === 'loading') {
@@ -67,16 +77,70 @@ export function PlacesTab({
       </div>
     )
   }
+  const shown = filterPlaces(state.places, filters.filters, null, filters.area)
+  // Sorted around a place: from where it stands now, moved or not since.
+  const around = sort.sort === 'nearPlace' ? (state.places.find(({ id }) => id === sort.placeId) ?? null) : null
+  const origin = around ?? (sortsByDistance(sort.sort) ? sort.origin : null)
   return (
-    <ul className="flex flex-col pt-1.5">
-      {placesToName(state.places, state.places.length).map((place) => (
-        <PlaceRow key={place.id} place={place} onOpen={() => sheet.select(place.id)} />
-      ))}
-    </ul>
+    <>
+      {/* Stays at the top while the list scrolls under it. */}
+      <div className="sticky top-0 z-10 bg-card pt-2.5 pb-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-[0.8125rem] text-card-muted-foreground">
+            {filtersActive(filters.filters)
+              ? t('places.filters.count', { count: shown.length, total: state.places.length })
+              : t('places.count', { count: state.places.length })}
+          </span>
+          <PlaceSortMenu controls={sort} places={state.places} around={around}>
+            <PlaceFiltersMenu places={state.places} controls={filters} />
+          </PlaceSortMenu>
+        </div>
+        <PlaceSortOrigin controls={sort} around={around} />
+      </div>
+      {shown.length === 0 ? (
+        <div className="flex flex-col items-center gap-2.5 px-2 pt-5 pb-2 text-center">
+          <p className="text-[0.8125rem] text-card-muted-foreground">{t('places.filters.none')}</p>
+          <button
+            type="button"
+            onClick={filters.clear}
+            className="min-h-9 text-[0.8125rem] font-semibold underline underline-offset-2"
+          >
+            {t('places.filters.clearAll')}
+          </button>
+        </div>
+      ) : (
+        <ul className="flex flex-col pt-1.5">
+          {sortPlaces(shown, sort.sort, origin, i18n.language).map((place) => (
+            <PlaceRow
+              key={place.id}
+              place={place}
+              distance={
+                origin === null || place.id === around?.id
+                  ? null
+                  : formatDistance(distanceMeters(origin, place), i18n.language)
+              }
+              start={place.id === around?.id}
+              onOpen={() => sheet.select(place.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 
-function PlaceRow({ place, onOpen }: { place: Place; onOpen: () => void }) {
+function PlaceRow({
+  place,
+  distance,
+  start,
+  onOpen,
+}: {
+  place: Place
+  distance: string | null
+  /** The place the list is sorted around. */
+  start: boolean
+  onOpen: () => void
+}) {
   const { t } = useTranslation()
   return (
     <li className="border-b border-card-foreground/10 last:border-b-0">
@@ -99,6 +163,14 @@ function PlaceRow({ place, onOpen }: { place: Place; onOpen: () => void }) {
             {place.visited && ` · ${t('places.visited')}`}
           </p>
         </div>
+        {start && (
+          <span className="shrink-0 rounded-full bg-selection px-1.5 text-[0.6875rem] font-semibold text-selection-foreground">
+            {t('places.sort.start')}
+          </span>
+        )}
+        {distance !== null && (
+          <span className="shrink-0 text-xs font-semibold text-card-muted-foreground tabular-nums">{distance}</span>
+        )}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-card-muted-foreground" />
       </button>
     </li>

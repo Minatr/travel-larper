@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleAlert, Hand, Hourglass, MapPin, X } from 'lucide-react'
+import { ArrowRight, Check, CircleAlert, Hand, Hourglass, MapPin, Move, X } from 'lucide-react'
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -258,8 +258,16 @@ export function PinAddressLine({ address }: { address: PinAddress }) {
   )
 }
 
-/** While waiting for a point: where to click, and how to give up. Under the search bar. */
-export function PlacePickingBanner({ onCancel }: { onCancel: () => void }) {
+const PICKING_TEXT = {
+  place: { mouse: 'placeSearch.pickingMouse', touch: 'placeSearch.pickingTouch' },
+  point: { mouse: 'places.sort.pickingMouse', touch: 'places.sort.pickingTouch' },
+} as const
+
+/**
+ * While waiting for a point, for a place or for the nearest places to be counted from (`target`): where to click, and
+ * how to give up. Under the search bar.
+ */
+export function PlacePickingBanner({ target, onCancel }: { target: 'place' | 'point'; onCancel: () => void }) {
   const { t } = useTranslation()
   return (
     <div
@@ -271,7 +279,7 @@ export function PlacePickingBanner({ onCancel }: { onCancel: () => void }) {
       )}
     >
       <Hand aria-hidden className="size-4 shrink-0" />
-      <span className="flex-1">{t(isTouchScreen() ? 'placeSearch.pickingTouch' : 'placeSearch.pickingMouse')}</span>
+      <span className="flex-1">{t(PICKING_TEXT[target][isTouchScreen() ? 'touch' : 'mouse'])}</span>
       <button
         type="button"
         onClick={onCancel}
@@ -279,6 +287,29 @@ export function PlacePickingBanner({ onCancel }: { onCancel: () => void }) {
       >
         {t('placeDraft.cancel')}
       </button>
+    </div>
+  )
+}
+
+/**
+ * On a phone, once the point the nearest places are counted from is picked: it can be dragged into place, and the
+ * list waits for it. Where the picking banner was.
+ */
+export function PointAdjustBanner({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      className={cn(
+        PAPER_CARD,
+        'absolute inset-x-2.5 top-[calc(4.5rem+env(safe-area-inset-top,0px))] z-20 flex items-center gap-2.5 py-1.5 pr-1.5 text-sm font-semibold',
+      )}
+    >
+      <Move aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{t('places.sort.adjust')}</span>
+      <Button className="min-h-10" onClick={onDone}>
+        {t('places.sort.showPlaces')}
+      </Button>
     </div>
   )
 }

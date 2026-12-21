@@ -6,9 +6,15 @@ import type { FoundPlace, Place } from '../models/place.ts'
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
-import { FlashMessage, PlacePickingBanner, PlacePositionCard } from '../components/PlaceDraftCards.tsx'
+import {
+  FlashMessage,
+  PlacePickingBanner,
+  PlacePositionCard,
+  PointAdjustBanner,
+} from '../components/PlaceDraftCards.tsx'
 import { PlaceSearchBar } from '../components/PlaceSearchBar.tsx'
 import { PlaceDraftPanel } from '../components/PlaceDraftPanel.tsx'
+import { PlaceFiltersTag } from '../components/PlaceFilters.tsx'
 import { PageContainer } from '../components/PageContainer.tsx'
 import { TerritoryInsets, TerritoryPassList } from '../components/TerritoryInsets.tsx'
 import { useCountry } from '../hooks/useCountry.ts'
@@ -19,7 +25,9 @@ import { countryAt, useCountryBorders, usePlaceArea } from '../hooks/usePlaceAre
 import { usePlaceName } from '../hooks/usePlaceName.ts'
 import { usePlaceDraft } from '../hooks/usePlaceDraft.ts'
 import type { PlaceFocus } from '../hooks/usePlaceFocus.ts'
+import { usePlaceFilters } from '../hooks/usePlaceFilters.ts'
 import { usePlaces } from '../hooks/usePlaces.ts'
+import { usePlaceSort } from '../hooks/usePlaceSort.ts'
 import { usePlaceSheet } from '../hooks/usePlaceSheet.ts'
 import { useReveal } from '../hooks/useReveal.ts'
 import { hasMap } from '../lib/countryCode.ts'
@@ -30,6 +38,9 @@ import type { Camera } from '../lib/mercatorCamera.ts'
 import { placedDraft, type Position } from '../lib/placeDraft.ts'
 import { areaOf } from '../lib/placeSearch.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
+import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
+import { isPhoneWidth } from '../lib/screen.ts'
+import { AROUND_ZOOM } from '../lib/placePins.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 // A country opened for a place: once its map is in, the place found there, or the position of the pin brought along.
@@ -45,6 +56,9 @@ type CountryPageProps = CountryTransition & {
   alone: boolean
 }
 
+// Between the distant territories' drawer and the filters' tag above it, on a computer.
+const FILTERS_TAG_GAP_PX = 12
+
 /**
  * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
  * above the globe, invisible until the map is ready (only its dark ground when opened from its URL, without a globe
@@ -57,6 +71,12 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const country = useCountry(code)
   const placesControls = usePlaces(code.toUpperCase())
   const places = placesControls.state
+  const filters = usePlaceFilters(code.toUpperCase())
+  const sort = usePlaceSort(code.toUpperCase())
+  // Sorted around a place since deleted: back to the order remembered.
+  if (sort.sort === 'nearPlace' && places.kind === 'ready' && !places.places.some(({ id }) => id === sort.placeId)) {
+    sort.clear()
+  }
   const [flash, showFlash] = useFlashMessage()
   const sheet = usePlaceSheet(
     code.toUpperCase(),
@@ -111,6 +131,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
       sheet.close()
     }
   }
+  // Picking the point the nearest places are counted from, then adjusting it on a phone, its drawer folded; given up
+  // if a place is added meanwhile.
+  const pickingPoint = sort.status === 'picking' && draft.draft === null
+  const placingPoint = (pickingPoint || sort.status === 'adjusting') && draft.draft === null
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
   const [searching, setSearching] = useState(false)
@@ -147,21 +171,21 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     setView(currentView)
   }
   // Glides the map to `position`, in a distant territory if need be, which then opens; in one flight (`fly`) in a
-  // country just opened for it.
-  const glideTo = (position: Position, fly = false) => {
+  // country just opened for it; at `zoom` rather than among the place's streets.
+  const glideTo = (position: Position, { fly = false, zoom }: { fly?: boolean; zoom?: number } = {}) => {
     const parts = currentMap?.insets.map((entry) => ({ id: entry.inset.id, bounds: insetArea(entry.inset) })) ?? []
     // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
     const area = areaOf(parts, position)
     if (area !== (inset?.id ?? null)) {
       void navigate({ search: area === null ? '' : `?territory=${area}` })
     }
-    setFocus({ position, area, key: Date.now(), fly })
+    setFocus({ position, area, key: Date.now(), fly, zoom })
   }
   // A new place found online: the map glides to it, and its pin appears there. An address found is no name: the form
   // asks for one, the address kept under the pin.
   const chooseFound = (found: FoundPlace, fly = false) => {
     const position = { longitude: found.longitude, latitude: found.latitude }
-    glideTo(position, fly)
+    glideTo(position, { fly })
     sheet.close()
     draft.startFound(position, found.isAddress === true ? '' : found.name, found.category ?? null, found.osmRef)
   }
@@ -171,7 +195,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const arrivedRef = useRef<Arrival | null>(null)
   const arrive = useEffectEvent(({ found, position }: Arrival) => {
     if (found === null) {
-      glideTo(position, true)
+      glideTo(position, { fly: true })
     } else {
       chooseFound(found, true)
     }
@@ -279,6 +303,14 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     setFocus({ position: place, area, key: Date.now() })
     sheet.select(place.id)
   }
+  // Sorted around a place: the map shows it and its neighborhood.
+  const sortAround = (placeId: string) => {
+    sort.around(placeId)
+    const place = places.kind === 'ready' ? places.places.find(({ id }) => id === placeId) : undefined
+    if (place !== undefined) {
+      glideTo(place, { zoom: AROUND_ZOOM })
+    }
+  }
 
   // Opened from the list: the map glides to it too.
   const openPlace = (id: string) => {
@@ -301,6 +333,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
           mainBounds: map.bounds,
         }
 
+  // The pins left by the filters; the selected place's always.
+  const shownPlaces =
+    places.kind === 'ready' ? filterPlaces(places.places, filters.filters, sheet.selected?.id ?? null) : null
+
   // Built once the globe has landed: built during the flight, the map and the panel took the frames of its animation.
   const built = !flying
   return (
@@ -315,7 +351,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               onReady={onMapReady}
               onFailed={onMapFailed}
               onMove={onMove}
-              places={places.kind === 'ready' ? places.places : null}
+              places={shownPlaces}
               draft={placeDraft}
               askNeighbor={askNeighbor}
               onOpenNeighbor={openNeighbor}
@@ -323,6 +359,15 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               selectedId={sheet.selected?.id ?? null}
               onSelectPlace={selectPlace}
               area={inset?.id ?? null}
+              origin={{
+                position: sort.sort === 'nearPoint' ? sort.origin : null,
+                picking: pickingPoint,
+                // On a phone, the list waits for the point to be adjusted, the drawer folded out of its way.
+                onPick: (position) => sort.placePoint(position, isPhoneWidth()),
+                onMove: sort.movePoint,
+              }}
+              // On a computer only: on a phone, the drawer leaves too little of the map in sight.
+              onVisibleArea={filters.filters.visibleOnly && !isPhoneWidth() ? filters.setArea : undefined}
             />
             {/* Kept while a place is added, only hidden: its tab and its scroll come back as they were. */}
             <div hidden={adding !== null}>
@@ -331,6 +376,9 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 code={code}
                 title={title}
                 places={places}
+                filters={filters}
+                sort={{ ...sort, around: sortAround }}
+                placingPoint={placingPoint}
                 reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
                 searching={searching}
                 sheet={{ ...sheet, select: openPlace }}
@@ -355,7 +403,21 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 onOpenChange={onSearchOpen}
               />
             )}
-            {draft.draft?.step === 'picking' && <PlacePickingBanner onCancel={draft.cancel} />}
+            {draft.draft?.step === 'picking' && <PlacePickingBanner target="place" onCancel={draft.cancel} />}
+            {pickingPoint && <PlacePickingBanner target="point" onCancel={sort.cancelPicking} />}
+            {sort.status === 'adjusting' && draft.draft === null && <PointAdjustBanner onDone={sort.doneAdjusting} />}
+            {adding === null &&
+              draft.draft?.step !== 'picking' &&
+              !placingPoint &&
+              places.kind === 'ready' &&
+              filtersActive(filters.filters) && (
+                <PlaceFiltersTag
+                  shown={filterPlaces(places.places, filters.filters, null, filters.area).length}
+                  total={places.places.length}
+                  liftPx={map.insets.length === 0 ? 0 : insetsHeight + FILTERS_TAG_GAP_PX}
+                  onClear={filters.clear}
+                />
+              )}
             {adding !== null && (
               <PlaceDraftPanel
                 country={code.toUpperCase()}

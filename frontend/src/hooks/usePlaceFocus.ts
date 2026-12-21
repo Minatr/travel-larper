@@ -8,9 +8,9 @@ import { placeOffset } from './useDraftCamera.ts'
 
 /**
  * A place to show on the map, chosen in the search bar: `key` tells a new choice from the same place chosen again.
- * `fly`: in a country just opened for it (TL-89), the map flies there in one move.
+ * `fly`: in a country just opened for it (TL-89), the map flies there in one move. `zoom`: another than PLACE_ZOOM.
  */
-export type PlaceFocus = { position: Position; area: string | null; key: number; fly?: boolean }
+export type PlaceFocus = { position: Position; area: string | null; key: number; fly?: boolean; zoom?: number }
 
 /**
  * Glides `map` to the place of `focus`, among its streets (PLACE_ZOOM, from further out or closer in), in the middle
@@ -32,7 +32,7 @@ export function usePlaceFocus(map: MapLibreMap | null, focus: PlaceFocus | null,
       map.stop()
       map.flyTo({
         center,
-        zoom: PLACE_ZOOM,
+        zoom: focus.zoom ?? PLACE_ZOOM,
         offset: placeOffset(map.getContainer()),
         speed: GLIDE_SPEED,
         curve: GLIDE_CURVE,
@@ -43,7 +43,7 @@ export function usePlaceFocus(map: MapLibreMap | null, focus: PlaceFocus | null,
       map.easeTo({
         center,
         // Always the same: the place among its streets, even from closer in.
-        zoom: PLACE_ZOOM,
+        zoom: focus.zoom ?? PLACE_ZOOM,
         offset: placeOffset(map.getContainer()),
       })
     // Still gliding to the territory: its limits are set on arrival, and would stop the map on its way to the place.

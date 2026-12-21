@@ -4,9 +4,9 @@ import { type MapLibreMap, MapLibreMarker } from '../lib/maplibre.ts'
 import type { Position } from '../lib/placeDraft.ts'
 
 /**
- * The pin of a place being added, on `map` at `position` (none when null), dragged while `draggable`; `onMove` gets
- * where it is dropped. Unlike the other pins, an HTML element: MapLibre lets a marker be dragged, with a mouse or a
- * finger. Returns that element, for its look to be drawn into it.
+ * The pin of a place being added, or the point the nearest places are counted from, on `map` at `position` (none when
+ * null), dragged while `draggable`; `onMove` gets where it is dropped. Unlike the other pins, an HTML element:
+ * MapLibre lets a marker be dragged, with a mouse or a finger. Returns that element, for its look to be drawn into it.
  */
 export function useDraftMarker(
   map: MapLibreMap | null,
