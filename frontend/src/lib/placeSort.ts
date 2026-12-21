@@ -3,15 +3,18 @@ import { placesToName } from './placeCategories.ts'
 import type { Position } from './placeDraft.ts'
 import type { Place } from '../models/place.ts'
 
-/** The orders of the list of places: as added with the ones to do absolutely first, by name, or nearest first. */
-export const PLACE_SORTS = ['default', 'name', 'nearMe', 'nearPoint'] as const
+/**
+ * The orders of the list of places: as added with the ones to do absolutely first, by name, or nearest first to the
+ * user, to a point chosen on the map or to one of the places.
+ */
+export const PLACE_SORTS = ['default', 'name', 'nearMe', 'nearPoint', 'nearPlace'] as const
 
-/** An order of the list of places: nearest to the user's position, or to a point chosen on the map. */
+/** An order of the list of places. */
 export type PlaceSort = (typeof PLACE_SORTS)[number]
 
 /** Whether `sort` orders by distance, from a point that has to be known first. */
 export function sortsByDistance(sort: PlaceSort): boolean {
-  return sort === 'nearMe' || sort === 'nearPoint'
+  return sort === 'nearMe' || sort === 'nearPoint' || sort === 'nearPlace'
 }
 
 /**

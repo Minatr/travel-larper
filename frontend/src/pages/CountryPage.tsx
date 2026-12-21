@@ -40,6 +40,7 @@ import { areaOf } from '../lib/placeSearch.ts'
 import { findInset, insetArea } from '../lib/territories.ts'
 import { filterPlaces, filtersActive } from '../lib/placeFilters.ts'
 import { isPhoneWidth } from '../lib/screen.ts'
+import { AROUND_ZOOM } from '../lib/placePins.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
 // A country opened for a place: once its map is in, the place found there, or the position of the pin brought along.
@@ -72,6 +73,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const places = placesControls.state
   const filters = usePlaceFilters(code.toUpperCase())
   const sort = usePlaceSort(code.toUpperCase())
+  // Sorted around a place since deleted: back to the order remembered.
+  if (sort.sort === 'nearPlace' && places.kind === 'ready' && !places.places.some(({ id }) => id === sort.placeId)) {
+    sort.clear()
+  }
   const [flash, showFlash] = useFlashMessage()
   const sheet = usePlaceSheet(
     code.toUpperCase(),
@@ -166,21 +171,21 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     setView(currentView)
   }
   // Glides the map to `position`, in a distant territory if need be, which then opens; in one flight (`fly`) in a
-  // country just opened for it.
-  const glideTo = (position: Position, fly = false) => {
+  // country just opened for it; at `zoom` rather than among the place's streets.
+  const glideTo = (position: Position, { fly = false, zoom }: { fly?: boolean; zoom?: number } = {}) => {
     const parts = currentMap?.insets.map((entry) => ({ id: entry.inset.id, bounds: insetArea(entry.inset) })) ?? []
     // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
     const area = areaOf(parts, position)
     if (area !== (inset?.id ?? null)) {
       void navigate({ search: area === null ? '' : `?territory=${area}` })
     }
-    setFocus({ position, area, key: Date.now(), fly })
+    setFocus({ position, area, key: Date.now(), fly, zoom })
   }
   // A new place found online: the map glides to it, and its pin appears there. An address found is no name: the form
   // asks for one, the address kept under the pin.
   const chooseFound = (found: FoundPlace, fly = false) => {
     const position = { longitude: found.longitude, latitude: found.latitude }
-    glideTo(position, fly)
+    glideTo(position, { fly })
     sheet.close()
     draft.startFound(position, found.isAddress === true ? '' : found.name, found.category ?? null, found.osmRef)
   }
@@ -190,7 +195,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   const arrivedRef = useRef<Arrival | null>(null)
   const arrive = useEffectEvent(({ found, position }: Arrival) => {
     if (found === null) {
-      glideTo(position, true)
+      glideTo(position, { fly: true })
     } else {
       chooseFound(found, true)
     }
@@ -298,6 +303,14 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     setFocus({ position: place, area, key: Date.now() })
     sheet.select(place.id)
   }
+  // Sorted around a place: the map shows it and its neighborhood.
+  const sortAround = (placeId: string) => {
+    sort.around(placeId)
+    const place = places.kind === 'ready' ? places.places.find(({ id }) => id === placeId) : undefined
+    if (place !== undefined) {
+      glideTo(place, { zoom: AROUND_ZOOM })
+    }
+  }
 
   // Opened from the list: the map glides to it too.
   const openPlace = (id: string) => {
@@ -362,7 +375,7 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 title={title}
                 places={places}
                 filters={filters}
-                sort={sort}
+                sort={{ ...sort, around: sortAround }}
                 placingPoint={placingPoint}
                 reservedBottom={map.insets.length === 0 ? 0 : insetsHeight}
                 searching={searching}

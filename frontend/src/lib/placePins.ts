@@ -12,6 +12,9 @@ export type PinProperties = { id: string; image: string; order: number }
 /** Zoom a place is shown at, when chosen or being placed: its neighborhood, the streets around readable. */
 export const PLACE_ZOOM = 15
 
+/** Zoom to show a place the list is sorted around at: the place, and its town and surroundings, some 20 km around. */
+export const AROUND_ZOOM = 11
+
 /** Zooms closer than this apart count as the same, in levels: an animation rarely ends exactly on its target. */
 const SAME_ZOOM_LEVELS = 0.05
 

@@ -19,8 +19,10 @@ export type OriginStatus = 'idle' | 'locating' | 'unavailable' | 'picking' | 'ad
 /** The order of a country's places, from {@link usePlaceSort}. */
 export type PlaceSortControls = {
   sort: PlaceSort
-  /** Where the distances are counted from, once known. */
+  /** Where the distances are counted from, once known; a place's own position, sorted around it. */
   origin: Position | null
+  /** The place the list is sorted around, chosen from its sheet. */
+  placeId: string | null
   status: OriginStatus
   /** Orders by `sort`: the nearest to the user asks for their position, the nearest to a point waits for one. */
   choose: (sort: PlaceSort) => void
@@ -34,9 +36,19 @@ export type PlaceSortControls = {
   pickPoint: () => void
   /** Gives up picking a point. */
   cancelPicking: () => void
+  /** Sorts around the place `placeId`. */
+  around: (placeId: string) => void
+  /** Back to the order remembered, by name or the default one. */
+  clear: () => void
 }
 
-type SortState = { country: string; sort: PlaceSort; origin: Position | null; status: OriginStatus }
+type SortState = {
+  country: string
+  sort: PlaceSort
+  origin: Position | null
+  placeId: string | null
+  status: OriginStatus
+}
 
 /**
  * The order of the places of `country`: by name or as added is remembered on this browser; the nearest ones are
@@ -53,7 +65,7 @@ export function usePlaceSort(country: string): PlaceSortControls {
     const stillWanted = (previous: SortState) => previous.country === country && previous.status === 'locating'
     const unavailable = () =>
       setState((previous) =>
-        stillWanted(previous) ? { ...previous, sort: 'nearMe', status: 'unavailable' } : previous,
+        stillWanted(previous) ? { ...previous, sort: 'nearMe', placeId: null, status: 'unavailable' } : previous,
       )
     if (!('geolocation' in navigator)) {
       unavailable()
@@ -66,6 +78,7 @@ export function usePlaceSort(country: string): PlaceSortControls {
             ? {
                 ...previous,
                 sort: 'nearMe',
+                placeId: null,
                 origin: { latitude: coords.latitude, longitude: coords.longitude },
                 status: 'idle',
               }
@@ -79,6 +92,7 @@ export function usePlaceSort(country: string): PlaceSortControls {
   return {
     sort: current.sort,
     origin: current.origin,
+    placeId: current.placeId,
     status: current.status,
     choose: (sort) => {
       if (sort === 'nearMe') {
@@ -87,20 +101,22 @@ export function usePlaceSort(country: string): PlaceSortControls {
         set({ status: 'picking' })
       } else {
         storeSort(sort)
-        set({ sort, origin: null, status: 'idle' })
+        set({ sort, origin: null, placeId: null, status: 'idle' })
       }
     },
     placePoint: (position, adjust) =>
-      set({ sort: 'nearPoint', origin: position, status: adjust ? 'adjusting' : 'idle' }),
+      set({ sort: 'nearPoint', origin: position, placeId: null, status: adjust ? 'adjusting' : 'idle' }),
     movePoint: (position) => set({ origin: position }),
     doneAdjusting: () => set({ status: 'idle' }),
     pickPoint: () => set({ status: 'picking' }),
     cancelPicking: () => set({ status: current.sort === 'nearMe' && current.origin === null ? 'unavailable' : 'idle' }),
+    around: (placeId) => set({ sort: 'nearPlace', origin: null, placeId, status: 'idle' }),
+    clear: () => setState(fresh(country)),
   }
 }
 
 function fresh(country: string): SortState {
-  return { country, sort: storedSort(), origin: null, status: 'idle' }
+  return { country, sort: storedSort(), origin: null, placeId: null, status: 'idle' }
 }
 
 // localStorage can be missing or refuse access (private browsing, blocked storage): then the default applies.

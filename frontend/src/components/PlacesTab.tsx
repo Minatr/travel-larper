@@ -78,7 +78,9 @@ export function PlacesTab({
     )
   }
   const shown = filterPlaces(state.places, filters.filters, null)
-  const origin = sortsByDistance(sort.sort) ? sort.origin : null
+  // Sorted around a place: from where it stands now, moved or not since.
+  const around = sort.sort === 'nearPlace' ? (state.places.find(({ id }) => id === sort.placeId) ?? null) : null
+  const origin = around ?? (sortsByDistance(sort.sort) ? sort.origin : null)
   return (
     <>
       {/* Stays at the top while the list scrolls under it. */}
@@ -89,11 +91,11 @@ export function PlacesTab({
               ? t('places.filters.count', { count: shown.length, total: state.places.length })
               : t('places.count', { count: state.places.length })}
           </span>
-          <PlaceSortMenu controls={sort}>
+          <PlaceSortMenu controls={sort} places={state.places} around={around}>
             <PlaceFiltersMenu places={state.places} controls={filters} />
           </PlaceSortMenu>
         </div>
-        <PlaceSortOrigin controls={sort} />
+        <PlaceSortOrigin controls={sort} around={around} />
       </div>
       {shown.length === 0 ? (
         <div className="flex flex-col items-center gap-2.5 px-2 pt-5 pb-2 text-center">
@@ -112,7 +114,12 @@ export function PlacesTab({
             <PlaceRow
               key={place.id}
               place={place}
-              distance={origin === null ? null : formatDistance(distanceMeters(origin, place), i18n.language)}
+              distance={
+                origin === null || place.id === around?.id
+                  ? null
+                  : formatDistance(distanceMeters(origin, place), i18n.language)
+              }
+              start={place.id === around?.id}
               onOpen={() => sheet.select(place.id)}
             />
           ))}
@@ -122,7 +129,18 @@ export function PlacesTab({
   )
 }
 
-function PlaceRow({ place, distance, onOpen }: { place: Place; distance: string | null; onOpen: () => void }) {
+function PlaceRow({
+  place,
+  distance,
+  start,
+  onOpen,
+}: {
+  place: Place
+  distance: string | null
+  /** The place the list is sorted around. */
+  start: boolean
+  onOpen: () => void
+}) {
   const { t } = useTranslation()
   return (
     <li className="border-b border-card-foreground/10 last:border-b-0">
@@ -145,6 +163,11 @@ function PlaceRow({ place, distance, onOpen }: { place: Place; distance: string 
             {place.visited && ` · ${t('places.visited')}`}
           </p>
         </div>
+        {start && (
+          <span className="shrink-0 rounded-full bg-selection px-1.5 text-[0.6875rem] font-semibold text-selection-foreground">
+            {t('places.sort.start')}
+          </span>
+        )}
         {distance !== null && (
           <span className="shrink-0 text-xs font-semibold text-card-muted-foreground tabular-nums">{distance}</span>
         )}

@@ -141,7 +141,8 @@
         "default": "Default",
         "name": "By name",
         "nearMe": "Nearest to me",
-        "nearPoint": "Nearest to a point…"
+        "nearPoint": "Nearest to a point",
+        "nearPlace": "Nearest to a place"
       },
       "locating": "Looking for your position…",
       "unavailable": "Your position is unavailable.",
@@ -154,7 +155,15 @@
       "pickingTouch": "Tap the map to choose the point",
       "title": "Sort by",
       "adjust": "Drag the marker to adjust it",
-      "showPlaces": "Show the places"
+      "showPlaces": "Show the places",
+      "start": "start",
+      "around": "Around {{name}}",
+      "clear": "Clear",
+      "pickPlace": "Around which place?",
+      "back": "Back",
+      "searchPlaceholder": "Search a place",
+      "searchLabel": "Search among your places",
+      "noPlaceFound": "No place by that name."
     }
   },
   "placeDraft": {

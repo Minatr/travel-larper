@@ -89,6 +89,17 @@ describe('usePlaceSort', () => {
     expect(result.current).toMatchObject({ sort: 'default', origin: null, status: 'idle' })
   })
 
+  it('sorts around a place, then back to the order remembered', () => {
+    const { result } = renderHook(() => usePlaceSort('FR'))
+    act(() => result.current.choose('name'))
+
+    act(() => result.current.around('louvre'))
+    expect(result.current).toMatchObject({ sort: 'nearPlace', placeId: 'louvre' })
+    act(() => result.current.clear())
+
+    expect(result.current).toMatchObject({ sort: 'name', placeId: null, origin: null })
+  })
+
   it('forgets the point and the nearest order in another country, not remembered', () => {
     const { result, rerender } = renderHook(({ country }) => usePlaceSort(country), {
       initialProps: { country: 'FR' },

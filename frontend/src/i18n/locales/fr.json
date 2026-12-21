@@ -141,7 +141,8 @@
         "default": "Par défaut",
         "name": "Par nom",
         "nearMe": "Les plus proches de moi",
-        "nearPoint": "Les plus proches d'un point…"
+        "nearPoint": "Les plus proches d'un point",
+        "nearPlace": "Les plus proches d'un lieu"
       },
       "locating": "Recherche de ta position…",
       "unavailable": "Ta position est indisponible.",
@@ -154,7 +155,15 @@
       "pickingTouch": "Touche la carte pour choisir le point",
       "title": "Trier par",
       "adjust": "Fais glisser le repère pour l'ajuster",
-      "showPlaces": "Voir les lieux"
+      "showPlaces": "Voir les lieux",
+      "start": "départ",
+      "around": "Autour : {{name}}",
+      "clear": "Effacer",
+      "pickPlace": "Autour de quel lieu ?",
+      "back": "Retour",
+      "searchPlaceholder": "Rechercher un lieu",
+      "searchLabel": "Rechercher parmi tes lieux",
+      "noPlaceFound": "Aucun lieu de ce nom."
     }
   },
   "placeDraft": {

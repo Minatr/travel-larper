@@ -34,10 +34,11 @@ function filterControls(filters: PlaceFilters): PlaceFilterControls {
   return { filters, toggleCategory: vi.fn(), toggleMustDo: vi.fn(), toggleHideVisited: vi.fn(), clear: vi.fn() }
 }
 
-function sortControls(sort: PlaceSort, origin: Position | null = null): PlaceSortControls {
+function sortControls(sort: PlaceSort, origin: Position | null = null, placeId: string | null = null) {
   return {
     sort,
     origin,
+    placeId,
     status: 'idle',
     choose: vi.fn(),
     placePoint: vi.fn(),
@@ -45,7 +46,9 @@ function sortControls(sort: PlaceSort, origin: Position | null = null): PlaceSor
     doneAdjusting: vi.fn(),
     pickPoint: vi.fn(),
     cancelPicking: vi.fn(),
-  }
+    around: vi.fn(),
+    clear: vi.fn(),
+  } satisfies PlaceSortControls
 }
 
 function renderPanel(
@@ -548,5 +551,52 @@ describe('CountryInfoPanel', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Show the place' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('sorts around a place chosen in the menu', async () => {
+    stubNotes()
+    const places = [place('Orsay'), place('Louvre')]
+    const sort = sortControls('default')
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filterControls(NO_FILTERS), sort)
+    await screen.findByText('A country.')
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 2' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort, now Default' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Nearest to a place' }))
+    const choices = screen.getByRole('radiogroup', { name: 'Around which place?' })
+    expect(
+      within(choices)
+        .getAllByRole('radio')
+        .map((choice) => choice.textContent),
+    ).toEqual(['Louvre', 'Orsay'])
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search among your places' }), {
+      target: { value: 'louv' },
+    })
+    expect(
+      within(choices)
+        .getAllByRole('radio')
+        .map((choice) => choice.textContent),
+    ).toEqual(['Louvre'])
+    fireEvent.click(within(choices).getByRole('radio', { name: 'Louvre' }))
+
+    expect(sort.around).toHaveBeenCalledWith('id-Louvre')
+  })
+
+  it('lists the place sorted around first, as the start, and offers to clear it', async () => {
+    stubNotes()
+    const places = [place('Far', { latitude: 48.9 }), place('Louvre'), place('Near', { latitude: 48.8605 })]
+    const sort = sortControls('nearPlace', null, 'id-Louvre')
+    renderPanel(null, userWith('active'), { kind: 'ready', places }, sheetWith(null), filterControls(NO_FILTERS), sort)
+    await screen.findByText('A country.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Places 3' }))
+    const rows = screen.getAllByRole('listitem')
+    expect(rows.map((row) => row.querySelector('.truncate')?.textContent)).toEqual(['Louvre', 'Near', 'Far'])
+    expect(within(rows[0]).getByText('start')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('60 m')).toBeInTheDocument()
+    expect(screen.getByText(/Around Louvre/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+    expect(sort.clear).toHaveBeenCalled()
   })
 })
