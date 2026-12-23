@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type AccountsState, useAccounts } from '../hooks/useAccounts.ts'
 import { useScrollEdges } from '../hooks/useScrollEdges.ts'
-import { actionErrorKey, availableActions } from '../lib/accountActions.ts'
+import { availableActions } from '../lib/accountActions.ts'
 import { cn } from '../lib/utils.ts'
 import {
   ACCOUNT_SEARCH_MAX_LENGTH,
@@ -13,7 +13,6 @@ import {
   type AccountStatus,
   type AdminAccount,
 } from '../models/admin.ts'
-import type { ApiErrorCode } from '../models/error.ts'
 import { AccountActionDialog, type PendingAction } from './AccountActionDialog.tsx'
 import { LedgerStamp } from './LedgerStamp.tsx'
 import { Button } from './ui/button.tsx'
@@ -37,23 +36,8 @@ export function AccountManager({ ownId, initialFilter }: { ownId: string; initia
   const { t } = useTranslation()
   const { filter, setFilter, search, setSearch, state, updating, loadMore, apply } = useAccounts(initialFilter)
   const [pending, setPending] = useState<PendingAction | null>(null)
-  const [approveError, setApproveError] = useState<ApiErrorCode | 'unreachable' | null>(null)
-
-  // Approving gives access and is easy to undo by suspending: no confirmation.
-  async function act(account: AdminAccount, action: AccountAction) {
-    if (action !== 'approve') {
-      setPending({ account, action })
-      return
-    }
-    setApproveError(null)
-    try {
-      const result = await apply(account, action)
-      setApproveError(result.ok ? null : result.code)
-    } catch (error: unknown) {
-      console.error('approve account failed', error)
-      setApproveError('unreachable')
-    }
-  }
+  // Every action asks first: a confirmation to take an access away, the two-factor code to give one.
+  const act = (account: AdminAccount, action: AccountAction) => setPending({ account, action })
 
   // The panel's height, of which only the list scrolls: the tabs, the search, the column titles and the heading of the
   // group in view stay put.
@@ -80,11 +64,6 @@ export function AccountManager({ ownId, initialFilter }: { ownId: string; initia
             updating && 'pointer-events-none opacity-50',
           )}
         >
-          {approveError && (
-            <p role="alert" className="pt-3 text-sm text-destructive">
-              {t(actionErrorKey(approveError))}
-            </p>
-          )}
           <Ledger state={state} filter={filter} searching={search.trim() !== ''} ownId={ownId} onAction={act} />
           {state.kind === 'ready' && state.nextCursor && (
             <Button
@@ -184,7 +163,7 @@ function Ledger({
   filter: AccountStatus | null
   searching: boolean
   ownId: string
-  onAction: (account: AdminAccount, action: AccountAction) => Promise<void>
+  onAction: (account: AdminAccount, action: AccountAction) => void
 }) {
   const { t } = useTranslation()
 
@@ -229,7 +208,7 @@ function Ledger({
                   account={account}
                   actions={availableActions(account, ownId)}
                   own={account.id === ownId}
-                  onAction={(action) => void onAction(account, action)}
+                  onAction={(action) => onAction(account, action)}
                 />
               </Fragment>
             ))}

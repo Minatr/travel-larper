@@ -229,10 +229,30 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Admins only. Approve, refuse or suspend an account.
-         * @description Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the sessions of the account.
+         * Admins only. Refuse or suspend an account.
+         * @description Allowed: pending to refused (refuse), active to suspended (suspend). Approving and unblocking give an access: they have their own routes, which ask for the admin's two-factor code. No action applies to an admin account nor to one's own account. Refusing or suspending closes the sessions of the account.
          */
         patch: operations["updateAdminAccount"];
+        trace?: never;
+    };
+    "/admin/users/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admins only. Approve a pending account, with the two-factor code of the admin.
+         * @description A route of its own so that it has the per-IP limit of the routes that check a code. Not on an admin account nor on one's own account. No longer pending: invalid_status_transition (409).
+         */
+        post: operations["approveAdminAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/users/{id}/unblock": {
@@ -707,8 +727,11 @@ export interface components {
             nextCursor?: string;
         };
         UpdateAccountStatusRequest: {
-            /** @enum {string} */
-            status: "active" | "refused" | "suspended";
+            /**
+             * @description Approving goes through /admin/users/{id}/approve, with a two-factor code.
+             * @enum {string}
+             */
+            status: "refused" | "suspended";
         };
         TwoFactorCode: {
             /** @description The 6-digit code shown by the authenticator app. */
@@ -1356,6 +1379,33 @@ export interface operations {
         };
         responses: {
             /** @description The account with its new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description The account, now active. */
             200: {
                 headers: {
                     [name: string]: unknown;

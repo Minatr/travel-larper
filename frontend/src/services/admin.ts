@@ -36,9 +36,14 @@ export async function listAccounts(
   return { ok: false, code: await readErrorCode(response) }
 }
 
-/** Calls PATCH /api/admin/users/{id} to approve, refuse or suspend an account. */
+/** Calls PATCH /api/admin/users/{id} to refuse or suspend an account. */
 export async function changeAccountStatus(id: string, status: AccountStatusChange): Promise<AccountChangeResult> {
   return sendAccountChange(`${ACCOUNTS_URL}/${encodeURIComponent(id)}`, 'PATCH', { status })
+}
+
+/** Calls POST /api/admin/users/{id}/approve with the two-factor code of the admin. */
+export async function approveAccount(id: string, code: string): Promise<AccountChangeResult> {
+  return sendAccountChange(`${ACCOUNTS_URL}/${encodeURIComponent(id)}/approve`, 'POST', { code })
 }
 
 /** Calls POST /api/admin/users/{id}/unblock with the two-factor code of the admin. */

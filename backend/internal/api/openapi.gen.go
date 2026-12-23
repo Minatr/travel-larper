@@ -422,7 +422,6 @@ func (e PlaceCategory) Valid() bool {
 
 // Defines values for UpdateAccountStatusRequestStatus.
 const (
-	UpdateAccountStatusRequestStatusActive    UpdateAccountStatusRequestStatus = "active"
 	UpdateAccountStatusRequestStatusRefused   UpdateAccountStatusRequestStatus = "refused"
 	UpdateAccountStatusRequestStatusSuspended UpdateAccountStatusRequestStatus = "suspended"
 )
@@ -430,8 +429,6 @@ const (
 // Valid indicates whether the value is a known member of the UpdateAccountStatusRequestStatus enum.
 func (e UpdateAccountStatusRequestStatus) Valid() bool {
 	switch e {
-	case UpdateAccountStatusRequestStatusActive:
-		return true
 	case UpdateAccountStatusRequestStatusRefused:
 		return true
 	case UpdateAccountStatusRequestStatusSuspended:
@@ -1054,10 +1051,11 @@ type TwoFactorCode struct {
 
 // UpdateAccountStatusRequest defines model for UpdateAccountStatusRequest.
 type UpdateAccountStatusRequest struct {
+	// Status Approving goes through /admin/users/{id}/approve, with a two-factor code.
 	Status UpdateAccountStatusRequestStatus `json:"status"`
 }
 
-// UpdateAccountStatusRequestStatus defines model for UpdateAccountStatusRequest.Status.
+// UpdateAccountStatusRequestStatus Approving goes through /admin/users/{id}/approve, with a two-factor code.
 type UpdateAccountStatusRequestStatus string
 
 // Week The week, Monday first.
@@ -1186,6 +1184,9 @@ type UpdatePreferencesJSONRequestBody = PreferencesUpdate
 // UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
 type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
 
+// ApproveAdminAccountJSONRequestBody defines body for ApproveAdminAccount for application/json ContentType.
+type ApproveAdminAccountJSONRequestBody = TwoFactorCode
+
 // UnblockAdminAccountJSONRequestBody defines body for UnblockAdminAccount for application/json ContentType.
 type UnblockAdminAccountJSONRequestBody = TwoFactorCode
 
@@ -1242,9 +1243,12 @@ type ServerInterface interface {
 	// ListAdminAccounts Admins only. List the accounts grouped by status (pending, active, suspended, refused), the newest first in each group; 50 per page.
 	// (GET /admin/users)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
-	// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
+	// UpdateAdminAccount Admins only. Refuse or suspend an account.
 	// (PATCH /admin/users/{id})
 	UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
+	// ApproveAdminAccount Admins only. Approve a pending account, with the two-factor code of the admin.
+	// (POST /admin/users/{id}/approve)
+	ApproveAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// UnblockAdminAccount Admins only. Unblock a suspended or refused account, with the two-factor code of the admin.
 	// (POST /admin/users/{id}/unblock)
 	UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID)
@@ -1374,9 +1378,15 @@ func (_ Unimplemented) ListAdminAccounts(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateAdminAccount Admins only. Approve, refuse or suspend an account.
+// UpdateAdminAccount Admins only. Refuse or suspend an account.
 // (PATCH /admin/users/{id})
 func (_ Unimplemented) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveAdminAccount Admins only. Approve a pending account, with the two-factor code of the admin.
+// (POST /admin/users/{id}/approve)
+func (_ Unimplemented) ApproveAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1776,6 +1786,32 @@ func (siw *ServerInterfaceWrapper) UpdateAdminAccount(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) ApproveAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveAdminAccount(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2569,6 +2605,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/admin/users/{id}", wrapper.UpdateAdminAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{id}/approve", wrapper.ApproveAdminAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/users/{id}/unblock", wrapper.UnblockAdminAccount)

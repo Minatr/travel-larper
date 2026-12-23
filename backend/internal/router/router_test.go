@@ -283,7 +283,7 @@ func TestRoutesLimitLogin(t *testing.T) {
 	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 }
 
-func TestRoutesLimitUnblockingOnly(t *testing.T) {
+func TestRoutesLimitTheActionsWithACodeOnly(t *testing.T) {
 	options := testOptions
 	options.TwoFactorRateLimitPerMinute = 2
 	handler := Routes(Controllers{}, rejectingAuthenticator{}, discardLogger(), options)
@@ -296,22 +296,24 @@ func TestRoutesLimitUnblockingOnly(t *testing.T) {
 
 	// The other actions on an account share its path but check no code: never limited.
 	for i := range options.TwoFactorRateLimitPerMinute + 1 {
-		recorder := send(http.MethodPatch, account, `{"status":"active"}`)
+		recorder := send(http.MethodPatch, account, `{"status":"suspended"}`)
 		if recorder.Code != http.StatusUnauthorized {
 			t.Fatalf("status change %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
 		}
 	}
-	for i := range options.TwoFactorRateLimitPerMinute {
-		recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
-		if recorder.Code != http.StatusUnauthorized {
-			t.Fatalf("unblock %d: status = %d, want %d", i+1, recorder.Code, http.StatusUnauthorized)
+	for _, action := range []string{"/unblock", "/approve"} {
+		for i := range options.TwoFactorRateLimitPerMinute {
+			recorder := send(http.MethodPost, account+action, `{"code":"123456"}`)
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("%s %d: status = %d, want %d", action, i+1, recorder.Code, http.StatusUnauthorized)
+			}
 		}
+		recorder := send(http.MethodPost, account+action, `{"code":"123456"}`)
+		if recorder.Code != http.StatusTooManyRequests {
+			t.Fatalf("%s over the limit: status = %d, want %d", action, recorder.Code, http.StatusTooManyRequests)
+		}
+		assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 	}
-	recorder := send(http.MethodPost, account+"/unblock", `{"code":"123456"}`)
-	if recorder.Code != http.StatusTooManyRequests {
-		t.Fatalf("unblock over the limit: status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
-	}
-	assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 }
 
 func TestRoutesLimitCountryInfo(t *testing.T) {
@@ -631,6 +633,10 @@ func (emptyAccountManager) ChangeStatus(
 	return services.Account{}, nil
 }
 
+func (emptyAccountManager) Approve(context.Context, services.SessionUser, uuid.UUID, string) (services.Account, error) {
+	return services.Account{}, nil
+}
+
 func (emptyAccountManager) Unblock(context.Context, services.SessionUser, uuid.UUID, string) (services.Account, error) {
 	return services.Account{}, nil
 }
@@ -679,17 +685,28 @@ func TestAdminRoutesNeedAVerifiedAdmin(t *testing.T) {
 			handler := Routes(Controllers{
 				AccountAdminController: controllers.NewAccountAdminController(emptyAccountManager{}, discardLogger()),
 			}, tt.authenticator, discardLogger(), testOptions)
-			request := httptest.NewRequest(http.MethodGet, "/api/admin/users", nil)
-			request.Header.Set("Cookie", "session=token")
-			recorder := httptest.NewRecorder()
-
-			handler.ServeHTTP(recorder, request)
-
-			if recorder.Code != tt.wantStatus {
-				t.Fatalf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			// The list, and approving: an action that gives an access.
+			requests := []*http.Request{
+				httptest.NewRequest(http.MethodGet, "/api/admin/users", nil),
+				httptest.NewRequest(
+					http.MethodPost,
+					"/api/admin/users/"+uuid.NewString()+"/approve",
+					strings.NewReader(`{"code":"123456"}`),
+				),
 			}
-			if tt.wantErrorCode != "" {
-				assertErrorCode(t, recorder, tt.wantErrorCode)
+			for _, request := range requests {
+				request.Header.Set("Cookie", "session=token")
+				recorder := httptest.NewRecorder()
+
+				handler.ServeHTTP(recorder, request)
+
+				if recorder.Code != tt.wantStatus {
+					t.Fatalf("%s %s: status = %d, want %d", request.Method, request.URL.Path, recorder.Code,
+						tt.wantStatus)
+				}
+				if tt.wantErrorCode != "" {
+					assertErrorCode(t, recorder, tt.wantErrorCode)
+				}
 			}
 		})
 	}

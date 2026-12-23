@@ -3,7 +3,13 @@ import { useEffect, useState } from 'react'
 import { statusAfter } from '../lib/accountActions.ts'
 import type { AccountAction, AccountCounts, AccountStatus, AdminAccount } from '../models/admin.ts'
 import type { ApiErrorCode } from '../models/error.ts'
-import { type AccountChangeResult, changeAccountStatus, listAccounts, unblockAccount } from '../services/admin.ts'
+import {
+  type AccountChangeResult,
+  approveAccount,
+  changeAccountStatus,
+  listAccounts,
+  unblockAccount,
+} from '../services/admin.ts'
 import { useAuth } from './useAuth.ts'
 
 /**
@@ -137,9 +143,11 @@ export function useAccounts(initialFilter: AccountStatus | null = null) {
    */
   async function apply(account: AdminAccount, action: AccountAction, code?: string): Promise<AccountChangeResult> {
     const result =
-      action === 'unblock'
-        ? await unblockAccount(account.id, code ?? '')
-        : await changeAccountStatus(account.id, statusAfter(action))
+      action === 'approve'
+        ? await approveAccount(account.id, code ?? '')
+        : action === 'unblock'
+          ? await unblockAccount(account.id, code ?? '')
+          : await changeAccountStatus(account.id, statusAfter(action))
     if (!result.ok) {
       closeOnExpiredVerification(result.code)
       if (result.code === 'invalid_status_transition') {

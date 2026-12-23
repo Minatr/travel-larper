@@ -28,6 +28,7 @@ const (
 	accountRoute          = basePath + "/account"
 	photoRoute            = basePath + "/account/photo"
 	unblockAccountRoute   = basePath + "/admin/users/{id}/unblock"
+	approveAccountRoute   = basePath + "/admin/users/{id}/approve"
 	countryInfoRoute      = basePath + "/countries/{code}"
 	placeSearchRoute      = basePath + "/places/search"
 	placeAddressRoute     = basePath + "/places/address"
@@ -149,6 +150,7 @@ func Routes(
 			middleware.RouteRateLimit(accountRoute, options.LoginRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(twoFactorVerifyRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(unblockAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
+			middleware.RouteRateLimit(approveAccountRoute, options.TwoFactorRateLimitPerMinute, time.Minute, logger),
 			middleware.RouteRateLimit(countryInfoRoute, options.CountryInfoRateLimitPerMinute, time.Minute, logger),
 		},
 		ErrorHandlerFunc: invalidParameterHandler(logger),

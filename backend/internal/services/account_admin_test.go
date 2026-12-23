@@ -69,12 +69,53 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 		status        string
 		code          string
 		codeErr       error
+		approve       bool
 		unblock       bool
 		wantErr       error
 		wantClosed    bool
 		wantCodeCheck bool
 	}{
-		{name: "approve", account: user(AccountPending, RoleUser), status: AccountActive},
+		{
+			name:          "approve",
+			account:       user(AccountPending, RoleUser),
+			status:        AccountActive,
+			code:          "123456",
+			approve:       true,
+			wantCodeCheck: true,
+		},
+		{
+			name:          "approve with a wrong code",
+			account:       user(AccountPending, RoleUser),
+			status:        AccountActive,
+			code:          "000000",
+			approve:       true,
+			codeErr:       ErrInvalidTwoFactorCode,
+			wantErr:       ErrInvalidTwoFactorCode,
+			wantCodeCheck: true,
+		},
+		{
+			// Giving an access asks for the code: never without the approve route.
+			name:    "approve without the approve route",
+			account: user(AccountPending, RoleUser),
+			status:  AccountActive,
+			wantErr: ErrInvalidStatusTransition,
+		},
+		{
+			name:    "approve an account no longer pending",
+			account: user(AccountRefused, RoleUser),
+			status:  AccountActive,
+			code:    "123456",
+			approve: true,
+			wantErr: ErrInvalidStatusTransition,
+		},
+		{
+			name:    "approve an admin",
+			account: user(AccountPending, RoleAdmin),
+			status:  AccountActive,
+			code:    "123456",
+			approve: true,
+			wantErr: ErrAdminAccountProtected,
+		},
 		{name: "refuse", account: user(AccountPending, RoleUser), status: AccountRefused, wantClosed: true},
 		{name: "suspend", account: user(AccountActive, RoleUser), status: AccountSuspended, wantClosed: true},
 		{
@@ -153,9 +194,12 @@ func TestAccountServiceChangeStatus(t *testing.T) {
 			service := NewAccountService(store, codes, 50, searchMaxLength)
 			var account Account
 			var err error
-			if tt.unblock {
+			switch {
+			case tt.approve:
+				account, err = service.Approve(context.Background(), testAdmin, tt.account.ID, tt.code)
+			case tt.unblock:
 				account, err = service.Unblock(context.Background(), testAdmin, tt.account.ID, tt.code)
-			} else {
+			default:
 				account, err = service.ChangeStatus(context.Background(), testAdmin, tt.account.ID, tt.status)
 			}
 
@@ -221,11 +265,11 @@ func TestAccountServiceChangeStatusRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			service := NewAccountService(&tt.store, &fakeCodeVerifier{}, 50, searchMaxLength)
 
-			_, changeErr := service.ChangeStatus(context.Background(), testAdmin, tt.target, AccountActive)
-			_, unblockErr := service.Unblock(context.Background(), testAdmin, tt.target, "123456")
+			_, refuseErr := service.ChangeStatus(context.Background(), testAdmin, tt.target, AccountRefused)
+			_, approveErr := service.Approve(context.Background(), testAdmin, tt.target, "123456")
 
-			if !errors.Is(changeErr, tt.wantErr) || !errors.Is(unblockErr, tt.wantErr) {
-				t.Fatalf("ChangeStatus() error = %v, Unblock() error = %v, want %v", changeErr, unblockErr, tt.wantErr)
+			if !errors.Is(refuseErr, tt.wantErr) || !errors.Is(approveErr, tt.wantErr) {
+				t.Fatalf("ChangeStatus() error = %v, Approve() error = %v, want %v", refuseErr, approveErr, tt.wantErr)
 			}
 		})
 	}

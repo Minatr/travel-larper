@@ -703,6 +703,10 @@
         "unblock": "Unblock"
       },
       "dialogs": {
+        "approve": {
+          "title": "Approve {{email}}?",
+          "message": "The account will be able to use the app. Enter the code from your authenticator app to confirm."
+        },
         "refuse": {
           "title": "Refuse {{email}}?",
           "message": "The account cannot use the app, and its sessions are closed. You can unblock it later."
