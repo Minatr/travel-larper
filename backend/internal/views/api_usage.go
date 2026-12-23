@@ -19,12 +19,14 @@ func NewAPIUsageList(period string, usages []services.ServiceUsage) api.ApiUsage
 func NewAPIServiceUsageDetail(period string, detail services.ServiceUsageDetail) api.ApiServiceUsageDetail {
 	usage := newAPIServiceUsage(detail.ServiceUsage)
 	response := api.ApiServiceUsageDetail{
-		Period:          api.ApiUsagePeriod(period),
-		Service:         usage.Service,
-		Totals:          usage.Totals,
-		Slices:          usage.Slices,
-		ErrorKinds:      make([]api.ApiErrorKindCount, len(detail.ErrorKinds)),
-		VisitorRequests: detail.VisitorRequests,
+		Period:            api.ApiUsagePeriod(period),
+		Service:           usage.Service,
+		Totals:            usage.Totals,
+		Slices:            usage.Slices,
+		ErrorKinds:        make([]api.ApiErrorKindCount, len(detail.ErrorKinds)),
+		VisitorRequests:   detail.VisitorRequests,
+		StorageBytes:      usage.StorageBytes,
+		StorageLimitBytes: usage.StorageLimitBytes,
 	}
 	for i, kind := range detail.ErrorKinds {
 		response.ErrorKinds[i] = api.ApiErrorKindCount{Kind: api.ApiErrorKind(kind.Kind), Calls: kind.Calls}
@@ -52,7 +54,13 @@ func newAPIServiceUsage(usage services.ServiceUsage) api.ApiServiceUsage {
 	for i, counts := range usage.Slices {
 		slices[i] = newAPICallCounts(counts)
 	}
-	return api.ApiServiceUsage{Service: string(usage.Service), Totals: newAPICallCounts(usage.Totals), Slices: slices}
+	return api.ApiServiceUsage{
+		Service:           string(usage.Service),
+		Totals:            newAPICallCounts(usage.Totals),
+		Slices:            slices,
+		StorageBytes:      usage.StorageBytes,
+		StorageLimitBytes: usage.StorageLimitBytes,
+	}
 }
 
 func newAPICallCounts(counts services.UsageCounts) api.ApiCallCounts {

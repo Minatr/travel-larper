@@ -119,8 +119,15 @@ func buildHandler(
 		queries, passwordHasher, loginAttempts, cfg.SessionIdleTimeout, cfg.AdminVerificationDuration,
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
+	photoService, err := services.NewR2PhotoService(cfg.R2, queries, apiCallRecorder, logger)
+	if err != nil {
+		return nil, err
+	}
+	photoController := controllers.NewProfilePhotoController(photoService, config.PhotoMaxBytes, logger)
 	// The same counter as the logins: a wrong password in the settings blocks the logins too, and the other way round.
-	accountSettingsService := services.NewAccountSettingsService(queries, passwordHasher, passwordHasher, loginAttempts)
+	accountSettingsService := services.NewAccountSettingsService(
+		queries, passwordHasher, passwordHasher, loginAttempts, photoService,
+	)
 	accountSettingsController := controllers.NewAccountSettingsController(
 		accountSettingsService, cfg.Production, logger,
 	)
@@ -175,6 +182,7 @@ func buildHandler(
 		RegistrationController:    registrationController,
 		SessionController:         sessionController,
 		AccountSettingsController: accountSettingsController,
+		ProfilePhotoController:    photoController,
 		CountryController:         countryController,
 		CountryNoteController:     countryNoteController,
 		PlaceController:           placeController,
@@ -196,6 +204,7 @@ func buildHandler(
 		TwoFactorRateLimitPerMinute:   cfg.TwoFactorRateLimitPerMinute,
 		CountryInfoRateLimitPerMinute: config.CountryInfoRateLimitPerMinute,
 		PlaceSearchRateLimitPerMinute: config.PlaceSearchRateLimitPerMinute,
+		PhotoUploadsPerHour:           config.PhotoUploadsPerHour,
 	}), nil
 }
 

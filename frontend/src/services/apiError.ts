@@ -11,6 +11,8 @@ const API_ERROR_CODES: Record<ApiErrorCode, true> = {
   email_taken: true,
   invalid_credentials: true,
   wrong_password: true,
+  invalid_photo: true,
+  photos_unavailable: true,
   unauthorized: true,
   account_pending: true,
   account_refused: true,

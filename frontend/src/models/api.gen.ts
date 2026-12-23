@@ -157,6 +157,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the profile photo with a square JPEG, cropped in the browser (photos_unavailable when the storage is not set up). */
+        put: operations["uploadProfilePhoto"];
+        post?: never;
+        /** Remove the profile photo; the initial of the name shows again. */
+        delete: operations["deleteProfilePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/photo/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new address, so this one can be cached for good; an older photo is not_found. */
+        get: operations["getProfilePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -496,10 +531,10 @@ export interface components {
     schemas: {
         Error: {
             /**
-             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile.
+             * @description The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile. On /account/photo: invalid_photo (400) for a file that is not a square JPEG of the accepted size, photos_unavailable (503) while the storage of the photos is not set up or not answering.
              * @enum {string}
              */
-            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "wrong_password" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "search_unavailable" | "daily_limit" | "not_a_place" | "manual_hours" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
+            code: "invalid_parameter" | "invalid_body" | "invalid_display_name" | "invalid_email" | "password_too_short" | "password_too_long" | "email_taken" | "invalid_credentials" | "wrong_password" | "invalid_photo" | "photos_unavailable" | "unauthorized" | "account_pending" | "account_refused" | "account_suspended" | "admin_required" | "two_factor_not_enrolled" | "two_factor_required" | "invalid_two_factor_code" | "invalid_status_transition" | "admin_account_protected" | "note_too_long" | "invalid_place" | "search_unavailable" | "daily_limit" | "not_a_place" | "manual_hours" | "not_found" | "method_not_allowed" | "request_too_large" | "rate_limited" | "internal_error";
             message: string;
         };
         Health: {
@@ -553,6 +588,16 @@ export interface components {
             totals: components["schemas"]["ApiCallCounts"];
             /** @description The period cut in slices, the oldest first. */
             slices: components["schemas"]["ApiCallCounts"][];
+            /**
+             * Format: int64
+             * @description Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+             */
+            storageBytes?: number;
+            /**
+             * Format: int64
+             * @description Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
+             */
+            storageLimitBytes?: number;
         };
         ApiUsageList: {
             period: components["schemas"]["ApiUsagePeriod"];
@@ -599,6 +644,16 @@ export interface components {
              * @description The requests made by visitors who were not logged in.
              */
             visitorRequests: number;
+            /**
+             * Format: int64
+             * @description Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+             */
+            storageBytes?: number;
+            /**
+             * Format: int64
+             * @description Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
+             */
+            storageLimitBytes?: number;
         };
         AdminFailingService: {
             service: string;
@@ -928,6 +983,8 @@ export interface components {
              * @description When an admin first approved the account (its creation for an admin): the "travelling since" of the profile. Absent while the account was never approved.
              */
             activatedAt?: string;
+            /** @description Where the profile photo is (GET /account/photo/{photoId}). Absent without a photo. */
+            photoUrl?: string;
             /** @description The language chosen in the profile, which wins over the browser's. Absent until one is chosen. */
             language?: components["schemas"]["Language"];
             /**
@@ -1177,6 +1234,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description The user, with the new photo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user, without a photo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
             };
             default: components["responses"]["Error"];
         };

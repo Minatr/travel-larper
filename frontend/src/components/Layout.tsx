@@ -14,11 +14,11 @@ import { PageLoading } from './PageLoading.tsx'
 /**
  * Frame shared by every page: a header floating over the page, so the globe runs under it up to the top of the screen.
  * It is no bar, just paper labels (CLAUDE.md, Direction artistique): the logo, a small luggage tag, and the account
- * button. No language switch: a visitor gets the browser's language, a user will pick it in the profile (TL-25). Text
- * pages leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the
- * home page, the search takes its corner, and a country page has its own way back; nor in the admin panel and the
- * profile, which have their own way back and title. Nor any account on a country page: its name takes the whole row;
- * nor on a tag over it, which already is the login. A page can also hide all the labels (HeaderContext).
+ * button. No language switch: a visitor gets the browser's language, a user the one picked in the profile. Text pages
+ * leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the home
+ * page, the search takes its corner, and a country page has its own way back; nor in the admin panel and the profile,
+ * which have their own way back and title. No account in the admin panel either, whose header takes its corner, nor
+ * on a tag over a country, which already is the login. A page can also hide all the labels (HeaderContext).
  */
 export function Layout() {
   const { t } = useTranslation()
@@ -35,9 +35,10 @@ export function Layout() {
   const logoGone = onGlobe || onAdmin || onProfile || hiddenByPage
   const overCountry = useShownCountry() !== null
   const onTag = onLogin || onRegister || onAccount
-  // Over a country, gone under a tag, which already is the login. On a phone, gone from the country page too: its
-  // search bar spans the width, and its panel invites to log in; and from the profile, which it leads to.
-  const accountGone = (overCountry && onTag) || hiddenByPage
+  // Over a country, gone under a tag, which already is the login; gone from the admin panel, whose header sits there
+  // and leads back. On a phone, gone from the country page too: its search bar spans the width, and its panel invites
+  // to log in; and from the profile, which it leads to.
+  const accountGone = (overCountry && onTag) || onAdmin || hiddenByPage
   const accountGoneOnPhone = overCountry || onProfile
   // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would
   // only clash with the background. On a phone it stays, above the tag.

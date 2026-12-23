@@ -134,7 +134,25 @@ DELETE FROM users
 WHERE id = $1 AND role = 'user' AND status IN ('active', 'pending');
 
 -- name: DeleteAdmin :one
--- Only make delete-admin calls it: no API route deletes an admin.
+-- Only make delete-admin calls it: no API route deletes an admin. Returns its photo, whose file goes too.
 DELETE FROM users
 WHERE lower(email) = lower(sqlc.arg(email)) AND role = 'admin'
-RETURNING id;
+RETURNING id, photo_id;
+
+-- name: ReplaceUserPhoto :one
+-- Returns the photo replaced, NULL without one, so that its file can be deleted: "old" is the row before the update.
+UPDATE users SET photo_id = sqlc.arg(photo_id), photo_bytes = sqlc.arg(photo_bytes), updated_at = now()
+FROM users AS old
+WHERE users.id = sqlc.arg(user_id) AND old.id = users.id
+RETURNING old.photo_id AS previous_photo_id;
+
+-- name: ClearUserPhoto :one
+-- Returns the photo removed, NULL without one, so that its file can be deleted.
+UPDATE users SET photo_id = NULL, photo_bytes = NULL, updated_at = now()
+FROM users AS old
+WHERE users.id = $1 AND old.id = users.id
+RETURNING old.photo_id AS previous_photo_id;
+
+-- name: SumPhotoBytes :one
+-- The space all the profile photos take in R2.
+SELECT coalesce(sum(photo_bytes), 0)::bigint AS bytes FROM users;

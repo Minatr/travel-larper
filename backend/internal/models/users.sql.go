@@ -67,6 +67,21 @@ func (q *Queries) ChangeAccountStatus(ctx context.Context, arg ChangeAccountStat
 	return i, err
 }
 
+const clearUserPhoto = `-- name: ClearUserPhoto :one
+UPDATE users SET photo_id = NULL, photo_bytes = NULL, updated_at = now()
+FROM users AS old
+WHERE users.id = $1 AND old.id = users.id
+RETURNING old.photo_id AS previous_photo_id
+`
+
+// Returns the photo removed, NULL without one, so that its file can be deleted.
+func (q *Queries) ClearUserPhoto(ctx context.Context, id uuid.UUID) (*string, error) {
+	row := q.db.QueryRow(ctx, clearUserPhoto, id)
+	var previous_photo_id *string
+	err := row.Scan(&previous_photo_id)
+	return previous_photo_id, err
+}
+
 const countAccountsByStatus = `-- name: CountAccountsByStatus :many
 SELECT status, count(*) AS accounts FROM users
 GROUP BY status
@@ -128,7 +143,7 @@ const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO users (email, password_hash, display_name, role, status, activated_at)
 VALUES ($1, $2, left(split_part($1, '@', 1), 30), 'admin', 'active', now())
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language, photo_id, photo_bytes
 `
 
 type CreateAdminParams struct {
@@ -156,6 +171,8 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (User,
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
 		&i.Language,
+		&i.PhotoID,
+		&i.PhotoBytes,
 	)
 	return i, err
 }
@@ -164,7 +181,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name)
 VALUES ($1, $2, $3)
 ON CONFLICT ((lower(email))) DO NOTHING
-RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language
+RETURNING id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language, photo_id, photo_bytes
 `
 
 type CreateUserParams struct {
@@ -191,6 +208,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
 		&i.Language,
+		&i.PhotoID,
+		&i.PhotoBytes,
 	)
 	return i, err
 }
@@ -198,15 +217,20 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 const deleteAdmin = `-- name: DeleteAdmin :one
 DELETE FROM users
 WHERE lower(email) = lower($1) AND role = 'admin'
-RETURNING id
+RETURNING id, photo_id
 `
 
-// Only make delete-admin calls it: no API route deletes an admin.
-func (q *Queries) DeleteAdmin(ctx context.Context, email string) (uuid.UUID, error) {
+type DeleteAdminRow struct {
+	ID      uuid.UUID
+	PhotoID *string
+}
+
+// Only make delete-admin calls it: no API route deletes an admin. Returns its photo, whose file goes too.
+func (q *Queries) DeleteAdmin(ctx context.Context, email string) (DeleteAdminRow, error) {
 	row := q.db.QueryRow(ctx, deleteAdmin, email)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i DeleteAdminRow
+	err := row.Scan(&i.ID, &i.PhotoID)
+	return i, err
 }
 
 const deleteOwnAccount = `-- name: DeleteOwnAccount :execrows
@@ -259,7 +283,7 @@ func (q *Queries) GetOldestPendingSignup(ctx context.Context) (time.Time, error)
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language, photo_id, photo_bytes FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -281,12 +305,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
 		&i.Language,
+		&i.PhotoID,
+		&i.PhotoBytes,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language FROM users
+SELECT id, email, password_hash, status, created_at, updated_at, role, totp_secret, totp_enabled_at, totp_last_step, display_name, status_changed_at, activated_at, language, photo_id, photo_bytes FROM users
 WHERE id = $1
 `
 
@@ -308,6 +334,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.StatusChangedAt,
 		&i.ActivatedAt,
 		&i.Language,
+		&i.PhotoID,
+		&i.PhotoBytes,
 	)
 	return i, err
 }
@@ -420,6 +448,27 @@ func (q *Queries) ReplacePassword(ctx context.Context, arg ReplacePasswordParams
 	return err
 }
 
+const replaceUserPhoto = `-- name: ReplaceUserPhoto :one
+UPDATE users SET photo_id = $1, photo_bytes = $2, updated_at = now()
+FROM users AS old
+WHERE users.id = $3 AND old.id = users.id
+RETURNING old.photo_id AS previous_photo_id
+`
+
+type ReplaceUserPhotoParams struct {
+	PhotoID    *string
+	PhotoBytes *int32
+	UserID     uuid.UUID
+}
+
+// Returns the photo replaced, NULL without one, so that its file can be deleted: "old" is the row before the update.
+func (q *Queries) ReplaceUserPhoto(ctx context.Context, arg ReplaceUserPhotoParams) (*string, error) {
+	row := q.db.QueryRow(ctx, replaceUserPhoto, arg.PhotoID, arg.PhotoBytes, arg.UserID)
+	var previous_photo_id *string
+	err := row.Scan(&previous_photo_id)
+	return previous_photo_id, err
+}
+
 const resetTotp = `-- name: ResetTotp :one
 WITH reset AS (
   UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
@@ -472,6 +521,18 @@ func (q *Queries) StartTotpEnrollment(ctx context.Context, arg StartTotpEnrollme
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const sumPhotoBytes = `-- name: SumPhotoBytes :one
+SELECT coalesce(sum(photo_bytes), 0)::bigint AS bytes FROM users
+`
+
+// The space all the profile photos take in R2.
+func (q *Queries) SumPhotoBytes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, sumPhotoBytes)
+	var bytes int64
+	err := row.Scan(&bytes)
+	return bytes, err
 }
 
 const useTotpStep = `-- name: UseTotpStep :execrows

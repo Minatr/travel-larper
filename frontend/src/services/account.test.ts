@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { changePassword, deleteAccount, updateLanguage } from './account.ts'
+import { changePassword, deleteAccount, updateLanguage, uploadPhoto } from './account.ts'
 
 function stubAnswer(response: Response) {
   vi.stubGlobal(
@@ -50,5 +50,17 @@ describe('account service', () => {
 
     await expect(deleteAccount('guess')).resolves.toEqual({ ok: false, code: 'wrong_password' })
     expect(fetch).toHaveBeenCalledWith('/api/account', expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it('sends the photo as a JPEG', async () => {
+    const user = { id: 'u1', displayName: 'Bob', email: 'bob@example.com', status: 'active', role: 'user' }
+    stubAnswer(Response.json(user))
+    const photo = new Blob(['jpeg'], { type: 'image/jpeg' })
+
+    await expect(uploadPhoto(photo)).resolves.toEqual({ ok: true, user })
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/account/photo',
+      expect.objectContaining({ method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: photo }),
+    )
   })
 })

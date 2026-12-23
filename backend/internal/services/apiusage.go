@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Minatr/travel-larper/backend/internal/config"
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
@@ -37,10 +38,14 @@ func (c UsageCounts) plus(other UsageCounts) UsageCounts {
 }
 
 // ServiceUsage is the use of a service over a period: its totals, and its slices from the oldest to the newest.
+// StorageBytes is the space the files kept in it take, for a service that keeps files (R2), nil for the others, and
+// StorageLimitBytes the space allowed to them.
 type ServiceUsage struct {
-	Service APIService
-	Totals  UsageCounts
-	Slices  []UsageCounts
+	Service           APIService
+	Totals            UsageCounts
+	Slices            []UsageCounts
+	StorageBytes      *int64
+	StorageLimitBytes *int64
 }
 
 // ErrorKindCount is how many failures of a kind a service had.
@@ -77,6 +82,7 @@ type APIUsageStore interface {
 	CountAPIErrorKinds(ctx context.Context, arg models.CountAPIErrorKindsParams) ([]models.CountAPIErrorKindsRow, error)
 	FindLastAPIError(ctx context.Context, arg models.GetLastAPIErrorParams) (models.GetLastAPIErrorRow, bool, error)
 	GetAPICallStats(ctx context.Context, arg models.GetAPICallStatsParams) (models.GetAPICallStatsRow, error)
+	SumPhotoBytes(ctx context.Context) (int64, error)
 }
 
 // APIUsageService tells the admins how the external services were used, from the calls APICallRecorder counted.
@@ -121,6 +127,9 @@ func (s *APIUsageService) List(ctx context.Context, periodName string) ([]Servic
 	usages := make([]ServiceUsage, len(services))
 	for i, service := range services {
 		usages[i] = usageOf(service, bySlice[service], window.period.Slices)
+		if err := s.addStorage(ctx, &usages[i]); err != nil {
+			return nil, err
+		}
 	}
 	return usages, nil
 }
@@ -143,6 +152,9 @@ func (s *APIUsageService) Detail(
 		return ServiceUsageDetail{}, err
 	}
 	detail := ServiceUsageDetail{ServiceUsage: usageOf(service, bySlice[service], window.period.Slices)}
+	if err := s.addStorage(ctx, &detail.ServiceUsage); err != nil {
+		return ServiceUsageDetail{}, err
+	}
 	if detail.ErrorKinds, err = s.errorKinds(ctx, service, window); err != nil {
 		return ServiceUsageDetail{}, err
 	}
@@ -160,6 +172,21 @@ func (s *APIUsageService) Detail(
 	}
 	detail.VisitorRequests = stats.VisitorRequests
 	return detail, nil
+}
+
+// addStorage adds to the usage of R2 the space the profile photos take, and the space allowed to them; the other
+// services keep nothing.
+func (s *APIUsageService) addStorage(ctx context.Context, usage *ServiceUsage) error {
+	if usage.Service != APIServiceR2 {
+		return nil
+	}
+	used, err := s.store.SumPhotoBytes(ctx)
+	if err != nil {
+		return fmt.Errorf("sum photo bytes: %w", err)
+	}
+	limit := config.PhotoStorageLimitBytes
+	usage.StorageBytes, usage.StorageLimitBytes = &used, &limit
+	return nil
 }
 
 // slices returns the counts of each service, by slice number (0 for the newest).

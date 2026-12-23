@@ -78,6 +78,7 @@ var testOptions = Options{
 	TwoFactorRateLimitPerMinute:   1000,
 	CountryInfoRateLimitPerMinute: 1000,
 	PlaceSearchRateLimitPerMinute: 1000,
+	PhotoUploadsPerHour:           1000,
 }
 
 func discardLogger() *slog.Logger {
@@ -729,6 +730,8 @@ func TestRoutesLetAPendingAccountDeleteItselfOnly(t *testing.T) {
 	}{
 		{http.MethodDelete, "/api/account", `{"password":"12345678"}`, http.StatusNoContent},
 		{http.MethodPatch, "/api/account/preferences", `{"language":"fr"}`, http.StatusForbidden},
+		{http.MethodPut, "/api/account/photo", "jpeg", http.StatusForbidden},
+		{http.MethodGet, "/api/account/photo/0123456789abcdef0123456789abcdef", "", http.StatusForbidden},
 		{
 			http.MethodPut,
 			"/api/account/password",

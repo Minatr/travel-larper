@@ -17,6 +17,11 @@ type AccountSettingsStore interface {
 	DeleteOwnAccount(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
+// PhotoFiles deletes the file of a photo nobody points to any more (ProfilePhotoService).
+type PhotoFiles interface {
+	DeleteFile(ctx context.Context, userID uuid.UUID, photoID string)
+}
+
 // AccountSettingsService changes the settings of one's own account: language, password, and its deletion. A wrong
 // password counts as a failed login on the account, so a stolen session cannot be used to guess it.
 type AccountSettingsService struct {
@@ -24,16 +29,25 @@ type AccountSettingsService struct {
 	passwords PasswordVerifier
 	hasher    Hasher
 	attempts  *LoginAttempts
+	photos    PhotoFiles
 }
 
-// NewAccountSettingsService creates an AccountSettingsService. attempts is the counter of the logins.
+// NewAccountSettingsService creates an AccountSettingsService. attempts is the counter of the logins; photos deletes
+// the photo of a deleted account.
 func NewAccountSettingsService(
 	store AccountSettingsStore,
 	passwords PasswordVerifier,
 	hasher Hasher,
 	attempts *LoginAttempts,
+	photos PhotoFiles,
 ) *AccountSettingsService {
-	return &AccountSettingsService{store: store, passwords: passwords, hasher: hasher, attempts: attempts}
+	return &AccountSettingsService{
+		store:     store,
+		passwords: passwords,
+		hasher:    hasher,
+		attempts:  attempts,
+		photos:    photos,
+	}
 }
 
 // SetLanguage saves the language of the interface chosen by the user, one of those the API accepts.
@@ -50,7 +64,7 @@ func (s *AccountSettingsService) ChangePassword(ctx context.Context, user Sessio
 	if err := checkPassword(next); err != nil {
 		return err
 	}
-	if err := s.confirmPassword(ctx, user, current); err != nil {
+	if _, err := s.confirmPassword(ctx, user, current); err != nil {
 		return fmt.Errorf("change password: %w", err)
 	}
 	hash, err := s.hasher.Hash(ctx, next)
@@ -67,14 +81,15 @@ func (s *AccountSettingsService) ChangePassword(ctx context.Context, user Sessio
 	return nil
 }
 
-// DeleteAccount deletes the account of user for good once its password is confirmed. Only an active or pending user
-// can: a refused or suspended account stays, so that the decision holds, and an admin is deleted on the server
-// (make delete-admin).
+// DeleteAccount deletes the account of user for good once its password is confirmed, its photo included. Only an
+// active or pending user can: a refused or suspended account stays, so that the decision holds, and an admin is
+// deleted on the server (make delete-admin).
 func (s *AccountSettingsService) DeleteAccount(ctx context.Context, user SessionUser, password string) error {
 	if err := checkDeletable(user); err != nil {
 		return err
 	}
-	if err := s.confirmPassword(ctx, user, password); err != nil {
+	stored, err := s.confirmPassword(ctx, user, password)
+	if err != nil {
 		return fmt.Errorf("delete account: %w", err)
 	}
 	deleted, err := s.store.DeleteOwnAccount(ctx, user.ID)
@@ -84,6 +99,9 @@ func (s *AccountSettingsService) DeleteAccount(ctx context.Context, user Session
 	if deleted == 0 {
 		// An admin changed the status meanwhile.
 		return ErrInvalidStatusTransition
+	}
+	if stored.PhotoID != nil {
+		s.photos.DeleteFile(ctx, user.ID, *stored.PhotoID)
 	}
 	return nil
 }
@@ -104,27 +122,32 @@ func checkDeletable(user SessionUser) error {
 	}
 }
 
-// confirmPassword checks password against the account's, under the same per-account limit as the logins.
-func (s *AccountSettingsService) confirmPassword(ctx context.Context, user SessionUser, password string) error {
+// confirmPassword checks password against the account's, under the same per-account limit as the logins, and returns
+// the account as stored.
+func (s *AccountSettingsService) confirmPassword(
+	ctx context.Context,
+	user SessionUser,
+	password string,
+) (models.User, error) {
 	if s.attempts.Blocked(user.Email) {
-		return ErrTooManyLoginFailures
+		return models.User{}, ErrTooManyLoginFailures
 	}
 	stored, found, err := s.store.FindUserByID(ctx, user.ID)
 	if err != nil {
-		return err
+		return models.User{}, err
 	}
 	if !found {
 		// Deleted since the session was checked.
-		return ErrInvalidSession
+		return models.User{}, ErrInvalidSession
 	}
 	matches, err := s.passwords.Verify(ctx, password, stored.PasswordHash)
 	if err != nil {
-		return err
+		return models.User{}, err
 	}
 	if !matches {
 		s.attempts.RecordFailure(user.Email)
-		return ErrWrongPassword
+		return models.User{}, ErrWrongPassword
 	}
 	s.attempts.Reset(user.Email)
-	return nil
+	return stored, nil
 }

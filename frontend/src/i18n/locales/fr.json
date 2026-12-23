@@ -488,6 +488,24 @@
         "wrongPassword": "Le mot de passe actuel est incorrect.",
         "cancel": "Annuler"
       }
+    },
+    "photo": {
+      "change": "Changer la photo",
+      "title": "Ta photo",
+      "hint": "Choisis une image, puis glisse-la et zoome pour la cadrer dans le carré.",
+      "choose": "Choisir une image",
+      "chooseAnother": "Choisir une autre image",
+      "cropArea": "Cadrage de la photo : glisse l'image ou utilise les flèches du clavier",
+      "zoom": "Zoom",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "remove": "Retirer la photo",
+      "errors": {
+        "unreadable": "Ce format d'image n'est pas pris en charge : essaie une photo JPEG ou PNG.",
+        "invalid": "Cette image n'a pas pu être utilisée. Essaie une autre photo.",
+        "unavailable": "Les photos ne sont pas disponibles pour le moment. Réessaie plus tard."
+      }
     }
   },
   "accountPassport": {
@@ -748,6 +766,12 @@
           "what": "Horaires et infos pratiques des lieux",
           "use": "Lit les horaires, le site, le téléphone, la gratuité et les moyens de paiement d'un lieu dans OpenStreetMap : dans son formulaire pendant l'ajout, une fois ajouté, ou quand ses horaires repassent en automatique.",
           "policy": "Pas de clé : le serveur de la fondation OpenStreetMap accepte les recherches déclenchées par un utilisateur, une par seconde au maximum. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
+        },
+        "r2": {
+          "name": "Cloudflare R2",
+          "what": "Stockage des photos de profil",
+          "use": "Garde le fichier de la photo de profil de chaque compte : envoi, lecture quand un navigateur ne l'a pas encore en cache, suppression quand elle est remplacée ou retirée.",
+          "policy": "Forfait gratuit de Cloudflare : 10 Go de stockage, 1 million d'écritures et de suppressions et 10 millions de lectures par mois, sans frais de téléchargement. R2 ne sait pas se plafonner : l'appli refuse les nouvelles photos au-delà de 9 Go. Chaque compte peut changer ou retirer sa photo 10 fois par heure."
         }
       },
       "detail": {
@@ -770,6 +794,13 @@
         "noTime": "aucun appel réel sur la période",
         "visitors": "Requêtes de visiteurs non connectés",
         "visitorsHint": "le reste vient de comptes"
+      },
+      "storage": {
+        "label": "Stockage",
+        "of": "sur {{total}} · {{share}} %",
+        "value": "{{used}} sur {{total}}",
+        "nearlyFull": "Bientôt plein : au-delà de la limite, les nouvelles photos seront refusées.",
+        "full": "Plein : les nouvelles photos sont refusées."
       }
     },
     "overview": {

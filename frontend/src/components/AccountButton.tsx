@@ -65,7 +65,11 @@ export function AccountButton({ gone }: { gone: boolean }) {
               aria-label={t('accountPassport.profile')}
               className={cn(phoneSquareClass, 'tag-title bg-primary text-xl text-primary-foreground ring-2 ring-card')}
             >
-              {initialOf(user.displayName)}
+              {user.photoUrl === undefined ? (
+                initialOf(user.displayName)
+              ) : (
+                <img src={user.photoUrl} alt="" className="size-full rounded-[10px] object-cover" />
+              )}
             </Link>
           ) : (
             <Link

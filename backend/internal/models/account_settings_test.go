@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
@@ -132,11 +134,50 @@ func TestRemoveAdmin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			removed, err := queries.RemoveAdmin(ctx, tt.email)
+			_, removed, err := queries.RemoveAdmin(ctx, tt.email)
 
 			if err != nil || removed != tt.wantRemoved {
 				t.Fatalf("RemoveAdmin() = %v, %v, want %v, nil", removed, err, tt.wantRemoved)
 			}
 		})
+	}
+}
+
+func TestUserPhoto(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	user := createSession(t, queries, "photo", time.Now().Add(time.Hour))
+	first, second := "0123456789abcdef0123456789abcdef", "fedcba9876543210fedcba9876543210"
+	size := int32(41_000)
+
+	previous, found, err := queries.SetUserPhoto(ctx, models.ReplaceUserPhotoParams{
+		PhotoID: &first, PhotoBytes: &size, UserID: user.ID,
+	})
+	if err != nil || !found || previous != nil {
+		t.Fatalf("SetUserPhoto() = %v, %v, %v, want no previous photo", previous, found, err)
+	}
+	previous, _, err = queries.SetUserPhoto(ctx, models.ReplaceUserPhotoParams{
+		PhotoID: &second, PhotoBytes: &size, UserID: user.ID,
+	})
+	if err != nil || previous == nil || *previous != first {
+		t.Fatalf("SetUserPhoto() = %v, %v, want the first photo replaced", previous, err)
+	}
+	row, _, err := queries.FindSessionUser(ctx, []byte("photo"))
+	if err != nil || row.PhotoID == nil || *row.PhotoID != second {
+		t.Fatalf("session user photo = %v (%v), want the second photo", row.PhotoID, err)
+	}
+	if total, err := queries.SumPhotoBytes(ctx); err != nil || total != int64(size) {
+		t.Fatalf("SumPhotoBytes() = %d, %v, want %d", total, err, size)
+	}
+
+	previous, found, err = queries.RemoveUserPhoto(ctx, user.ID)
+	if err != nil || !found || previous == nil || *previous != second {
+		t.Fatalf("RemoveUserPhoto() = %v, %v, %v, want the second photo removed", previous, found, err)
+	}
+	if total, err := queries.SumPhotoBytes(ctx); err != nil || total != 0 {
+		t.Fatalf("SumPhotoBytes() = %d, %v, want 0 once removed", total, err)
+	}
+	if _, found, err := queries.RemoveUserPhoto(ctx, uuid.New()); err != nil || found {
+		t.Fatalf("RemoveUserPhoto() of nobody = %v, %v, want not found", found, err)
 	}
 }

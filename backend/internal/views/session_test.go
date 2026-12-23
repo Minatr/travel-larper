@@ -62,3 +62,12 @@ func TestNewCurrentUserShowsTheTwoFactorStateOfAdminsOnly(t *testing.T) {
 		t.Fatalf("admin twoFactor = %v, want verified", admin.TwoFactor)
 	}
 }
+
+func TestNewCurrentUserGivesTheAddressOfThePhoto(t *testing.T) {
+	photoID := "0123456789abcdef0123456789abcdef"
+	user := NewCurrentUser(services.SessionUser{ID: uuid.New(), Status: "active", Role: "user", PhotoID: &photoID})
+
+	if user.PhotoUrl == nil || *user.PhotoUrl != "/api/account/photo/"+photoID {
+		t.Fatalf("user photoUrl = %v, want the route of the photo", user.PhotoUrl)
+	}
+}

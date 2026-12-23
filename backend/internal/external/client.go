@@ -1,5 +1,5 @@
-// Package external calls the free third-party services (Wikivoyage, Photon). Each client paces its own calls and
-// reports a refusal for rate limiting as a RateLimitedError; the services above cache the answers.
+// Package external calls the free third-party services (Wikivoyage, Photon, Cloudflare R2…). Each client paces its own
+// calls and reports a refusal for rate limiting as a RateLimitedError; the services above cache the answers.
 package external
 
 import (

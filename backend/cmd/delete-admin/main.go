@@ -1,5 +1,5 @@
-// Command delete-admin deletes an admin account for good from a terminal (`make delete-admin`), with its sessions and
-// everything it saved. It asks for the email twice, so that a typo cannot delete another admin.
+// Command delete-admin deletes an admin account for good from a terminal (`make delete-admin`), with its sessions,
+// everything it saved and its photo. It asks for the email twice, so that a typo cannot delete another admin.
 //
 // There is no API route for this on purpose: like their creation, the admin accounts are managed on the server only.
 package main
@@ -59,7 +59,16 @@ func run(ctx context.Context) error {
 	if err := db.Migrate(ctx, pool, slog.New(slog.NewTextHandler(os.Stderr, nil))); err != nil {
 		return fmt.Errorf("migrate database: %w", err)
 	}
-	return services.DeleteAdmin(ctx, models.New(pool), email)
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	queries := models.New(pool)
+	calls := services.NewAPICallRecorder(queries, config.APICallRecordTimeout, logger)
+	// The calls to R2 are counted like the server's, before the command ends.
+	defer calls.Wait()
+	photos, err := services.NewR2PhotoService(cfg.R2, queries, calls, logger)
+	if err != nil {
+		return err
+	}
+	return services.DeleteAdmin(ctx, queries, photos, email)
 }
 
 // askConfirmedEmail asks for the email of the admin, then for it again, whatever its case.

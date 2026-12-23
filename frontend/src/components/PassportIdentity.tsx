@@ -6,9 +6,10 @@ import { cn } from '../lib/utils.ts'
 import type { CurrentUser } from '../models/auth.ts'
 import { PageHeader } from './ProfileBook.tsx'
 import { PassportPhoto } from './PassportPhoto.tsx'
+import { PhotoEditor } from './PhotoEditor.tsx'
 
 /**
- * The identity page of the profile's booklet, laid out like a real passport's: the photo stamped by the app, the
+ * The identity page of the profile's booklet, laid out like a real passport's: the photo, changed from its corner, the
  * fields under their printed labels, the signature in a barcode and the machine-readable lines at the bottom.
  */
 export function PassportIdentity({ user }: { user: CurrentUser }) {
@@ -18,10 +19,14 @@ export function PassportIdentity({ user }: { user: CurrentUser }) {
     <>
       <PageHeader title={t('profile.identity.title')} aside={t('app.name')} as="h1" />
       <div className="flex flex-wrap gap-x-6 gap-y-4">
-        <PassportPhoto
-          displayName={user.displayName}
-          className="size-26 self-start text-5xl shadow-[0_0_0_4px_var(--field),0_0_0_5px_rgb(23_25_30/0.15)] sm:size-36 sm:text-7xl"
-        />
+        <div className="relative self-start">
+          <PassportPhoto
+            displayName={user.displayName}
+            photoUrl={user.photoUrl}
+            className="size-26 text-5xl shadow-[0_0_0_4px_var(--field),0_0_0_5px_rgb(23_25_30/0.15)] sm:size-36 sm:text-7xl"
+          />
+          <PhotoEditor user={user} />
+        </div>
         <dl className="min-w-0 flex-1">
           <Field label={t('profile.identity.name')} large>
             {user.displayName}

@@ -49,12 +49,30 @@ var settingsUser = SessionUser{
 	SessionID: uuid.New(),
 }
 
+// fakePhotoFiles keeps the photos whose file was deleted.
+type fakePhotoFiles struct {
+	deleted []string
+}
+
+func (f *fakePhotoFiles) DeleteFile(_ context.Context, _ uuid.UUID, photoID string) {
+	f.deleted = append(f.deleted, photoID)
+}
+
 func newTestSettingsService(store *fakeSettingsStore, verifier *fakeVerifier) *AccountSettingsService {
+	return newTestSettingsServiceWith(store, verifier, &fakePhotoFiles{})
+}
+
+func newTestSettingsServiceWith(
+	store *fakeSettingsStore,
+	verifier *fakeVerifier,
+	photos *fakePhotoFiles,
+) *AccountSettingsService {
 	return NewAccountSettingsService(
 		store,
 		verifier,
 		fakeHasher{},
 		NewLoginAttempts(testMaxLoginFailures, time.Hour, 100),
+		photos,
 	)
 }
 
@@ -196,6 +214,24 @@ func TestAccountSettingsServiceDeleteAccount(t *testing.T) {
 				t.Fatalf("deletion asked = %v, want %v", store.deleted != nil, tt.wantDeleted)
 			}
 		})
+	}
+}
+
+func TestAccountSettingsServiceDeletesThePhotoWithTheAccount(t *testing.T) {
+	photoID := "0123456789abcdef0123456789abcdef"
+	store := &fakeSettingsStore{
+		user:        models.User{ID: settingsUser.ID, PasswordHash: "hash", PhotoID: &photoID},
+		userFound:   true,
+		deletedRows: 1,
+	}
+	photos := &fakePhotoFiles{}
+	service := newTestSettingsServiceWith(store, &fakeVerifier{matches: true}, photos)
+
+	if err := service.DeleteAccount(context.Background(), settingsUser, "password"); err != nil {
+		t.Fatalf("DeleteAccount() error = %v", err)
+	}
+	if len(photos.deleted) != 1 || photos.deleted[0] != photoID {
+		t.Fatalf("photo files deleted = %v, want the account's photo", photos.deleted)
 	}
 }
 

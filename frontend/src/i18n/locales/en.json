@@ -488,6 +488,24 @@
         "wrongPassword": "The current password is incorrect.",
         "cancel": "Cancel"
       }
+    },
+    "photo": {
+      "change": "Change the photo",
+      "title": "Your photo",
+      "hint": "Choose an image, then drag it and zoom to frame it in the square.",
+      "choose": "Choose an image",
+      "chooseAnother": "Choose another image",
+      "cropArea": "Framing of the photo: drag the image or use the arrow keys",
+      "zoom": "Zoom",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "remove": "Remove the photo",
+      "errors": {
+        "unreadable": "This image format is not supported: try a JPEG or PNG photo.",
+        "invalid": "This image could not be used. Try another photo.",
+        "unavailable": "Photos are not available for now. Try again later."
+      }
     }
   },
   "accountPassport": {
@@ -748,6 +766,12 @@
           "what": "Opening hours and details of places",
           "use": "Reads the opening hours, website, phone, entry fee and means of payment of a place in OpenStreetMap: in its form while it is added, once it is added, or when its hours are set back to automatic.",
           "policy": "No key: the OpenStreetMap Foundation's server allows lookups triggered by a user, one a second at most. Each account may make 200 lookups over 24 hours, 60 a minute together with the place search; an answer is kept 7 days."
+        },
+        "r2": {
+          "name": "Cloudflare R2",
+          "what": "Storage of the profile photos",
+          "use": "Keeps the file of each account's profile photo: upload, read when a browser has not cached it yet, deletion when it is replaced or removed.",
+          "policy": "Cloudflare's free plan: 10 GB of storage, 1 million writes and deletions and 10 million reads a month, with no download fees. R2 cannot cap itself: the app refuses new photos past 9 GB. Each account may change or remove its photo 10 times an hour."
         }
       },
       "detail": {
@@ -770,6 +794,13 @@
         "noTime": "no real call over the period",
         "visitors": "Requests from visitors not logged in",
         "visitorsHint": "the rest comes from accounts"
+      },
+      "storage": {
+        "label": "Storage",
+        "of": "of {{total}} · {{share}} %",
+        "value": "{{used}} of {{total}}",
+        "nearlyFull": "Nearly full: past the limit, new photos will be refused.",
+        "full": "Full: new photos are refused."
       }
     },
     "overview": {

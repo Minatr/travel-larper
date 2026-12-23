@@ -4,11 +4,12 @@ import { Link } from 'react-router'
 
 import { LedgerStamp } from '../components/LedgerStamp.tsx'
 import { PeriodTabs } from '../components/PeriodTabs.tsx'
+import { StorageGauge } from '../components/StorageGauge.tsx'
 import { OutcomeSwatch, UsageBars, UsageDonut } from '../components/UsageCharts.tsx'
 import { useAdminData } from '../hooks/useAdminData.ts'
 import { useApiPeriod } from '../hooks/useApiPeriod.ts'
 import { OUTCOMES } from '../lib/apiOutcomes.ts'
-import { axisLabels, sliceRange, serviceName, serviceUse } from '../lib/apiUsageText.ts'
+import { axisLabels, serviceName, serviceUse, sliceRange } from '../lib/apiUsageText.ts'
 import { cn } from '../lib/utils.ts'
 import type { ApiServiceUsage, ApiUsagePeriod } from '../models/admin.ts'
 import { fetchApiUsage } from '../services/apiUsage.ts'
@@ -99,9 +100,17 @@ function ServiceCard({ usage, period, alone }: { usage: ApiServiceUsage; period:
               </li>
             ))}
           </ul>
-          <p className="mt-2 border-t border-card-foreground/8 pt-2.5 text-sm text-card-muted-foreground">
-            {t('admin.api.noQuota', { times: usage.totals.rateLimited })}
-          </p>
+          {usage.storageBytes === undefined || usage.storageLimitBytes === undefined ? (
+            <p className="mt-2 border-t border-card-foreground/8 pt-2.5 text-sm text-card-muted-foreground">
+              {t('admin.api.noQuota', { times: usage.totals.rateLimited })}
+            </p>
+          ) : (
+            <StorageGauge
+              used={usage.storageBytes}
+              limit={usage.storageLimitBytes}
+              className="mt-2 border-t border-card-foreground/8 pt-2.5"
+            />
+          )}
         </div>
         {alone && (
           <div className="sm:col-span-2 lg:col-span-1">

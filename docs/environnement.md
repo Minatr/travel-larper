@@ -85,6 +85,8 @@ Un volume créé par l'ancienne image `postgis/postgis` n'est pas compatible ave
 | `LOGIN_FAILURES_PER_ACCOUNT_PER_HOUR` | backend | échecs de connexion tolérés par compte en une heure, toutes IP confondues ; au-delà, le compte est bloqué jusqu'à la fin de l'heure, contre les essais depuis de nombreuses IP (défaut 10) ; vide = défaut |
 | `SESSION_IDLE_TIMEOUT_HOURS` | backend | une session expire après cette durée sans activité ; elle est prolongée à chaque utilisation (défaut 336 h, soit 14 jours) ; vide = défaut |
 | `ADMIN_VERIFICATION_MINUTES` | backend | durée d'accès au panneau d'administration après un code de double authentification, fixe et jamais prolongée (défaut 15 min) ; vide = défaut |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | backend | compte Cloudflare et bucket R2 des photos de profil (`travel-larper-dev` en local, `travel-larper-prod` en production) ; pas secrets |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | backend | clé d'un jeton d'API R2 limité au bucket de l'environnement (lecture et écriture d'objets) : **secrets**, seulement dans `.env` ; sans les quatre variables R2, les photos sont désactivées |
 
 ## 4. Vers la production
 
@@ -97,6 +99,7 @@ Un volume créé par l'ancienne image `postgis/postgis` n'est pas compatible ave
 | Proxy `/api` | Vite | reverse proxy (Caddy, Nginx ou Traefik, à choisir), qui gère aussi HTTPS |
 | Base | port 5432 ouvert sur la machine | port **non exposé** : seul le backend y accède par le réseau Docker |
 | Secrets | `.env` local avec valeurs factices | variables d'environnement du serveur, mots de passe forts, jamais dans Git |
+| Photos (R2) | bucket `travel-larper-dev`, sa propre clé | bucket `travel-larper-prod`, une autre clé : une fuite de la clé de dev ne touche pas aux photos des utilisateurs |
 | Fichiers | `Dockerfile.dev`, `docker-compose.yml` | `Dockerfile` (prod) par service + un fichier Compose de prod séparé |
 
 Le code applicatif n'a rien à changer : il lit sa configuration depuis l'environnement (`DATABASE_URL`, `API_PORT`) et le frontend appelle `/api` en chemin relatif.

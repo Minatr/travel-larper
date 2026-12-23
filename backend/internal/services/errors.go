@@ -1,6 +1,9 @@
 package services
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // ErrDatabaseUnavailable is returned when the database cannot be reached.
 var ErrDatabaseUnavailable = errors.New("database unavailable")
@@ -78,4 +81,16 @@ var (
 	ErrPlaceNotFound = errors.New("place not found")
 	// ErrManualHours is returned for a lookup of hours the user set by hand: a lookup never replaces them.
 	ErrManualHours = errors.New("hours set by hand")
+)
+
+// Errors of the profile photos.
+var (
+	// ErrPhotosUnavailable is returned while R2 is not set up, or when it does not answer.
+	ErrPhotosUnavailable = errors.New("photos unavailable")
+	// ErrInvalidPhoto is returned for a file that is not a square JPEG of the accepted size.
+	ErrInvalidPhoto = errors.New("invalid photo")
+	// ErrPhotoNotFound is returned for a photo that is not the current one of the user.
+	ErrPhotoNotFound = errors.New("photo not found")
+	// ErrPhotoStorageFull is returned once the photos take the space allowed: unavailable for the user too.
+	ErrPhotoStorageFull = fmt.Errorf("photo storage full: %w", ErrPhotosUnavailable)
 )

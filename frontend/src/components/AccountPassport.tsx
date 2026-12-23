@@ -131,6 +131,7 @@ export function AccountPassport({ user, gone }: { user: CurrentUser; gone: boole
           <Stitches />
           <PassportPhoto
             displayName={user.displayName}
+            photoUrl={user.photoUrl}
             className={cn('size-10 rounded text-xl', open && 'ring-2 ring-selection ring-offset-2 ring-offset-card')}
           />
           {user.status !== 'active' && <AccountStatusMark status={user.status} className="top-0.5 right-0.5" />}

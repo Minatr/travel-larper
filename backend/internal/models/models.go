@@ -80,4 +80,6 @@ type User struct {
 	StatusChangedAt time.Time
 	ActivatedAt     *time.Time
 	Language        *string
+	PhotoID         *string
+	PhotoBytes      *int32
 }

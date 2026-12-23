@@ -52,6 +52,8 @@ type Config struct {
 	WriteTimeout                time.Duration
 	IdleTimeout                 time.Duration
 	ShutdownTimeout             time.Duration
+	// R2 holds the credentials of the photos' bucket; R2.Configured is false without them.
+	R2 R2Settings
 }
 
 // Load reads the configuration from the environment.
@@ -122,6 +124,7 @@ func Load() (Config, error) {
 		WriteTimeout:                       writeTimeout,
 		IdleTimeout:                        idleTimeout,
 		ShutdownTimeout:                    shutdownTimeout,
+		R2:                                 loadR2Settings(),
 	}, nil
 }
 

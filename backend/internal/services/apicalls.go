@@ -29,12 +29,14 @@ const (
 	APIServiceGoogleMaps APIService = "google_maps"
 	// APIServiceNominatim reads the opening hours and practical details of a place in OpenStreetMap.
 	APIServiceNominatim APIService = "nominatim"
+	// APIServiceR2 keeps the files of the profile photos (Cloudflare R2): uploads, reads and deletions.
+	APIServiceR2 APIService = "r2"
 )
 
 // APIServices lists every service the app calls, in the order the admin panel shows them: a service gets its place
 // there as soon as it is counted, even before its first call.
 func APIServices() []APIService {
-	return []APIService{APIServiceWikivoyage, APIServicePhoton, APIServiceGoogleMaps, APIServiceNominatim}
+	return []APIService{APIServiceWikivoyage, APIServicePhoton, APIServiceGoogleMaps, APIServiceNominatim, APIServiceR2}
 }
 
 // APICallOutcome is how a request to an external service ended: answered, served by the cache instead, failed, or

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Minatr/travel-larper/backend/internal/config"
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
@@ -16,6 +17,7 @@ type fakeAPIUsageStore struct {
 	lastError *models.GetLastAPIErrorRow
 	stats     models.GetAPICallStatsRow
 	asked     models.CountAPICallsBySliceParams
+	photos    int64
 }
 
 func (s *fakeAPIUsageStore) CountAPICallsBySlice(
@@ -50,6 +52,10 @@ func (s *fakeAPIUsageStore) GetAPICallStats(
 	return s.stats, nil
 }
 
+func (s *fakeAPIUsageStore) SumPhotoBytes(context.Context) (int64, error) {
+	return s.photos, nil
+}
+
 var usageNow = time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 
 func newUsageService(store *fakeAPIUsageStore) *APIUsageService {
@@ -63,14 +69,20 @@ func TestAPIUsageServiceList(t *testing.T) {
 		{Service: "wikivoyage", Slice: 2, Failed: 1},
 		// A service no longer called is left out.
 		{Service: "retired", Slice: 0, Ok: 9},
-	}}
+	}, photos: 52_000}
 
 	usages, err := newUsageService(store).List(context.Background(), UsageLastDay)
 
-	if err != nil || len(usages) != 4 || usages[0].Service != APIServiceWikivoyage ||
+	if err != nil || len(usages) != 5 || usages[0].Service != APIServiceWikivoyage ||
 		usages[1].Service != APIServicePhoton || usages[2].Service != APIServiceGoogleMaps ||
-		usages[3].Service != APIServiceNominatim {
-		t.Fatalf("List() = %+v, %v, want Wikivoyage, Photon, Google Maps then Nominatim", usages, err)
+		usages[3].Service != APIServiceNominatim || usages[4].Service != APIServiceR2 {
+		t.Fatalf("List() = %+v, %v, want Wikivoyage, Photon, Google Maps, Nominatim then R2", usages, err)
+	}
+	// Only R2 keeps files: the space of the photos.
+	if usages[4].StorageBytes == nil || *usages[4].StorageBytes != 52_000 || usages[0].StorageBytes != nil ||
+		usages[4].StorageLimitBytes == nil || *usages[4].StorageLimitBytes != config.PhotoStorageLimitBytes {
+		t.Fatalf("storage = %v for R2, %v for Wikivoyage, want 52000 then none", usages[4].StorageBytes,
+			usages[0].StorageBytes)
 	}
 	// Photon, never called over the period, is listed all the same.
 	if usages[1].Totals != (UsageCounts{}) || len(usages[1].Slices) != 3 {

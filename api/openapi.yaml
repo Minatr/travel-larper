@@ -176,6 +176,75 @@ paths:
               $ref: "#/components/headers/SessionCookie"
         default:
           $ref: "#/components/responses/Error"
+  /account/photo:
+    put:
+      operationId: uploadProfilePhoto
+      summary: >-
+        Replace the profile photo with a square JPEG, cropped in the browser (photos_unavailable when the storage is
+        not set up).
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              description: >-
+                A square JPEG of 64 to 1024 pixels, 300 KB at most (request_too_large). The server decodes it and
+                encodes it again, which drops every metadata (GPS position, camera); anything else is invalid_photo.
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The user, with the new photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteProfilePhoto
+      summary: Remove the profile photo; the initial of the name shows again.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The user, without a photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+  /account/photo/{photoId}:
+    get:
+      operationId: getProfilePhoto
+      summary: >-
+        Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new
+        address, so this one can be cached for good; an older photo is not_found.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{32}$"
+      responses:
+        "200":
+          description: The photo.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
   /admin/users:
     get:
       operationId: listAdminAccounts
@@ -830,7 +899,8 @@ components:
             account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
             wrong_password (400): the password confirming an action on the account is not the account's. On DELETE
             /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status
-            changed meanwhile.
+            changed meanwhile. On /account/photo: invalid_photo (400) for a file that is not a square JPEG of the
+            accepted size, photos_unavailable (503) while the storage of the photos is not set up or not answering.
           enum:
             - invalid_parameter
             - invalid_body
@@ -841,6 +911,8 @@ components:
             - email_taken
             - invalid_credentials
             - wrong_password
+            - invalid_photo
+            - photos_unavailable
             - unauthorized
             - account_pending
             - account_refused
@@ -956,6 +1028,14 @@ components:
           description: The period cut in slices, the oldest first.
           items:
             $ref: "#/components/schemas/ApiCallCounts"
+        storageBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+        storageLimitBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
     ApiUsageList:
       type: object
       required: [period, services]
@@ -1025,6 +1105,14 @@ components:
           type: integer
           format: int64
           description: The requests made by visitors who were not logged in.
+        storageBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+        storageLimitBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
     AdminFailingService:
       type: object
       required: [service, failures]
@@ -1593,6 +1681,9 @@ components:
           description: >-
             When an admin first approved the account (its creation for an admin): the "travelling since" of the
             profile. Absent while the account was never approved.
+        photoUrl:
+          type: string
+          description: Where the profile photo is (GET /account/photo/{photoId}). Absent without a photo.
         language:
           description: The language chosen in the profile, which wins over the browser's. Absent until one is chosen.
           allOf:

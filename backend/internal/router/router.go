@@ -26,6 +26,7 @@ const (
 	twoFactorVerifyRoute  = basePath + "/auth/totp/verify"
 	passwordRoute         = basePath + "/account/password"
 	accountRoute          = basePath + "/account"
+	photoRoute            = basePath + "/account/photo"
 	unblockAccountRoute   = basePath + "/admin/users/{id}/unblock"
 	countryInfoRoute      = basePath + "/countries/{code}"
 	placeSearchRoute      = basePath + "/places/search"
@@ -62,6 +63,7 @@ type Controllers struct {
 	*controllers.RegistrationController
 	*controllers.SessionController
 	*controllers.AccountSettingsController
+	*controllers.ProfilePhotoController
 	*controllers.CountryController
 	*controllers.CountryNoteController
 	*controllers.PlaceController
@@ -95,6 +97,8 @@ type Options struct {
 	// PlaceSearchRateLimitPerMinute is per account, for the search for new places, the address, the Google Maps links
 	// and the lookups in OpenStreetMap together: each calls Photon, Google or Nominatim.
 	PlaceSearchRateLimitPerMinute int
+	// PhotoUploadsPerHour is per account, for the uploads and removals of the profile photo together.
+	PhotoUploadsPerHour int
 }
 
 // Routes builds the HTTP handler that maps every route of openapi.yaml to its controller method.
@@ -128,6 +132,7 @@ func Routes(
 		// Applied in reverse order: the rate limits by IP run first, then the session check, the account status
 		// check, the admin check and the rate limits by account.
 		Middlewares: []api.MiddlewareFunc{
+			middleware.UserRateLimit([]string{photoRoute}, options.PhotoUploadsPerHour, time.Hour, logger),
 			middleware.UserRateLimit(
 				[]string{placeSearchRoute, placeAddressRoute, placeLinkRoute, placeHoursLookupRoute, placeOsmInfoRoute},
 				options.PlaceSearchRateLimitPerMinute,
