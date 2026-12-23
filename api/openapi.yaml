@@ -292,11 +292,11 @@ paths:
   /admin/users/{id}:
     patch:
       operationId: updateAdminAccount
-      summary: Admins only. Approve, refuse or suspend an account.
+      summary: Admins only. Refuse or suspend an account.
       description: >-
-        Allowed: pending to active (approve) or refused (refuse), active to suspended (suspend); unblocking has its own
-        route. No action applies to an admin account nor to one's own account. Refusing or suspending closes the
-        sessions of the account.
+        Allowed: pending to refused (refuse), active to suspended (suspend). Approving and unblocking give an access:
+        they have their own routes, which ask for the admin's two-factor code. No action applies to an admin account
+        nor to one's own account. Refusing or suspending closes the sessions of the account.
       tags: [admin]
       security:
         - cookieAuth: []
@@ -319,6 +319,41 @@ paths:
       responses:
         "200":
           description: The account with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/users/{id}/approve:
+    post:
+      operationId: approveAdminAccount
+      summary: Admins only. Approve a pending account, with the two-factor code of the admin.
+      description: >-
+        A route of its own so that it has the per-IP limit of the routes that check a code. Not on an admin account
+        nor on one's own account. No longer pending: invalid_status_transition (409).
+      tags: [admin]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            x-go-type: uuid.UUID
+            x-go-type-import:
+              path: github.com/google/uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCode"
+      responses:
+        "200":
+          description: The account, now active.
           content:
             application/json:
               schema:
@@ -1191,8 +1226,9 @@ components:
       required: [status]
       properties:
         status:
+          description: Approving goes through /admin/users/{id}/approve, with a two-factor code.
           type: string
-          enum: [active, refused, suspended]
+          enum: [refused, suspended]
     TwoFactorCode:
       type: object
       required: [code]

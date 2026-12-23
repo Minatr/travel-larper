@@ -14,9 +14,10 @@ import (
 	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
-// allowedTransitions lists, for each status, the statuses an admin can move an account to with ChangeStatus.
+// allowedTransitions lists, for each status, the statuses an admin can move an account to with ChangeStatus: those
+// that take an access away. Giving one (Approve, Unblock) asks for the admin's two-factor code.
 var allowedTransitions = map[string][]string{
-	AccountPending: {AccountActive, AccountRefused},
+	AccountPending: {AccountRefused},
 	AccountActive:  {AccountSuspended},
 }
 
@@ -214,8 +215,8 @@ func readStatusOrder(text string) (int32, bool) {
 	}
 }
 
-// ChangeStatus approves, refuses or suspends an account; unblocking goes through Unblock. Admin accounts and one's own
-// account are protected. Refusing or suspending closes the sessions of the account.
+// ChangeStatus refuses or suspends an account; approving and unblocking go through Approve and Unblock. Admin
+// accounts and one's own account are protected. Refusing or suspending closes the sessions of the account.
 func (s *AccountService) ChangeStatus(
 	ctx context.Context,
 	admin SessionUser,
@@ -233,6 +234,30 @@ func (s *AccountService) ChangeStatus(
 		return Account{}, ErrAdminAccountProtected
 	}
 	return s.apply(ctx, account, status)
+}
+
+// Approve makes a pending account active once the two-factor code of the admin is checked. Admin accounts are
+// protected.
+func (s *AccountService) Approve(
+	ctx context.Context,
+	admin SessionUser,
+	accountID uuid.UUID,
+	code string,
+) (Account, error) {
+	account, err := s.findTarget(ctx, admin, accountID)
+	if err != nil {
+		return Account{}, err
+	}
+	if account.Status != AccountPending {
+		return Account{}, ErrInvalidStatusTransition
+	}
+	if account.Role == RoleAdmin {
+		return Account{}, ErrAdminAccountProtected
+	}
+	if err := s.codes.Verify(ctx, admin, code); err != nil {
+		return Account{}, err
+	}
+	return s.apply(ctx, account, AccountActive)
 }
 
 // Unblock makes a suspended or refused account active again, admin accounts included, once the two-factor code of the

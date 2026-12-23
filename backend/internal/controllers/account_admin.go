@@ -23,6 +23,7 @@ type AccountManager interface {
 		accountID uuid.UUID,
 		status string,
 	) (services.Account, error)
+	Approve(ctx context.Context, admin services.SessionUser, accountID uuid.UUID, code string) (services.Account, error)
 	Unblock(ctx context.Context, admin services.SessionUser, accountID uuid.UUID, code string) (services.Account, error)
 }
 
@@ -72,7 +73,7 @@ func (c *AccountAdminController) ListAdminAccounts(
 	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccountPage(page))
 }
 
-// UpdateAdminAccount approves, refuses or suspends an account.
+// UpdateAdminAccount refuses or suspends an account.
 func (c *AccountAdminController) UpdateAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	admin, ok := middleware.SessionUser(r.Context())
 	if !ok {
@@ -98,11 +99,31 @@ func (c *AccountAdminController) UpdateAdminAccount(w http.ResponseWriter, r *ht
 	views.WriteJSON(w, c.logger, http.StatusOK, views.NewAdminAccount(account))
 }
 
+// ApproveAdminAccount approves a pending account with the two-factor code of the admin.
+func (c *AccountAdminController) ApproveAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	c.withCode(w, r, "approve account", func(admin services.SessionUser, code string) (services.Account, error) {
+		return c.accounts.Approve(r.Context(), admin, id, code)
+	})
+}
+
 // UnblockAdminAccount unblocks an account with the two-factor code of the admin.
 func (c *AccountAdminController) UnblockAdminAccount(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	c.withCode(w, r, "unblock account", func(admin services.SessionUser, code string) (services.Account, error) {
+		return c.accounts.Unblock(r.Context(), admin, id, code)
+	})
+}
+
+// withCode reads the admin's two-factor code from the body, runs the action that gives an access and answers with the
+// account it changed.
+func (c *AccountAdminController) withCode(
+	w http.ResponseWriter,
+	r *http.Request,
+	action string,
+	run func(admin services.SessionUser, code string) (services.Account, error),
+) {
 	admin, ok := middleware.SessionUser(r.Context())
 	if !ok {
-		c.logger.Error("unblock account: route not protected by RequireSession")
+		c.logger.Error(action + ": route not protected by RequireSession")
 		views.WriteError(w, c.logger, api.ErrorCodeInternalError)
 		return
 	}
@@ -112,7 +133,7 @@ func (c *AccountAdminController) UnblockAdminAccount(w http.ResponseWriter, r *h
 		return
 	}
 
-	account, err := c.accounts.Unblock(r.Context(), admin, id, body.Code)
+	account, err := run(admin, body.Code)
 	if err != nil {
 		c.writeError(w, err)
 		return
@@ -131,7 +152,7 @@ func (c *AccountAdminController) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrInvalidTwoFactorCode):
 		views.WriteError(w, c.logger, api.ErrorCodeInvalidTwoFactorCode)
 	case errors.Is(err, services.ErrTooManyTwoFactorFailures):
-		c.logger.Warn("unblock blocked: too many wrong codes on one account")
+		c.logger.Warn("admin action blocked: too many wrong codes on one account")
 		views.WriteError(w, c.logger, api.ErrorCodeRateLimited)
 	default:
 		c.logger.Error("change account status", "error", err)

@@ -10,11 +10,11 @@ import { TwoFactorCodeForm } from './TwoFactorCodeForm.tsx'
 import { Button } from './ui/button.tsx'
 
 /** An action waiting for the admin's confirmation. */
-export type PendingAction = { account: AdminAccount; action: 'refuse' | 'suspend' | 'unblock' }
+export type PendingAction = { account: AdminAccount; action: AccountAction }
 
 /**
- * Asks the admin to confirm refusing or suspending an account, or for a two-factor code to unblock it. Closes once
- * the action succeeded; otherwise tells why.
+ * Asks the admin to confirm refusing or suspending an account, or for a two-factor code to approve or unblock it: an
+ * action that gives an access. Closes once the action succeeded; otherwise tells why.
  */
 export function AccountActionDialog({
   pending,
@@ -65,8 +65,8 @@ export function AccountActionDialog({
           <AlertDialog.Description className="mb-4 text-sm text-card-muted-foreground">
             {t(`admin.accounts.dialogs.${action}.message`)}
           </AlertDialog.Description>
-          {action === 'unblock' ? (
-            <TwoFactorCodeForm state={state} submitLabel={t('admin.accounts.actions.unblock')} onSubmit={confirm} />
+          {action === 'approve' || action === 'unblock' ? (
+            <TwoFactorCodeForm state={state} submitLabel={t(`admin.accounts.actions.${action}`)} onSubmit={confirm} />
           ) : (
             <>
               {state.kind === 'failed' && (

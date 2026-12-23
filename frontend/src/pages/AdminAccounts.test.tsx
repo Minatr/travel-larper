@@ -72,6 +72,15 @@ async function card(email: string) {
   return within((await screen.findByText(email)).closest('li') as HTMLElement)
 }
 
+// Approves the account `email` from its card: the dialog, then the two-factor code.
+async function approve(email: string) {
+  fireEvent.click((await card(email)).getByRole('button', { name: 'Approve' }))
+  const dialog = await screen.findByRole('alertdialog', { name: `Approve ${email}?` })
+  fireEvent.change(within(dialog).getByLabelText('Code from the app'), { target: { value: '123456' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+  return dialog
+}
+
 describe('admin accounts', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -95,20 +104,36 @@ describe('admin accounts', () => {
     expect((await card('admin@example.com')).getByText('Your account')).toBeInTheDocument()
   })
 
-  it('approves a pending account at once', async () => {
+  it('asks for a two-factor code to approve a pending account', async () => {
     const fetchMock = stubApi({
       [FIRST_PAGE]: page([pendingUser]),
-      [`/api/admin/users/${pendingUser.id}`]: () => Response.json({ ...pendingUser, status: 'active' }),
+      [`/api/admin/users/${pendingUser.id}/approve`]: () => Response.json({ ...pendingUser, status: 'active' }),
     })
     renderPanel()
 
-    fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
+    await approve('pending@example.com')
 
     expect(await (await card('pending@example.com')).findByRole('button', { name: 'Suspend' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/admin/users/${pendingUser.id}`,
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'active' }) }),
+      `/api/admin/users/${pendingUser.id}/approve`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: '123456' }) }),
     )
+  })
+
+  it('keeps the account pending with a wrong code, and closes on cancel', async () => {
+    stubApi({
+      [FIRST_PAGE]: page([pendingUser]),
+      [`/api/admin/users/${pendingUser.id}/approve`]: () =>
+        Response.json({ code: 'invalid_two_factor_code', message: '' }, { status: 400 }),
+    })
+    renderPanel()
+
+    const dialog = await approve('pending@example.com')
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('This code is incorrect')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect((await card('pending@example.com')).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })
 
   it('asks to confirm a suspension', async () => {
@@ -178,13 +203,13 @@ describe('admin accounts', () => {
   it('shows the counts by status on the tabs, and moves one on an approval', async () => {
     stubApi({
       [FIRST_PAGE]: page([pendingUser], undefined, { pending: 3, active: 6, suspended: 1, refused: 0 }),
-      [`/api/admin/users/${pendingUser.id}`]: () => Response.json({ ...pendingUser, status: 'active' }),
+      [`/api/admin/users/${pendingUser.id}/approve`]: () => Response.json({ ...pendingUser, status: 'active' }),
     })
     renderPanel()
 
     expect(await screen.findByRole('tab', { name: 'All 10' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'To approve 3' })).toBeInTheDocument()
-    fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
+    await approve('pending@example.com')
 
     expect(await screen.findByRole('tab', { name: 'To approve 2' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Active 7' })).toBeInTheDocument()
@@ -211,12 +236,12 @@ describe('admin accounts', () => {
     stubApi({
       [FIRST_PAGE]: page([pendingUser], 'after-pending'),
       '/api/admin/users?cursor=after-pending': () => new Promise((resolve) => (answerNextPage = resolve)),
-      [`/api/admin/users/${pendingUser.id}`]: () => Response.json({ ...pendingUser, status: 'active' }),
+      [`/api/admin/users/${pendingUser.id}/approve`]: () => Response.json({ ...pendingUser, status: 'active' }),
     })
     renderPanel()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
-    fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
+    await approve('pending@example.com')
     await (await card('pending@example.com')).findByRole('button', { name: 'Suspend' })
     // Approved meanwhile, the account now sorts after the cursor: the next page brings it again.
     answerNextPage(
@@ -234,14 +259,14 @@ describe('admin accounts', () => {
   it('tells when an account changed before its approval', async () => {
     stubApi({
       [FIRST_PAGE]: page([pendingUser]),
-      [`/api/admin/users/${pendingUser.id}`]: () =>
+      [`/api/admin/users/${pendingUser.id}/approve`]: () =>
         Response.json({ code: 'invalid_status_transition', message: '' }, { status: 409 }),
     })
     renderPanel()
 
-    fireEvent.click((await card('pending@example.com')).getByRole('button', { name: 'Approve' }))
+    const dialog = await approve('pending@example.com')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'This account changed in the meantime: the list was reloaded.',
     )
   })

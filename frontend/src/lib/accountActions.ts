@@ -24,11 +24,9 @@ export function availableActions(account: AdminAccount, ownId: string): AccountA
   }
 }
 
-/** The status an action gives the account; unblocking has its own route. */
-export function statusAfter(action: Exclude<AccountAction, 'unblock'>): AccountStatusChange {
+/** The status an action that takes an access away gives the account; approving and unblocking have their own routes. */
+export function statusAfter(action: 'refuse' | 'suspend'): AccountStatusChange {
   switch (action) {
-    case 'approve':
-      return 'active'
     case 'refuse':
       return 'refused'
     case 'suspend':

@@ -703,6 +703,10 @@
         "unblock": "Débloquer"
       },
       "dialogs": {
+        "approve": {
+          "title": "Valider {{email}} ?",
+          "message": "Le compte pourra utiliser l'appli. Saisis le code de ton application d'authentification pour confirmer."
+        },
         "refuse": {
           "title": "Refuser {{email}} ?",
           "message": "Le compte ne pourra pas utiliser l'appli, et ses sessions sont fermées. Tu pourras le débloquer plus tard."

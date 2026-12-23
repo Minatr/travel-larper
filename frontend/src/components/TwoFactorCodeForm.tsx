@@ -70,6 +70,9 @@ function errorMessage(t: TFunction, reason: TwoFactorFailure): string {
       return t('admin.twoFactor.errors.rateLimited')
     case 'unreachable':
       return t('admin.twoFactor.errors.unreachable')
+    // An action on an account (approve, unblock) another admin made first.
+    case 'invalid_status_transition':
+      return t('admin.accounts.errors.changed')
     default:
       return t('admin.twoFactor.errors.generic')
   }

@@ -27,6 +27,7 @@ type fakeAccountManager struct {
 	gotChange  string
 	gotCode    string
 	gotAccount uuid.UUID
+	gotAction  string
 }
 
 var testAccount = services.Account{
@@ -63,13 +64,23 @@ func (m *fakeAccountManager) ChangeStatus(
 	return testAccount, m.err
 }
 
+func (m *fakeAccountManager) Approve(
+	_ context.Context,
+	_ services.SessionUser,
+	accountID uuid.UUID,
+	code string,
+) (services.Account, error) {
+	m.gotAccount, m.gotCode, m.gotAction = accountID, code, "approve"
+	return testAccount, m.err
+}
+
 func (m *fakeAccountManager) Unblock(
 	_ context.Context,
 	_ services.SessionUser,
 	accountID uuid.UUID,
 	code string,
 ) (services.Account, error) {
-	m.gotAccount, m.gotCode = accountID, code
+	m.gotAccount, m.gotCode, m.gotAction = accountID, code, "unblock"
 	return testAccount, m.err
 }
 
@@ -98,6 +109,9 @@ func sendAccountAdmin(manager *fakeAccountManager, method, target, body string) 
 	})
 	protected.Post("/admin/users/{id}/unblock", func(w http.ResponseWriter, r *http.Request) {
 		controller.UnblockAdminAccount(w, r, uuid.MustParse(chi.URLParam(r, "id")))
+	})
+	protected.Post("/admin/users/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		controller.ApproveAdminAccount(w, r, uuid.MustParse(chi.URLParam(r, "id")))
 	})
 	request := httptest.NewRequest(method, target, strings.NewReader(body))
 	request.Header.Set("Cookie", "session=token")
@@ -181,14 +195,19 @@ func TestAccountAdminControllerUpdate(t *testing.T) {
 	}
 }
 
-func TestAccountAdminControllerUnblock(t *testing.T) {
-	manager := &fakeAccountManager{}
-	target := "/admin/users/" + testAccount.ID.String() + "/unblock"
+func TestAccountAdminControllerActionsWithACode(t *testing.T) {
+	for _, action := range []string{"approve", "unblock"} {
+		t.Run(action, func(t *testing.T) {
+			manager := &fakeAccountManager{}
+			target := "/admin/users/" + testAccount.ID.String() + "/" + action
 
-	recorder := sendAccountAdmin(manager, http.MethodPost, target, `{"code":"123456"}`)
+			recorder := sendAccountAdmin(manager, http.MethodPost, target, `{"code":"123456"}`)
 
-	if recorder.Code != http.StatusOK || manager.gotAccount != testAccount.ID || manager.gotCode != "123456" {
-		t.Fatalf("status %d, got %+v, want 200 with the account and the code", recorder.Code, manager)
+			if recorder.Code != http.StatusOK || manager.gotAction != action || manager.gotAccount != testAccount.ID ||
+				manager.gotCode != "123456" {
+				t.Fatalf("status %d, got %+v, want 200 with the account and the code", recorder.Code, manager)
+			}
+		})
 	}
 }
 
@@ -204,8 +223,15 @@ func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 	}{
 		{name: "unknown status", body: `{"status":"pending"}`, wantStatus: 400, wantCode: api.ErrorCodeInvalidBody},
 		{
-			name:       "unknown account",
+			// Approving gives an access: only through its own route, with a code.
+			name:       "approve without a code",
 			body:       `{"status":"active"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidBody,
+		},
+		{
+			name:       "unknown account",
+			body:       `{"status":"refused"}`,
 			err:        services.ErrAccountNotFound,
 			wantStatus: http.StatusNotFound,
 			wantCode:   api.ErrorCodeNotFound,
@@ -233,6 +259,14 @@ func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 			wantCode:   api.ErrorCodeInvalidTwoFactorCode,
 		},
 		{
+			name:       "wrong code to approve",
+			path:       "/approve",
+			body:       `{"code":"000000"}`,
+			err:        services.ErrInvalidTwoFactorCode,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidTwoFactorCode,
+		},
+		{
 			name:       "too many wrong codes",
 			path:       "/unblock",
 			body:       `{"code":"000000"}`,
@@ -242,7 +276,7 @@ func TestAccountAdminControllerUpdateErrors(t *testing.T) {
 		},
 		{
 			name:       "database failure",
-			body:       `{"status":"active"}`,
+			body:       `{"status":"suspended"}`,
 			err:        errors.New("connection reset"),
 			wantStatus: http.StatusInternalServerError,
 			wantCode:   api.ErrorCodeInternalError,
