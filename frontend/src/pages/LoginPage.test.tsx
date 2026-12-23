@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -47,7 +47,7 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Account: Léa' })).toBeInTheDocument()
     expect(screen.getByText('You are logged in.')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/does-not-exist')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/does-not-exist'))
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/login',
       expect.objectContaining({
@@ -77,7 +77,8 @@ describe('LoginPage', () => {
     await fillAndSubmit('bob@example.com', '12345678')
 
     await screen.findByRole('button', { name: 'Account: Léa' })
-    expect(router.state.location.pathname).toBe('/')
+    // The login page leaves once the user is known, in an effect: a moment after the account shows.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
   it.each([
@@ -206,10 +207,10 @@ describe('header account action', () => {
     )
   })
 
-  // The account button opens a menu (Radix): with the keyboard, as jsdom has no pointer events.
+  // The account passport opens on a click too: jsdom has no pointer to rest on it.
   async function logOut() {
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'Account: Léa' }), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Account: Léa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
   }
 
   it('shows the initial of a logged-in user', async () => {

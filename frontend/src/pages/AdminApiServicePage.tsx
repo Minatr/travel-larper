@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
 import { PeriodTabs } from '../components/PeriodTabs.tsx'
+import { StorageGauge } from '../components/StorageGauge.tsx'
 import { OutcomeSwatch, UsageBars } from '../components/UsageCharts.tsx'
 import { useAdminData } from '../hooks/useAdminData.ts'
 import { useApiPeriod } from '../hooks/useApiPeriod.ts'
@@ -72,6 +73,10 @@ function Detail({ detail }: { detail: ApiServiceUsageDetail }) {
               <p className="mt-1 max-w-[52ch] text-sm text-card-muted-foreground">
                 {t(`admin.api.services.${service}.use`)}
               </p>
+            )}
+            {/* Under the description, beside the limit: the page stays on one screen. */}
+            {detail.storageBytes !== undefined && detail.storageLimitBytes !== undefined && (
+              <StorageGauge used={detail.storageBytes} limit={detail.storageLimitBytes} className="mt-3 max-w-[52ch]" />
             )}
           </div>
           {isKnownApiService(service) && (

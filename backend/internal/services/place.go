@@ -132,6 +132,7 @@ type PlaceLimits struct {
 // PlaceStore reads and writes the places of the users' libraries.
 type PlaceStore interface {
 	ListPlaces(ctx context.Context, arg models.ListPlacesParams) ([]models.ListPlacesRow, error)
+	ListAllPlaces(ctx context.Context, userID uuid.UUID) ([]models.ListAllPlacesRow, error)
 	CreatePlace(ctx context.Context, arg models.CreatePlaceParams) (models.CreatePlaceRow, error)
 	UpdateOwnPlace(ctx context.Context, arg models.UpdatePlaceParams) (models.UpdatePlaceRow, bool, error)
 	DeletePlace(ctx context.Context, arg models.DeletePlaceParams) (int64, error)
@@ -175,6 +176,23 @@ func (s *PlaceService) List(ctx context.Context, userID uuid.UUID, code string) 
 	if err != nil {
 		return nil, fmt.Errorf("list places: %w", err)
 	}
+	return newPlaces(rows)
+}
+
+// ListAll returns the whole library of userID, by country then oldest first.
+func (s *PlaceService) ListAll(ctx context.Context, userID uuid.UUID) ([]Place, error) {
+	rows, err := s.store.ListAllPlaces(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list all places: %w", err)
+	}
+	listed := make([]models.ListPlacesRow, len(rows))
+	for i, row := range rows {
+		listed[i] = models.ListPlacesRow(row)
+	}
+	return newPlaces(listed)
+}
+
+func newPlaces(rows []models.ListPlacesRow) ([]Place, error) {
 	places := make([]Place, 0, len(rows))
 	for _, row := range rows {
 		place, err := newPlace(row)

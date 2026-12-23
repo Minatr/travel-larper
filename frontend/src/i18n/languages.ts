@@ -12,13 +12,8 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number]
 /** Used when the browser asks for no supported language. */
 export const DEFAULT_LANGUAGE: Language = 'en'
 
-/**
- * localStorage key holding the language chosen with the former switcher: still read, so that a choice made before keeps
- * applying until the profile holds the language.
- */
-const STORAGE_KEY = 'language'
-
-function isLanguage(value: string): value is Language {
+/** Whether value is a language the interface speaks. */
+export function isLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value)
 }
 
@@ -36,16 +31,8 @@ export function detectLanguage(browserLanguages: readonly string[]): Language {
   return DEFAULT_LANGUAGE
 }
 
-// TODO(TL-25): the profile's language, which wins at login; this browser's former choice can go then.
-/**
- * Language picked earlier on this browser, or null if none. localStorage can be unavailable (some private modes) or
- * hold a stale value: both count as "no choice".
- */
-export function readStoredLanguage(): Language | null {
-  try {
-    const value = window.localStorage.getItem(STORAGE_KEY)
-    return value !== null && isLanguage(value) ? value : null
-  } catch {
-    return null
-  }
+/** The name of a language in that language, capitalized ("English", "Français"): how its speakers look for it. */
+export function nativeLanguageName(language: Language): string {
+  const name = new Intl.DisplayNames([language], { type: 'language' }).of(language) ?? language
+  return name.charAt(0).toLocaleUpperCase(language) + name.slice(1)
 }

@@ -62,14 +62,20 @@ const MAX_ZOOM = 19
 const PAN_MARGIN_SHARE = 0.25
 /** Zoom levels the user may zoom out past the framed view. */
 const ZOOM_OUT_LEVELS = 0.5
+/** How far the map's center may stray from the framed view's, in pixels, and still count as framed. */
+const FRAMED_CENTER_PX = 24
+/** How far its zoom may stray, in levels, and still count as framed. */
+const FRAMED_ZOOM_LEVELS = 0.1
 
 /**
  * Mounts a country's detailed map in `containerRef`, framed on `view` (the mainland or an inset). A mask dims the other
  * countries; the sea, land borders and the country's labels stay above it. The view stays around `view`; when it
  * changes, the map glides there; another country is drawn on the same map, without loading it again. Calls `onReady`
  * once fully drawn, or `onFailed` when its style cannot load
- * (OpenFreeMap down or unreachable), and `onMove` with its camera once set up and after each move. Returns the map once
- * set up, for what is drawn on it (the places' pins), and null until then.
+ * (OpenFreeMap down or unreachable), and `onMove` with its camera once set up and after each move. Each new value of
+ * `reframes` glides back to the whole of `view`; `onFramed` says, after each move, whether the map shows it as framed.
+ * Returns the map once set up, for what is drawn on it (the places'
+ * pins), and null until then.
  */
 export function useCountryMap(
   containerRef: RefObject<HTMLElement | null>,
@@ -78,6 +84,8 @@ export function useCountryMap(
   onReady: () => void,
   onFailed: () => void,
   onMove: (camera: Camera) => void,
+  reframes: number,
+  onFramed: (framed: boolean) => void,
 ): MapLibreMap | null {
   const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
   // The app's language, for the place names: read once the style is in.
@@ -103,10 +111,12 @@ export function useCountryMap(
   const onReadyRef = useRef(onReady)
   const onFailedRef = useRef(onFailed)
   const onMoveRef = useRef(onMove)
+  const onFramedRef = useRef(onFramed)
   useEffect(() => {
     onReadyRef.current = onReady
     onFailedRef.current = onFailed
     onMoveRef.current = onMove
+    onFramedRef.current = onFramed
   })
   // The view the map frames, and how to glide to another one: set once the map exists.
   const viewRef = useRef(view)
@@ -117,6 +127,14 @@ export function useCountryMap(
       glideRef.current()
     }
   }, [view])
+  // Asked again, the same view: glides back to it from wherever the user went.
+  const reframesRef = useRef(reframes)
+  useEffect(() => {
+    if (reframesRef.current !== reframes) {
+      reframesRef.current = reframes
+      glideRef.current()
+    }
+  }, [reframes])
 
   useEffect(() => {
     const container = containerRef.current
@@ -234,7 +252,10 @@ export function useCountryMap(
       })
       resizeObserver.observe(map.getContainer())
       map.once('idle', () => onReadyRef.current())
-      const moved = () => onMoveRef.current({ center: map.getCenter().toArray(), zoom: map.getZoom() })
+      const moved = () => {
+        onMoveRef.current({ center: map.getCenter().toArray(), zoom: map.getZoom() })
+        onFramedRef.current(isFramed(map, viewRef.current))
+      }
       moved()
       map.on('moveend', moved)
       setReadyMap(map)
@@ -249,6 +270,17 @@ export function useCountryMap(
   }, [containerRef])
 
   return readyMap
+}
+
+// Whether `map` shows `view` as framed: its center and zoom close to the framed camera's, at the map's current size.
+function isFramed(map: MapLibreMap, view: Bounds) {
+  const { clientWidth, clientHeight } = map.getContainer()
+  const camera = mercatorCamera(view, clientWidth, clientHeight, FRAME_PADDING_PX)
+  const center = map.project(camera.center)
+  return (
+    Math.hypot(center.x - clientWidth / 2, center.y - clientHeight / 2) <= FRAMED_CENTER_PX &&
+    Math.abs(map.getZoom() - camera.zoom) <= FRAMED_ZOOM_LEVELS
+  )
 }
 
 // Place names in the app's language ("Bretagne" rather than the style's English "Brittany"), else in Latin letters:

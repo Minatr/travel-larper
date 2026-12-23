@@ -40,6 +40,8 @@
   "country": {
     "mapLabel": "Map of {{name}}",
     "backToGlobe": "Back to the globe",
+    "reframe": "Frame all of {{name}} again",
+    "reframeShort": "Reframe",
     "unavailable": "The map could not be loaded.",
     "loading": "Loading the map…",
     "territories_one": "Distant territory",
@@ -424,7 +426,156 @@
     "loggedOut": "You are logged out.",
     "account": "Account: {{name}}",
     "accountInactive": "Account: {{name}}, {{status}}",
-    "admin": "Administration"
+    "admin": "Administration",
+    "accountDeleted": "Your account is deleted."
+  },
+  "profile": {
+    "backToGlobe": "Globe",
+    "sections": "Profile sections",
+    "since": "Travelling since {{date}}",
+    "sectionNames": {
+      "overview": "Overview",
+      "trips": "My trips",
+      "places": "My places",
+      "countries": "Visited countries",
+      "settings": "Settings"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "trips": "Trips",
+      "places": "Places",
+      "countries": "Countries",
+      "settings": "Settings"
+    },
+    "identity": {
+      "title": "Passport",
+      "name": "Name",
+      "since": "Travelling since",
+      "number": "Passport No.",
+      "language": "Language",
+      "signature": "Holder's signature",
+      "approved": "Approved",
+      "rename": "Change my name",
+      "renameSave": "Save",
+      "renameFailed": "Your name could not be saved. Try again."
+    },
+    "nextDeparture": {
+      "label": "Next departure",
+      "empty": "Prepare your next trip",
+      "hint": "Trips are coming soon: your next departure will show here."
+    },
+    "trips": {
+      "empty": "Your first trip",
+      "emptyHint": "will be written here, alone or with friends.",
+      "soon": "Trips are coming in a later version: a destination, dates, members, your places, the itinerary and the expenses."
+    },
+    "places": {
+      "title": "My places",
+      "count_one": "{{count}} place · {{visited}} visited",
+      "count_other": "{{count}} places · {{visited}} visited",
+      "search": "Search a place, a town",
+      "sortTitle": "Sort by",
+      "sort": "Sort: {{order}}",
+      "sorts": {
+        "country": "by country",
+        "name": "alphabetical",
+        "recent": "latest first"
+      },
+      "countries": "Countries",
+      "categories": "Categories",
+      "continued": "{{country}} (continued)",
+      "next": "Next page",
+      "previous": "Previous page",
+      "visited": "{{name}} visited",
+      "openQuestion": "Open {{name}} on the map of {{country}}?",
+      "openMap": "Open the map",
+      "cancel": "Cancel",
+      "loading": "Loading your places",
+      "loadFailed": "Your places could not be loaded.",
+      "retry": "Try again",
+      "empty": "You have no place yet. Open a country on the globe to add some.",
+      "toGlobe": "Go to the globe",
+      "toggleFailed": "The place could not be changed. Try again.",
+      "spread": "{{current}} / {{total}}"
+    },
+    "countries": {
+      "title": "My countries",
+      "count": "{{visited}} visited · {{planned}} planned",
+      "mapLabel": "World map: {{visited}} countries visited, {{planned}} planned",
+      "legendVisited": "Visited",
+      "legendPlanned": "Planned: places, none visited yet",
+      "sortLabel": "Sort",
+      "sorts": {
+        "name": "A–Z",
+        "places": "Most places"
+      },
+      "visited": "Visited · {{count}}",
+      "planned": "To visit · {{count}}",
+      "places_one": "{{visited}}/{{count}} place visited",
+      "places_other": "{{visited}}/{{count}} places visited",
+      "openQuestion": "Open the map of {{country}}?",
+      "loading": "Loading your countries",
+      "loadFailed": "Your countries could not be loaded.",
+      "empty": "No country yet: add places on a country's map, and they will show here.",
+      "stats": {
+        "visited_one": "country visited",
+        "visited_other": "countries visited",
+        "planned_one": "country to visit",
+        "planned_other": "countries to visit",
+        "places_one": "place visited",
+        "places_other": "places visited"
+      }
+    },
+    "settings": {
+      "preferences": "Preferences",
+      "account": "Account",
+      "email": "Email",
+      "language": "Language",
+      "languageFailed": "Your language could not be saved. Try again.",
+      "password": {
+        "title": "Change the password",
+        "current": "Current password",
+        "new": "New password",
+        "confirm": "Confirm the new password",
+        "hint": "At least {{min}} characters. Your other devices will be logged out.",
+        "submit": "Save",
+        "submitting": "Saving…",
+        "changed": "Password changed. Your other devices are logged out.",
+        "wrongPassword": "The current password is incorrect.",
+        "cancel": "Cancel"
+      }
+    },
+    "photo": {
+      "change": "Change the photo",
+      "title": "Your photo",
+      "hint": "Choose an image, then drag it and zoom to frame it in the square.",
+      "choose": "Choose an image",
+      "chooseAnother": "Choose another image",
+      "cropArea": "Framing of the photo: drag the image or use the arrow keys",
+      "zoom": "Zoom",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "remove": "Remove the photo",
+      "errors": {
+        "unreadable": "This image format is not supported: try a JPEG or PNG photo.",
+        "invalid": "This image could not be used. Try another photo.",
+        "unavailable": "Photos are not available for now. Try again later."
+      }
+    },
+    "figures": {
+      "title": "In figures",
+      "trips_one": "trip",
+      "trips_other": "trips",
+      "places_one": "place",
+      "places_other": "places",
+      "countries_one": "country visited",
+      "countries_other": "countries visited"
+    }
+  },
+  "accountPassport": {
+    "title": "Passport",
+    "profile": "My profile"
   },
   "auth": {
     "close": "Close"
@@ -680,6 +831,12 @@
           "what": "Opening hours and details of places",
           "use": "Reads the opening hours, website, phone, entry fee and means of payment of a place in OpenStreetMap: in its form while it is added, once it is added, or when its hours are set back to automatic.",
           "policy": "No key: the OpenStreetMap Foundation's server allows lookups triggered by a user, one a second at most. Each account may make 200 lookups over 24 hours, 60 a minute together with the place search; an answer is kept 7 days."
+        },
+        "r2": {
+          "name": "Cloudflare R2",
+          "what": "Storage of the profile photos",
+          "use": "Keeps the file of each account's profile photo: upload, read when a browser has not cached it yet, deletion when it is replaced or removed.",
+          "policy": "Cloudflare's free plan: 10 GB of storage, 1 million writes and deletions and 10 million reads a month, with no download fees. R2 cannot cap itself: the app refuses new photos past 9 GB. Each account may change or remove its photo 10 times an hour."
         }
       },
       "detail": {
@@ -702,6 +859,13 @@
         "noTime": "no real call over the period",
         "visitors": "Requests from visitors not logged in",
         "visitorsHint": "the rest comes from accounts"
+      },
+      "storage": {
+        "label": "Storage",
+        "of": "of {{total}} · {{share}} %",
+        "value": "{{used}} of {{total}}",
+        "nearlyFull": "Nearly full: past the limit, new photos will be refused.",
+        "full": "Full: new photos are refused."
       }
     },
     "overview": {
@@ -780,5 +944,20 @@
     "alaska": "Alaska",
     "hawaii": "Hawaii",
     "socotra": "Socotra"
+  },
+  "deleteAccount": {
+    "open": "Delete my account",
+    "openPending": "Delete my sign-up",
+    "title": "Delete your account?",
+    "warning": "Your account, your places and your notes will be erased for good. There is no going back.",
+    "warningPending": "Your sign-up will be erased. You can sign up again later with the same address.",
+    "password": "Your password, to confirm",
+    "submit": "Delete for good",
+    "submitting": "Deleting…",
+    "cancel": "Cancel",
+    "errors": {
+      "wrongPassword": "The password is incorrect.",
+      "statusChanged": "An admin changed the status of your account meanwhile: reload the page."
+    }
   }
 }

@@ -3,9 +3,12 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/Minatr/travel-larper/backend/internal/models"
 )
 
 type fakeAdminInserter struct {
@@ -62,6 +65,52 @@ func TestAdminCreationServiceCreateAdmin(t *testing.T) {
 					admins.insertedHash,
 					tt.wantEmail,
 				)
+			}
+		})
+	}
+}
+
+type fakeAdminRemover struct {
+	admin models.DeleteAdminRow
+	found bool
+	err   error
+}
+
+func (f fakeAdminRemover) RemoveAdmin(context.Context, string) (models.DeleteAdminRow, bool, error) {
+	return f.admin, f.found, f.err
+}
+
+func TestDeleteAdmin(t *testing.T) {
+	errDatabase := errors.New("connection reset")
+	photoID := "0123456789abcdef0123456789abcdef"
+	withPhoto := models.DeleteAdminRow{ID: uuid.New(), PhotoID: &photoID}
+	tests := []struct {
+		name        string
+		store       fakeAdminRemover
+		wantErr     error
+		wantDeleted []string
+	}{
+		{name: "admin deleted", store: fakeAdminRemover{found: true}},
+		{
+			name:        "admin deleted with its photo",
+			store:       fakeAdminRemover{admin: withPhoto, found: true},
+			wantDeleted: []string{photoID},
+		},
+		{name: "no such admin", store: fakeAdminRemover{}, wantErr: ErrAdminNotFound},
+		{name: "database failure", store: fakeAdminRemover{err: errDatabase}, wantErr: errDatabase},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			photos := &fakePhotoFiles{}
+
+			err := DeleteAdmin(context.Background(), tt.store, photos, "admin@example.com")
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("DeleteAdmin() error = %v, want %v", err, tt.wantErr)
+			}
+			if !slices.Equal(photos.deleted, tt.wantDeleted) {
+				t.Fatalf("photo files deleted = %v, want %v", photos.deleted, tt.wantDeleted)
 			}
 		})
 	}

@@ -44,3 +44,25 @@ export function percent(part: number, whole: number): string {
   const share = (part / whole) * 100
   return share < 1 ? '< 1' : String(Math.round(share))
 }
+
+/** A size in bytes, in the unit that keeps it short: "820 kB", "1.2 MB", "3.4 GB". */
+export function formatBytes(bytes: number, language: string): string {
+  const units = [
+    ['gigabyte', 1e9],
+    ['megabyte', 1e6],
+    ['kilobyte', 1e3],
+  ] as const
+  const [unit, size] = units.find(([, size]) => bytes >= size) ?? ['byte', 1]
+  return new Intl.NumberFormat(language, { style: 'unit', unit, maximumFractionDigits: 1 }).format(bytes / size)
+}
+
+// Share of the space allowed past which the panel warns the photos are nearly full.
+const STORAGE_WARNING_SHARE = 0.8
+
+/** How full the space allowed to the photos is: fine, past 80 %, or reached (new photos refused). */
+export function storageLevel(used: number, limit: number): 'ok' | 'nearlyFull' | 'full' {
+  if (used >= limit) {
+    return 'full'
+  }
+  return used >= limit * STORAGE_WARNING_SHARE ? 'nearlyFull' : 'ok'
+}

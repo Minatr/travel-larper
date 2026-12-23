@@ -198,6 +198,7 @@ const (
 	ErrorCodeInvalidDisplayName      ErrorCode = "invalid_display_name"
 	ErrorCodeInvalidEmail            ErrorCode = "invalid_email"
 	ErrorCodeInvalidParameter        ErrorCode = "invalid_parameter"
+	ErrorCodeInvalidPhoto            ErrorCode = "invalid_photo"
 	ErrorCodeInvalidPlace            ErrorCode = "invalid_place"
 	ErrorCodeInvalidStatusTransition ErrorCode = "invalid_status_transition"
 	ErrorCodeInvalidTwoFactorCode    ErrorCode = "invalid_two_factor_code"
@@ -208,12 +209,14 @@ const (
 	ErrorCodeNoteTooLong             ErrorCode = "note_too_long"
 	ErrorCodePasswordTooLong         ErrorCode = "password_too_long"
 	ErrorCodePasswordTooShort        ErrorCode = "password_too_short"
+	ErrorCodePhotosUnavailable       ErrorCode = "photos_unavailable"
 	ErrorCodeRateLimited             ErrorCode = "rate_limited"
 	ErrorCodeRequestTooLarge         ErrorCode = "request_too_large"
 	ErrorCodeSearchUnavailable       ErrorCode = "search_unavailable"
 	ErrorCodeTwoFactorNotEnrolled    ErrorCode = "two_factor_not_enrolled"
 	ErrorCodeTwoFactorRequired       ErrorCode = "two_factor_required"
 	ErrorCodeUnauthorized            ErrorCode = "unauthorized"
+	ErrorCodeWrongPassword           ErrorCode = "wrong_password"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -245,6 +248,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeInvalidParameter:
 		return true
+	case ErrorCodeInvalidPhoto:
+		return true
 	case ErrorCodeInvalidPlace:
 		return true
 	case ErrorCodeInvalidStatusTransition:
@@ -265,6 +270,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodePasswordTooShort:
 		return true
+	case ErrorCodePhotosUnavailable:
+		return true
 	case ErrorCodeRateLimited:
 		return true
 	case ErrorCodeRequestTooLarge:
@@ -276,6 +283,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeTwoFactorRequired:
 		return true
 	case ErrorCodeUnauthorized:
+		return true
+	case ErrorCodeWrongPassword:
 		return true
 	default:
 		return false
@@ -336,6 +345,24 @@ func (e HoursStatus) Valid() bool {
 	case HoursStatusMissing:
 		return true
 	case HoursStatusUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Language.
+const (
+	LanguageEn Language = "en"
+	LanguageFr Language = "fr"
+)
+
+// Valid indicates whether the value is a known member of the Language enum.
+func (e Language) Valid() bool {
+	switch e {
+	case LanguageEn:
+		return true
+	case LanguageFr:
 		return true
 	default:
 		return false
@@ -512,6 +539,11 @@ type AccountCounts struct {
 	Suspended int64 `json:"suspended"`
 }
 
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	Password string `json:"password"`
+}
+
 // AccountStatus defines model for AccountStatus.
 type AccountStatus string
 
@@ -604,6 +636,12 @@ type ApiServiceUsage struct {
 	// Slices The period cut in slices, the oldest first.
 	Slices []ApiCallCounts `json:"slices"`
 
+	// StorageBytes Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+	StorageBytes *int64 `json:"storageBytes,omitempty"`
+
+	// StorageLimitBytes Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
+	StorageLimitBytes *int64 `json:"storageLimitBytes,omitempty"`
+
 	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
 	Totals ApiCallCounts `json:"totals"`
 }
@@ -626,6 +664,12 @@ type ApiServiceUsageDetail struct {
 
 	// SlowMs One real call in 20 answered slower. Absent without any real call.
 	SlowMs *int32 `json:"slowMs,omitempty"`
+
+	// StorageBytes Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+	StorageBytes *int64 `json:"storageBytes,omitempty"`
+
+	// StorageLimitBytes Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
+	StorageLimitBytes *int64 `json:"storageLimitBytes,omitempty"`
 
 	// Totals Requests to a service by outcome. ok: the service answered; cacheHit: our cache answered instead, without calling it; failed: it did not answer properly; rateLimited: it asked to wait (429).
 	Totals ApiCallCounts `json:"totals"`
@@ -697,9 +741,17 @@ type CountrySummaryStatus string
 
 // CurrentUser defines model for CurrentUser.
 type CurrentUser struct {
-	DisplayName string    `json:"displayName"`
-	Email       string    `json:"email"`
-	Id          uuid.UUID `json:"id"`
+	// ActivatedAt When an admin first approved the account (its creation for an admin): the "travelling since" of the profile. Absent while the account was never approved.
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	DisplayName string     `json:"displayName"`
+	Email       string     `json:"email"`
+	Id          uuid.UUID  `json:"id"`
+
+	// Language The language chosen in the profile, which wins over the browser's. Absent until one is chosen.
+	Language *Language `json:"language,omitempty"`
+
+	// PhotoUrl Where the profile photo is (GET /account/photo/{photoId}). Absent without a photo.
+	PhotoUrl *string `json:"photoUrl,omitempty"`
 
 	// Role An admin uses the app like any user and can also open the admin panel.
 	Role   CurrentUserRole   `json:"role"`
@@ -720,12 +772,12 @@ type CurrentUserTwoFactor string
 
 // Error defines model for Error.
 type Error struct {
-	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+	// Code The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile. On /account/photo: invalid_photo (400) for a file that is not a square JPEG of the accepted size, photos_unavailable (503) while the storage of the photos is not set up or not answering.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+// ErrorCode The account_* codes (403) answer any route with `security` except GET /auth/me when the account is not active, so the app can tell why it is blocked. admin_required (403) answers a user that is not an admin on the /admin/... and /auth/totp/... routes. two_factor_not_enrolled and two_factor_required (403) answer an admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand. wrong_password (400): the password confirming an action on the account is not the account's. On DELETE /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status changed meanwhile. On /account/photo: invalid_photo (400) for a file that is not a square JPEG of the accepted size, photos_unavailable (503) while the storage of the photos is not set up or not answering.
 type ErrorCode string
 
 // FoundPlace A place found in OpenStreetMap, not saved yet.
@@ -772,6 +824,9 @@ type HoursSeason struct {
 // HoursStatus What is known of the opening hours. found: read in OpenStreetMap. manual: set by hand. missing: OpenStreetMap has none (a house, a forest). unreadable: OpenStreetMap has some, too complex to read. Missing: never looked up, or the lookup failed.
 type HoursStatus string
 
+// Language A language of the interface.
+type Language string
+
 // LinkedPlace The place of a Google Maps link, not saved yet. A dropped pin has no name; category, address and country are known only when Photon finds a place of that name right there.
 type LinkedPlace struct {
 	Address  *string        `json:"address,omitempty"`
@@ -799,6 +854,14 @@ type OsmInfo struct {
 	PaymentMethods []PaymentMethod `json:"paymentMethods"`
 	Phone          *string         `json:"phone,omitempty"`
 	Website        *string         `json:"website,omitempty"`
+}
+
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword Same bounds as RegisterRequest.password.
+	NewPassword string `json:"newPassword"`
 }
 
 // PaymentMethod A means of payment a place accepts.
@@ -959,6 +1022,15 @@ type PlaceWeek struct {
 	Days Week `json:"days"`
 }
 
+// PreferencesUpdate defines model for PreferencesUpdate.
+type PreferencesUpdate struct {
+	// DisplayName The new name, checked as at sign-up (RegisterRequest.displayName).
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Language A language of the interface.
+	Language *Language `json:"language,omitempty"`
+}
+
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
 	// DisplayName First name or nickname, shown to trip members; spaces around it are trimmed. No control or invisible characters (zero-width space, text direction override): invalid_display_name.
@@ -1038,8 +1110,8 @@ type GetCountryInfoParamsLang string
 
 // ListPlacesParams defines parameters for ListPlaces.
 type ListPlacesParams struct {
-	// Country ISO 3166-1 alpha-2 code, upper case.
-	Country string `form:"country" json:"country"`
+	// Country ISO 3166-1 alpha-2 code, upper case. Left out for every country.
+	Country *string `form:"country,omitempty" json:"country,omitempty"`
 }
 
 // GetPlaceAddressParams defines parameters for GetPlaceAddress.
@@ -1102,6 +1174,15 @@ type SearchPlacesParams struct {
 // SearchPlacesParamsLang defines parameters for SearchPlaces.
 type SearchPlacesParamsLang string
 
+// DeleteAccountJSONRequestBody defines body for DeleteAccount for application/json ContentType.
+type DeleteAccountJSONRequestBody = AccountDeletion
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChange
+
+// UpdatePreferencesJSONRequestBody defines body for UpdatePreferences for application/json ContentType.
+type UpdatePreferencesJSONRequestBody = PreferencesUpdate
+
 // UpdateAdminAccountJSONRequestBody defines body for UpdateAdminAccount for application/json ContentType.
 type UpdateAdminAccountJSONRequestBody = UpdateAccountStatusRequest
 
@@ -1131,6 +1212,24 @@ type SetPlaceHoursJSONRequestBody = PlaceWeek
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// DeleteAccount Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended), and an admin account is deleted on the server only (admin_account_protected).
+	// (DELETE /account)
+	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Replace the password of the logged-in user; every other session of the account is closed.
+	// (PUT /account/password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// DeleteProfilePhoto Remove the profile photo; the initial of the name shows again.
+	// (DELETE /account/photo)
+	DeleteProfilePhoto(w http.ResponseWriter, r *http.Request)
+	// UploadProfilePhoto Replace the profile photo with a square JPEG, cropped in the browser (photos_unavailable when the storage is not set up).
+	// (PUT /account/photo)
+	UploadProfilePhoto(w http.ResponseWriter, r *http.Request)
+	// GetProfilePhoto Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new address, so this one can be cached for good; an older photo is not_found.
+	// (GET /account/photo/{photoId})
+	GetProfilePhoto(w http.ResponseWriter, r *http.Request, photoId string)
+	// UpdatePreferences Change the preferences of the logged-in user, their name included; only the fields sent change.
+	// (PATCH /account/preferences)
+	UpdatePreferences(w http.ResponseWriter, r *http.Request)
 	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
 	// (GET /admin/api-usage)
 	ListAPIUsage(w http.ResponseWriter, r *http.Request, params ListAPIUsageParams)
@@ -1176,7 +1275,7 @@ type ServerInterface interface {
 	// GetHealth Report whether the API and its database are reachable.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// ListPlaces Return the places of the user's library in a country, oldest first.
+	// ListPlaces Return the places of the user's library in a country, oldest first; without a country, the whole library, by country then oldest first.
 	// (GET /places)
 	ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams)
 	// CreatePlace Add a place to the user's library.
@@ -1214,6 +1313,42 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// DeleteAccount Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended), and an admin account is deleted on the server only (admin_account_protected).
+// (DELETE /account)
+func (_ Unimplemented) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangePassword Replace the password of the logged-in user; every other session of the account is closed.
+// (PUT /account/password)
+func (_ Unimplemented) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteProfilePhoto Remove the profile photo; the initial of the name shows again.
+// (DELETE /account/photo)
+func (_ Unimplemented) DeleteProfilePhoto(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadProfilePhoto Replace the profile photo with a square JPEG, cropped in the browser (photos_unavailable when the storage is not set up).
+// (PUT /account/photo)
+func (_ Unimplemented) UploadProfilePhoto(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProfilePhoto Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new address, so this one can be cached for good; an older photo is not_found.
+// (GET /account/photo/{photoId})
+func (_ Unimplemented) GetProfilePhoto(w http.ResponseWriter, r *http.Request, photoId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePreferences Change the preferences of the logged-in user, their name included; only the fields sent change.
+// (PATCH /account/preferences)
+func (_ Unimplemented) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
 // (GET /admin/api-usage)
@@ -1305,7 +1440,7 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPlaces Return the places of the user's library in a country, oldest first.
+// ListPlaces Return the places of the user's library in a country, oldest first; without a country, the whole library, by country then oldest first.
 // (GET /places)
 func (_ Unimplemented) ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1379,6 +1514,102 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// DeleteAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProfilePhoto operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProfilePhoto(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProfilePhoto(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadProfilePhoto operation middleware
+func (siw *ServerInterfaceWrapper) UploadProfilePhoto(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadProfilePhoto(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProfilePhoto operation middleware
+func (siw *ServerInterfaceWrapper) GetProfilePhoto(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "photoId" -------------
+	var photoId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "photoId", chi.URLParam(r, "photoId"), &photoId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "photoId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProfilePhoto(w, r, photoId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAPIUsage operation middleware
 func (siw *ServerInterfaceWrapper) ListAPIUsage(w http.ResponseWriter, r *http.Request) {
@@ -1767,9 +1998,9 @@ func (siw *ServerInterfaceWrapper) ListPlaces(w http.ResponseWriter, r *http.Req
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListPlacesParams
 
-	// ------------- Required query parameter "country" -------------
+	// ------------- Optional query parameter "country" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -2314,6 +2545,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/totp/verify", wrapper.VerifyTwoFactorCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/account/preferences", wrapper.UpdatePreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/account/password", wrapper.ChangePassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/account", wrapper.DeleteAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/account/photo", wrapper.DeleteProfilePhoto)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/account/photo", wrapper.UploadProfilePhoto)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/account/photo/{photoId}", wrapper.GetProfilePhoto)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/users", wrapper.ListAdminAccounts)

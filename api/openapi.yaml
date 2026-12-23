@@ -112,6 +112,140 @@ paths:
           description: The session is verified.
         default:
           $ref: "#/components/responses/Error"
+  /account/preferences:
+    patch:
+      operationId: updatePreferences
+      summary: Change the preferences of the logged-in user, their name included; only the fields sent change.
+      description: "A name refused as at sign-up: invalid_display_name (400)."
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencesUpdate"
+      responses:
+        "200":
+          description: The user, with the preferences saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+  /account/password:
+    put:
+      operationId: changePassword
+      summary: Replace the password of the logged-in user; every other session of the account is closed.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: The password is replaced; this session stays open.
+        default:
+          $ref: "#/components/responses/Error"
+  /account:
+    delete:
+      operationId: deleteAccount
+      summary: >-
+        Delete the account of the logged-in user and everything it saved, for good. Open to an active or pending
+        account; a refused or suspended account stays, so that the refusal holds (account_refused, account_suspended),
+        and an admin account is deleted on the server only (admin_account_protected).
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletion"
+      responses:
+        "204":
+          description: The account is deleted and the session cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+        default:
+          $ref: "#/components/responses/Error"
+  /account/photo:
+    put:
+      operationId: uploadProfilePhoto
+      summary: >-
+        Replace the profile photo with a square JPEG, cropped in the browser (photos_unavailable when the storage is
+        not set up).
+      tags: [account]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              description: >-
+                A square JPEG of 64 to 1024 pixels, 300 KB at most (request_too_large). The server decodes it and
+                encodes it again, which drops every metadata (GPS position, camera); anything else is invalid_photo.
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The user, with the new photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteProfilePhoto
+      summary: Remove the profile photo; the initial of the name shows again.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The user, without a photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        default:
+          $ref: "#/components/responses/Error"
+  /account/photo/{photoId}:
+    get:
+      operationId: getProfilePhoto
+      summary: >-
+        Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new
+        address, so this one can be cached for good; an older photo is not_found.
+      tags: [account]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{32}$"
+      responses:
+        "200":
+          description: The photo.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
   /admin/users:
     get:
       operationId: listAdminAccounts
@@ -390,7 +524,9 @@ paths:
     # Parameters on each operation, not on the path: the router test reads the operations of each path.
     get:
       operationId: listPlaces
-      summary: Return the places of the user's library in a country, oldest first.
+      summary: >-
+        Return the places of the user's library in a country, oldest first; without a country, the whole library, by
+        country then oldest first.
       description: "Unknown country: 404."
       tags: [places]
       security:
@@ -398,14 +534,14 @@ paths:
       parameters:
         - name: country
           in: query
-          required: true
-          description: ISO 3166-1 alpha-2 code, upper case.
+          required: false
+          description: ISO 3166-1 alpha-2 code, upper case. Left out for every country.
           schema:
             type: string
             pattern: "^[A-Z]{2}$"
       responses:
         "200":
-          description: The user's places in the country; an empty list when there is none.
+          description: The user's places in the country, or in all of them; an empty list when there is none.
           content:
             application/json:
               schema:
@@ -764,6 +900,10 @@ components:
             admin on the /admin/... routes until the session is verified with a code. On /admin/users/{id} and
             /admin/users/{id}/unblock: invalid_status_transition (409) and admin_account_protected (403, an admin
             account other than unblocked, or one's own account). manual_hours (409): a lookup on hours set by hand.
+            wrong_password (400): the password confirming an action on the account is not the account's. On DELETE
+            /account: admin_account_protected (403) for an admin, invalid_status_transition (409) when the status
+            changed meanwhile. On /account/photo: invalid_photo (400) for a file that is not a square JPEG of the
+            accepted size, photos_unavailable (503) while the storage of the photos is not set up or not answering.
           enum:
             - invalid_parameter
             - invalid_body
@@ -773,6 +913,9 @@ components:
             - password_too_long
             - email_taken
             - invalid_credentials
+            - wrong_password
+            - invalid_photo
+            - photos_unavailable
             - unauthorized
             - account_pending
             - account_refused
@@ -888,6 +1031,14 @@ components:
           description: The period cut in slices, the oldest first.
           items:
             $ref: "#/components/schemas/ApiCallCounts"
+        storageBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+        storageLimitBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
     ApiUsageList:
       type: object
       required: [period, services]
@@ -957,6 +1108,14 @@ components:
           type: integer
           format: int64
           description: The requests made by visitors who were not logged in.
+        storageBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space the stored photos take, in bytes.
+        storageLimitBytes:
+          type: integer
+          format: int64
+          description: Cloudflare R2 (r2) only, the space allowed to the photos; past it, new photos are refused.
     AdminFailingService:
       type: object
       required: [service, failures]
@@ -1042,6 +1201,37 @@ components:
           type: string
           description: The 6-digit code shown by the authenticator app.
           pattern: "^[0-9]{6}$"
+    Language:
+      type: string
+      description: A language of the interface.
+      enum: [en, fr]
+    PreferencesUpdate:
+      type: object
+      properties:
+        language:
+          $ref: "#/components/schemas/Language"
+        displayName:
+          description: The new name, checked as at sign-up (RegisterRequest.displayName).
+          type: string
+          minLength: 2
+          maxLength: 30
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          description: Same bounds as RegisterRequest.password.
+          type: string
+          minLength: 8
+          maxLength: 128
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
     LoginRequest:
       type: object
       required: [email, password]
@@ -1493,6 +1683,19 @@ components:
           type: string
           description: An admin uses the app like any user and can also open the admin panel.
           enum: [user, admin]
+        activatedAt:
+          type: string
+          format: date-time
+          description: >-
+            When an admin first approved the account (its creation for an admin): the "travelling since" of the
+            profile. Absent while the account was never approved.
+        photoUrl:
+          type: string
+          description: Where the profile photo is (GET /account/photo/{photoId}). Absent without a photo.
+        language:
+          description: The language chosen in the profile, which wins over the browser's. Absent until one is chosen.
+          allOf:
+            - $ref: "#/components/schemas/Language"
         twoFactor:
           type: string
           description: >-

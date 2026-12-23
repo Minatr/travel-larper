@@ -80,4 +80,25 @@ describe('AccountPage', () => {
     expect(router.state.location.pathname).toBe('/')
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' })
   })
+
+  it('lets a pending account erase its sign-up', async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }), userWith('pending'))
+    const router = renderAt('/account')
+
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Delete my sign-up' }))
+    fireEvent.change(within(tag).getByLabelText('Your password, to confirm'), { target: { value: '12345678' } })
+    fireEvent.click(within(tag).getByRole('button', { name: 'Delete for good' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/account', expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it.each(['refused', 'suspended'] as const)('keeps a %s account: the decision holds', async (status) => {
+    stubFetch(new Response(null, { status: 204 }), userWith(status))
+    renderAt('/account')
+
+    const tag = await screen.findByRole('region', { name: 'Your account' })
+    expect(within(tag).queryByRole('button', { name: 'Delete my sign-up' })).toBeNull()
+  })
 })

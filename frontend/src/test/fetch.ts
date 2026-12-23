@@ -11,6 +11,8 @@ import type { CurrentUser } from '../models/auth.ts'
 export const ME_URL = '/api/auth/me'
 
 const COUNTRIES_URL = '/geo/countries.json'
+/** The whole library, loaded by the profile's overview, places and countries. */
+const LIBRARY_URL = '/api/places'
 
 /** Answer of GET /api/auth/me for a visitor. */
 export function visitorResponse(): Response {
@@ -19,8 +21,8 @@ export function visitorResponse(): Response {
 
 /**
  * Replaces fetch: GET /api/auth/me answers `me` (a visitor when null), the
- * countries file no country, any other call `answer` (an Error means the API
- * is unreachable).
+ * countries file no country, the library no place, any other call `answer`
+ * (an Error means the API is unreachable).
  */
 export function stubFetch(answer: Response | Error, me: CurrentUser | null = null) {
   const fetchMock = vi.fn((url: string) => {
@@ -30,6 +32,10 @@ export function stubFetch(answer: Response | Error, me: CurrentUser | null = nul
     if (url === COUNTRIES_URL) {
       // No country: the tests draw no globe.
       return Promise.resolve(Response.json({ type: 'FeatureCollection', features: [] }))
+    }
+    if (url === LIBRARY_URL) {
+      // No place: the profile's pages under test draw no register.
+      return Promise.resolve(Response.json([]))
     }
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer.clone())
   })

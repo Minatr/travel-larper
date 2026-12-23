@@ -14,7 +14,7 @@ POSTGRES_PORT ?= 5432
 TEST_DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=disable
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa backend frontend test test-docker lint format audit check generate geo country-data migrate-new
+.PHONY: help dev down db-up db-down db-logs db-psql db-reset db-seed create-admin reset-admin-2fa delete-admin backend frontend test test-docker lint format audit check generate geo country-data migrate-new
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -48,12 +48,15 @@ db-seed: ## Comptes de dev (dev@, pending@, admin@ ; @gmail.com / 12345678), 150
 	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_crowd.sql
 	$(COMPOSE) exec -T db psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -v ON_ERROR_STOP=1 < data/seeds/dev_places.sql
 
-# Aucune route de l'API ne crée d'admin : seul qui a accès au serveur et à sa base le peut.
+# Aucune route de l'API ne crée ni ne supprime d'admin : seul qui a accès au serveur et à sa base le peut.
 create-admin: ## Crée un compte admin actif, puis associe son téléphone (QR code dans le terminal)
 	$(COMPOSE) run --rm --build backend go run ./cmd/create-admin
 
 reset-admin-2fa: ## Associe un nouveau téléphone à un admin qui a perdu le sien (QR code dans le terminal)
 	$(COMPOSE) run --rm --build backend go run ./cmd/reset-admin-2fa
+
+delete-admin: ## Supprime définitivement un compte admin (e-mail demandé deux fois)
+	$(COMPOSE) run --rm --build backend go run ./cmd/delete-admin
 
 backend: ## Lance la base et le backend Go seuls
 	$(COMPOSE) up --build --watch backend

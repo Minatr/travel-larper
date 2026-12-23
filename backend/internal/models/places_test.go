@@ -13,6 +13,40 @@ import (
 // coordinatesTolerance allows for the float rounding of PostGIS, far below a millimeter.
 const coordinatesTolerance = 1e-9
 
+func TestListAllPlaces(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	bob := createTestUser(t, queries, "bob@example.com")
+	alice := createTestUser(t, queries, "alice@example.com")
+	add := func(user uuid.UUID, country, name string) uuid.UUID {
+		t.Helper()
+		place, err := queries.CreatePlace(ctx, models.CreatePlaceParams{
+			UserID: user, CountryCode: country, Name: name, Category: "visit", Latitude: 45, Longitude: 5,
+		})
+		if err != nil {
+			t.Fatalf("create place: %v", err)
+		}
+		return place.ID
+	}
+	lyon := add(bob, "FR", "Fourvière")
+	lisbon := add(bob, "PT", "Belém")
+	paris := add(bob, "FR", "Orsay")
+	add(alice, "FR", "Louvre")
+
+	places, err := queries.ListAllPlaces(ctx, bob)
+
+	if err != nil || len(places) != 3 {
+		t.Fatalf("ListAllPlaces(bob) = %+v, %v; want bob's three places", places, err)
+	}
+	// By country, then oldest first: not Alice's.
+	for i, want := range []uuid.UUID{lyon, paris, lisbon} {
+		if places[i].ID != want {
+			t.Fatalf("place %d = %s %s, want the places by country then oldest first", i, places[i].CountryCode,
+				places[i].Name)
+		}
+	}
+}
+
 func TestPlaces(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()

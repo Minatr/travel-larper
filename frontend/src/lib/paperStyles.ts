@@ -27,3 +27,7 @@ export const PAPER_CARD = 'rounded-xl bg-card p-3.5 text-card-foreground shadow-
 /** A secondary button on paper: outlined in the action's black. */
 export const OUTLINE_BUTTON =
   'min-h-11 flex-1 border-primary bg-transparent text-card-foreground hover:bg-card-foreground/8'
+
+/** A secondary action printed on a page of the profile: outlined, black like any button, as wide as its text. */
+export const PAGE_OUTLINE_BUTTON =
+  'inline-flex min-h-10 items-center gap-2 rounded-md border-[1.5px] border-card-foreground px-3 text-sm font-semibold hover:bg-card-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'

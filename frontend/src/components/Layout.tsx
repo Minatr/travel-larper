@@ -4,6 +4,7 @@ import { Link, Outlet, useMatch } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth.ts'
 import { useShownCountry } from '../hooks/useShownCountry.ts'
+import { PROFILE_PATH } from '../lib/profileSections.ts'
 import { cn } from '../lib/utils.ts'
 import { AccountButton } from './AccountButton.tsx'
 import { AuthProvider } from './AuthProvider.tsx'
@@ -13,11 +14,11 @@ import { PageLoading } from './PageLoading.tsx'
 /**
  * Frame shared by every page: a header floating over the page, so the globe runs under it up to the top of the screen.
  * It is no bar, just paper labels (CLAUDE.md, Direction artistique): the logo, a small luggage tag, and the account
- * button. No language switch: a visitor gets the browser's language, a user will pick it in the profile (TL-25). Text
- * pages leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the
- * home page, the search takes its corner, and a country page has its own way back; nor in the admin panel, which has
- * its own way back and title. Nor any account on a country page: its name takes the whole row; nor on a tag over it,
- * which already is the login. A page can also hide all the labels (HeaderContext).
+ * button. No language switch: a visitor gets the browser's language, a user the one picked in the profile. Text pages
+ * leave room for it with PageContainer. There is no logo on the globe and its country pages: the globe is the home
+ * page, the search takes its corner, and a country page has its own way back; nor in the admin panel and the profile,
+ * which have their own way back and title. No account in the admin panel either, whose header takes its corner, nor
+ * on a tag over a country, which already is the login. A page can also hide all the labels (HeaderContext).
  */
 export function Layout() {
   const { t } = useTranslation()
@@ -28,15 +29,17 @@ export function Layout() {
   const onRegister = useMatch('/register') !== null
   const onAccount = useMatch('/account') !== null
   const onAdmin = useMatch('/admin/*') !== null
+  const onProfile = useMatch(`${PROFILE_PATH}/*`) !== null
   const onGlobe = onGlobeHome || onCountryPage
   const [hiddenByPage, setHiddenByPage] = useState(false)
-  const logoGone = onGlobe || onAdmin || hiddenByPage
+  const logoGone = onGlobe || onAdmin || onProfile || hiddenByPage
   const overCountry = useShownCountry() !== null
   const onTag = onLogin || onRegister || onAccount
-  // Over a country, gone under a tag, which already is the login. On a phone, gone from the country page too: its
-  // search bar spans the width, and its panel invites to log in.
-  const accountGone = (overCountry && onTag) || hiddenByPage
-  const accountGoneOnPhone = overCountry
+  // Over a country, gone under a tag, which already is the login; gone from the admin panel, whose header sits there
+  // and leads back. On a phone, gone from the country page too: its search bar spans the width, and its panel invites
+  // to log in; and from the profile, which it leads to.
+  const accountGone = (overCountry && onTag) || onAdmin || hiddenByPage
+  const accountGoneOnPhone = overCountry || onProfile
   // On a computer the login, sign-up and account tags sit in the middle of the screen, over the globe: the logo would
   // only clash with the background. On a phone it stays, above the tag.
   const logoGoneOnComputer = onTag
@@ -72,7 +75,7 @@ export function Layout() {
               accountGoneOnPhone && 'max-sm:invisible max-sm:-translate-y-20 max-sm:opacity-0',
             )}
           >
-            <AccountButton />
+            <AccountButton gone={accountGone} />
           </nav>
         </header>
         <AuthNoticeNote />
@@ -90,7 +93,14 @@ export function Layout() {
   )
 }
 
-// Confirms a login or a logout. Always there, empty when silent: a live region only reads out what changes inside it.
+const NOTICE_TEXT = {
+  signedIn: 'nav.loggedIn',
+  signedOut: 'nav.loggedOut',
+  accountDeleted: 'nav.accountDeleted',
+} as const
+
+// Confirms a login, a logout or a deletion of the account. Always there, empty when silent: a live region only reads
+// out what changes inside it.
 function AuthNoticeNote() {
   const { t } = useTranslation()
   const { notice } = useAuth()
@@ -102,7 +112,7 @@ function AuthNoticeNote() {
     >
       {notice !== null && (
         <span className="tag-appear rounded-md bg-card px-3 py-2 text-card-foreground shadow-lg">
-          {notice === 'signedIn' ? t('nav.loggedIn') : t('nav.loggedOut')}
+          {t(NOTICE_TEXT[notice])}
         </span>
       )}
     </p>

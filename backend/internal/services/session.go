@@ -44,6 +44,12 @@ type SessionUser struct {
 	Role        string
 	SessionID   uuid.UUID
 	TwoFactor   string
+	// ActivatedAt is nil while no admin ever approved the account.
+	ActivatedAt *time.Time
+	// Language is the language chosen in the profile, nil until the user picks one.
+	Language *string
+	// PhotoID names the profile photo, nil without one.
+	PhotoID *string
 }
 
 // Session is an open session. Renewed tells that its expiry moved, so the
@@ -143,6 +149,9 @@ func (s *SessionService) Login(ctx context.Context, email, password, previousTok
 			Role:        user.Role,
 			SessionID:   sessionID,
 			TwoFactor:   twoFactorState(user.Role, user.TotpEnabledAt, nil, now, s.adminVerification),
+			ActivatedAt: user.ActivatedAt,
+			Language:    user.Language,
+			PhotoID:     user.PhotoID,
 		},
 	}, nil
 }
@@ -173,6 +182,9 @@ func (s *SessionService) Authenticate(ctx context.Context, token string) (Sessio
 			Role:        row.Role,
 			SessionID:   row.SessionID,
 			TwoFactor:   twoFactorState(row.Role, row.TotpEnabledAt, row.AdminVerifiedAt, now, s.adminVerification),
+			ActivatedAt: row.ActivatedAt,
+			Language:    row.Language,
+			PhotoID:     row.PhotoID,
 		},
 	}
 	if row.ExpiresAt.Sub(now) >= s.idleTimeout/2 {

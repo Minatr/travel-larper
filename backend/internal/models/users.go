@@ -102,3 +102,41 @@ func (q *Queries) ApplyAccountStatus(
 	}
 	return account, true, nil
 }
+
+// RemoveAdmin deletes the admin with this email, whatever its case, and returns its id and photo, and false when there
+// is no such admin.
+func (q *Queries) RemoveAdmin(ctx context.Context, email string) (DeleteAdminRow, bool, error) {
+	admin, err := q.DeleteAdmin(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DeleteAdminRow{}, false, nil
+	}
+	if err != nil {
+		return DeleteAdminRow{}, false, fmt.Errorf("remove admin: %w", err)
+	}
+	return admin, true, nil
+}
+
+// SetUserPhoto gives the user a new photo and returns the one it replaces, nil without one, and false when the user
+// is gone.
+func (q *Queries) SetUserPhoto(ctx context.Context, arg ReplaceUserPhotoParams) (*string, bool, error) {
+	previous, err := q.ReplaceUserPhoto(ctx, arg)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("set user photo: %w", err)
+	}
+	return previous, true, nil
+}
+
+// RemoveUserPhoto takes the photo of the user away and returns it, nil without one; false when the user is gone.
+func (q *Queries) RemoveUserPhoto(ctx context.Context, id uuid.UUID) (*string, bool, error) {
+	previous, err := q.ClearUserPhoto(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("remove user photo: %w", err)
+	}
+	return previous, true, nil
+}

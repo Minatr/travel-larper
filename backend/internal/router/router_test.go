@@ -78,6 +78,7 @@ var testOptions = Options{
 	TwoFactorRateLimitPerMinute:   1000,
 	CountryInfoRateLimitPerMinute: 1000,
 	PlaceSearchRateLimitPerMinute: 1000,
+	PhotoUploadsPerHour:           1000,
 }
 
 func discardLogger() *slog.Logger {
@@ -691,5 +692,106 @@ func TestAdminRoutesNeedAVerifiedAdmin(t *testing.T) {
 				assertErrorCode(t, recorder, tt.wantErrorCode)
 			}
 		})
+	}
+}
+
+// fakeAccountSettings answers every password check with err; the language is always saved.
+type fakeAccountSettings struct {
+	err error
+}
+
+func (fakeAccountSettings) SetLanguage(context.Context, uuid.UUID, string) error {
+	return nil
+}
+
+func (fakeAccountSettings) Rename(_ context.Context, _ uuid.UUID, name string) (string, error) {
+	return name, nil
+}
+
+func (f fakeAccountSettings) ChangePassword(context.Context, services.SessionUser, string, string) error {
+	return f.err
+}
+
+func (f fakeAccountSettings) DeleteAccount(context.Context, services.SessionUser, string) error {
+	return f.err
+}
+
+func accountSettingsController(err error) *controllers.AccountSettingsController {
+	return controllers.NewAccountSettingsController(fakeAccountSettings{err: err}, false, discardLogger())
+}
+
+// A pending account may delete its sign-up, and change nothing else: RequireActiveAccount answers the other routes.
+func TestRoutesLetAPendingAccountDeleteItselfOnly(t *testing.T) {
+	handler := Routes(
+		Controllers{AccountSettingsController: accountSettingsController(nil)},
+		pendingAuthenticator{},
+		discardLogger(),
+		testOptions,
+	)
+	requests := []struct {
+		method, path, body string
+		wantStatus         int
+	}{
+		{http.MethodDelete, "/api/account", `{"password":"12345678"}`, http.StatusNoContent},
+		{http.MethodPatch, "/api/account/preferences", `{"language":"fr"}`, http.StatusForbidden},
+		{http.MethodPut, "/api/account/photo", "jpeg", http.StatusForbidden},
+		{http.MethodGet, "/api/account/photo/0123456789abcdef0123456789abcdef", "", http.StatusForbidden},
+		{
+			http.MethodPut,
+			"/api/account/password",
+			`{"currentPassword":"12345678","newPassword":"87654321"}`,
+			http.StatusForbidden,
+		},
+	}
+
+	for _, req := range requests {
+		request := httptest.NewRequest(req.method, req.path, strings.NewReader(req.body))
+		request.Header.Set("Cookie", "session=token")
+		recorder := httptest.NewRecorder()
+
+		handler.ServeHTTP(recorder, request)
+
+		if recorder.Code != req.wantStatus {
+			t.Fatalf("%s %s: status = %d, want %d", req.method, req.path, recorder.Code, req.wantStatus)
+		}
+		if req.wantStatus == http.StatusForbidden {
+			assertErrorCode(t, recorder, api.ErrorCodeAccountPending)
+		}
+	}
+}
+
+// The routes that check a password share the limit by IP of the login.
+func TestRoutesLimitPasswordChecks(t *testing.T) {
+	options := testOptions
+	options.LoginRateLimitPerMinute = 2
+	handler := Routes(
+		Controllers{AccountSettingsController: accountSettingsController(services.ErrWrongPassword)},
+		userAuthenticator{role: services.RoleUser},
+		discardLogger(),
+		options,
+	)
+	requests := []struct{ method, path, body string }{
+		{http.MethodPut, "/api/account/password", `{"currentPassword":"guess","newPassword":"87654321"}`},
+		{http.MethodDelete, "/api/account", `{"password":"guess"}`},
+	}
+
+	for _, req := range requests {
+		send := func() *httptest.ResponseRecorder {
+			request := httptest.NewRequest(req.method, req.path, strings.NewReader(req.body))
+			request.Header.Set("Cookie", "session=token")
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, request)
+			return recorder
+		}
+		for i := range options.LoginRateLimitPerMinute {
+			if recorder := send(); recorder.Code != http.StatusBadRequest {
+				t.Fatalf("%s attempt %d: status = %d, want %d", req.path, i+1, recorder.Code, http.StatusBadRequest)
+			}
+		}
+		recorder := send()
+		if recorder.Code != http.StatusTooManyRequests {
+			t.Fatalf("%s over the limit: status = %d, want %d", req.path, recorder.Code, http.StatusTooManyRequests)
+		}
+		assertErrorCode(t, recorder, api.ErrorCodeRateLimited)
 	}
 }

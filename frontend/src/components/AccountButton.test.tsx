@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -25,37 +25,59 @@ function renderAt(path: string) {
   return router
 }
 
-// The menu (Radix) opens with the keyboard: jsdom has no pointer events.
-async function openMenu(name: string) {
-  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' })
-}
-
 describe('AccountButton', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
-  it('shows no status for an active account', async () => {
+  it('opens the passport of an active account, and closes it on Escape', async () => {
     stubFetch(new Response(null, { status: 204 }), userWith('active'))
     renderAt('/')
 
-    await openMenu('Account: Bob')
+    const edge = await screen.findByRole('button', { name: 'Account: Bob' })
+    expect(edge).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(edge)
 
-    expect(await screen.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument()
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+    expect(edge).toHaveAttribute('aria-expanded', 'true')
+    const passport = screen.getByRole('navigation', { name: 'Passport' })
+    expect(within(passport).getByRole('link', { name: 'My profile' })).toHaveAttribute('href', '/profile')
+    expect(within(passport).getByRole('link', { name: 'My places' })).toHaveAttribute('href', '/profile/places')
+    expect(within(passport).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/profile/settings')
+    expect(within(passport).queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(edge).toHaveAttribute('aria-expanded', 'false')
+    expect(edge).toHaveFocus()
+  })
+
+  it('closes the passport once a line is chosen', async () => {
+    // The countries' page it opens loads the library: none.
+    stubFetch(Response.json([]), userWith('active'))
+    const router = renderAt('/does-not-exist')
+
+    const edge = await screen.findByRole('button', { name: 'Account: Bob' })
+    fireEvent.click(edge)
+    fireEvent.click(screen.getByRole('link', { name: 'Visited countries' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile/countries'))
+    expect(edge).toHaveAttribute('aria-expanded', 'false')
   })
 
   it.each([
     ['pending', 'Account pending'],
     ['refused', 'Account refused'],
     ['suspended', 'Account suspended'],
-  ] as const)('leads a %s account to its page', async (status, line) => {
+  ] as const)('opens a shorter passport for a %s account, leading to its page', async (status, line) => {
     stubFetch(new Response(null, { status: 204 }), userWith(status))
     const router = renderAt('/')
 
-    await openMenu(`Account: Bob, ${line}`)
-    fireEvent.click(await screen.findByRole('menuitem', { name: line }))
+    fireEvent.click(await screen.findByRole('button', { name: `Account: Bob, ${line}` }))
+    const passport = screen.getByRole('navigation', { name: 'Passport' })
+    // No profile before an admin's approval: none of its sections.
+    expect(within(passport).queryByRole('link', { name: 'My places' })).not.toBeInTheDocument()
+    expect(within(passport).getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    fireEvent.click(within(passport).getByRole('link', { name: line }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/account'))
   })
@@ -66,8 +88,8 @@ describe('AccountButton', () => {
     stubFetch(new Response(null, { status: 204 }), userWith('active'))
     const router = renderAt('/countries/FR')
 
-    await openMenu('Account: Bob')
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Account: Bob' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/countries/FR')

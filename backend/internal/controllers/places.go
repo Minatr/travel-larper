@@ -17,6 +17,7 @@ import (
 // PlaceKeeper manages the places of the users' libraries.
 type PlaceKeeper interface {
 	List(ctx context.Context, userID uuid.UUID, country string) ([]services.Place, error)
+	ListAll(ctx context.Context, userID uuid.UUID) ([]services.Place, error)
 	Create(ctx context.Context, userID uuid.UUID, place services.NewPlace) (services.Place, error)
 	Update(ctx context.Context, userID, id uuid.UUID, changes services.PlaceChanges) (services.Place, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
@@ -36,13 +37,19 @@ func NewPlaceController(places PlaceKeeper, logger *slog.Logger) *PlaceControlle
 	return &PlaceController{places: places, logger: logger}
 }
 
-// ListPlaces answers the places of the session user in a country.
+// ListPlaces answers the places of the session user in a country, or in all of them without one.
 func (c *PlaceController) ListPlaces(w http.ResponseWriter, r *http.Request, params api.ListPlacesParams) {
 	user, ok := c.sessionUser(w, r)
 	if !ok {
 		return
 	}
-	places, err := c.places.List(r.Context(), user.ID, params.Country)
+	var places []services.Place
+	var err error
+	if params.Country == nil {
+		places, err = c.places.ListAll(r.Context(), user.ID)
+	} else {
+		places, err = c.places.List(r.Context(), user.ID, *params.Country)
+	}
 	if err != nil {
 		c.writeError(w, "list places", err)
 		return

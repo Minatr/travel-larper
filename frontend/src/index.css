@@ -406,3 +406,126 @@
     }
   }
 }
+
+/* A page of the profile's booklet (ProfilePage) turning over its spine. Going forward it lifts on the right and lands
+   on the left, going back the other way: each keyframes start from the page still standing up over the spine. */
+@keyframes page-turn-next {
+  from {
+    opacity: 0.3;
+    transform: perspective(1600px) rotateY(75deg);
+  }
+}
+@keyframes page-turn-previous {
+  from {
+    opacity: 0.3;
+    transform: perspective(1600px) rotateY(-75deg);
+  }
+}
+/* A blank sheet flipped by on the way, when the tab chosen is several pages away. */
+/* On a phone, the page slides in from the side of the tab chosen instead. */
+@keyframes page-slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+@keyframes page-slide-previous {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+@keyframes page-sheet-next {
+  from {
+    transform: perspective(1600px) rotateY(90deg);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(1600px) rotateY(0deg);
+  }
+}
+@keyframes page-sheet-previous {
+  from {
+    transform: perspective(1600px) rotateY(-90deg);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(1600px) rotateY(0deg);
+  }
+}
+@layer components {
+  /* The passport's paper: cream, with the fine guilloche of a real one, in ink and in the globe's blue. */
+  .passport-paper {
+    background-color: var(--card);
+    background-image:
+      repeating-radial-gradient(
+        circle at 78% 30%,
+        color-mix(in srgb, var(--ink) 6%, transparent) 0 1px,
+        transparent 1px 7px
+      ),
+      repeating-radial-gradient(circle at 10% 90%, rgb(43 74 122 / 5%) 0 1px, transparent 1px 9px);
+  }
+}
+
+@layer utilities {
+  /* On a computer, going forward, the new left page lands on the spine (its right edge); going back, the right one
+     (its left edge), after the blank sheets flipped by first (--turn-delay). On a phone, the page slides in. */
+  .page-turn-next,
+  .page-turn-previous,
+  .page-sheet-next,
+  .page-sheet-previous {
+    animation-timing-function: var(--ease-sheet);
+    animation-fill-mode: backwards;
+  }
+  .page-turn-next,
+  .page-turn-previous {
+    animation-duration: 220ms;
+  }
+  .page-turn-next {
+    animation-name: page-slide-next;
+  }
+  .page-turn-previous {
+    animation-name: page-slide-previous;
+  }
+  .page-sheet-next,
+  .page-sheet-previous {
+    animation-duration: 260ms;
+    animation-fill-mode: both;
+  }
+  .page-sheet-next {
+    transform-origin: right center;
+    animation-name: page-sheet-next;
+  }
+  .page-sheet-previous {
+    transform-origin: left center;
+    animation-name: page-sheet-previous;
+  }
+  @media (min-width: 64rem) {
+    .page-turn-next,
+    .page-turn-previous {
+      animation: none;
+    }
+    .page-turn-next .book-left {
+      transform-origin: right center;
+      animation: page-turn-next 450ms var(--ease-sheet) var(--turn-delay, 0ms) backwards;
+    }
+    .page-turn-previous .book-right {
+      transform-origin: left center;
+      animation: page-turn-previous 450ms var(--ease-sheet) var(--turn-delay, 0ms) backwards;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page-turn-next,
+    .page-turn-previous,
+    .page-turn-next .book-left,
+    .page-turn-previous .book-right,
+    .page-sheet-next,
+    .page-sheet-previous {
+      animation: none;
+    }
+    .page-sheet-next,
+    .page-sheet-previous {
+      display: none;
+    }
+  }
+}

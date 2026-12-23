@@ -11,6 +11,9 @@ import (
 // SessionCookieName matches the cookieAuth security scheme of openapi.yaml.
 const SessionCookieName = "session"
 
+// profilePhotoPath is the route of the profile photo (GET /account/photo/{photoId}), under the API's base path.
+const profilePhotoPath = "/api/account/photo/"
+
 // SetSessionCookie sends the session token. HttpOnly keeps it out of reach
 // of scripts; SameSite=Lax stops other sites from sending it with their
 // POST requests (CSRF). Secure is off in local dev, which runs over HTTP
@@ -40,7 +43,8 @@ func ClearSessionCookie(w http.ResponseWriter, secure bool) {
 }
 
 // NewCurrentUser builds the public view of the logged-in user.
-// TwoFactor is empty for a user who is not an admin, and then left out.
+// TwoFactor is empty for a user who is not an admin, ActivatedAt nil for an account never approved, Language nil until
+// the user picks one and PhotoID nil without a photo: each is then left out.
 func NewCurrentUser(user services.SessionUser) api.CurrentUser {
 	view := api.CurrentUser{
 		Id:          user.ID,
@@ -48,6 +52,15 @@ func NewCurrentUser(user services.SessionUser) api.CurrentUser {
 		Email:       user.Email,
 		Status:      api.CurrentUserStatus(user.Status),
 		Role:        api.CurrentUserRole(user.Role),
+		ActivatedAt: user.ActivatedAt,
+	}
+	if user.PhotoID != nil {
+		url := profilePhotoPath + *user.PhotoID
+		view.PhotoUrl = &url
+	}
+	if user.Language != nil {
+		language := api.Language(*user.Language)
+		view.Language = &language
 	}
 	if user.TwoFactor != "" {
 		state := api.CurrentUserTwoFactor(user.TwoFactor)

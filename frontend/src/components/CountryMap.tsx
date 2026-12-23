@@ -34,6 +34,10 @@ type CountryMapProps = {
   onFailed: () => void
   /** Called with the map's camera once set up and after each move. */
   onMove: (camera: Camera) => void
+  /** Counts the requests to frame the whole area shown again: the map glides back to it at each new value. */
+  reframes: number
+  /** Called after each move with whether the map shows the whole area as framed: no need to frame it again then. */
+  onFramed: (framed: boolean) => void
   /** The user's places, drawn as pins; null while there are none to show (visitor, loading). */
   places: readonly Place[] | null
   /** The place being added: offered on a right click or a long press, then its pin dragged into place. */
@@ -69,6 +73,8 @@ export function CountryMap({
   onReady,
   onFailed,
   onMove,
+  reframes,
+  onFramed,
   places,
   draft,
   askNeighbor,
@@ -82,7 +88,7 @@ export function CountryMap({
 }: CountryMapProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
-  const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove)
+  const map = useCountryMap(containerRef, data, view, onReady, onFailed, onMove, reframes, onFramed)
   // A place being changed: its own pin leaves the map, for the turquoise one to drag.
   const editingId = placedDraft(draft.draft)?.editing?.id ?? null
   usePlacePins(

@@ -9,6 +9,16 @@ FROM places
 WHERE user_id = $1 AND country_code = $2
 ORDER BY created_at, id;
 
+-- name: ListAllPlaces :many
+-- The whole library, for the profile's register: the same columns as ListPlaces.
+SELECT id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
+FROM places
+WHERE user_id = $1
+ORDER BY country_code, created_at, id;
+
 -- name: CreatePlace :one
 INSERT INTO places (
   user_id, country_code, name, category, must_do, location, address, city, price_cents, price_currency, website,

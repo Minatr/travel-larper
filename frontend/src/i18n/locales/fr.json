@@ -40,6 +40,8 @@
   "country": {
     "mapLabel": "Carte : {{name}}",
     "backToGlobe": "Retour au globe",
+    "reframe": "Recadrer sur {{name}}",
+    "reframeShort": "Recadrer",
     "unavailable": "Impossible de charger la carte.",
     "loading": "Chargement de la carte…",
     "territories_one": "Territoire lointain",
@@ -424,7 +426,156 @@
     "loggedOut": "Tu es déconnecté.",
     "account": "Compte : {{name}}",
     "accountInactive": "Compte : {{name}}, {{status}}",
-    "admin": "Administration"
+    "admin": "Administration",
+    "accountDeleted": "Ton compte est supprimé."
+  },
+  "profile": {
+    "backToGlobe": "Globe",
+    "sections": "Rubriques du profil",
+    "since": "Voyage depuis {{date}}",
+    "sectionNames": {
+      "overview": "Aperçu",
+      "trips": "Mes voyages",
+      "places": "Mes lieux",
+      "countries": "Pays visités",
+      "settings": "Réglages"
+    },
+    "tabs": {
+      "overview": "Aperçu",
+      "trips": "Voyages",
+      "places": "Lieux",
+      "countries": "Pays",
+      "settings": "Réglages"
+    },
+    "identity": {
+      "title": "Passeport · Passport",
+      "name": "Nom / Name",
+      "since": "Voyage depuis / Since",
+      "number": "N° de passeport / No.",
+      "language": "Langue / Language",
+      "signature": "Signature du titulaire",
+      "approved": "Validé",
+      "rename": "Changer mon nom",
+      "renameSave": "Enregistrer",
+      "renameFailed": "Ton nom n'a pas pu être enregistré. Réessaie."
+    },
+    "nextDeparture": {
+      "label": "Prochain départ",
+      "empty": "Prépare ton prochain voyage",
+      "hint": "Les voyages arrivent bientôt : ton prochain départ s'affichera ici."
+    },
+    "trips": {
+      "empty": "Ton premier voyage",
+      "emptyHint": "s'écrira ici, seul ou à plusieurs.",
+      "soon": "Les voyages arrivent dans une prochaine version : une destination, des dates, des membres, tes lieux, l'itinéraire et les dépenses."
+    },
+    "places": {
+      "title": "Mes lieux",
+      "count_one": "{{count}} lieu · {{visited}} visité",
+      "count_other": "{{count}} lieux · {{visited}} visités",
+      "search": "Chercher un lieu, une ville",
+      "sortTitle": "Trier par",
+      "sort": "Tri : {{order}}",
+      "sorts": {
+        "country": "par pays",
+        "name": "alphabétique",
+        "recent": "récents d'abord"
+      },
+      "countries": "Pays",
+      "categories": "Catégories",
+      "continued": "{{country}} (suite)",
+      "next": "Page suivante",
+      "previous": "Page précédente",
+      "visited": "{{name}} visité",
+      "openQuestion": "Ouvrir {{name}} sur la carte : {{country}} ?",
+      "openMap": "Ouvrir la carte",
+      "cancel": "Annuler",
+      "loading": "Chargement de tes lieux",
+      "loadFailed": "Tes lieux n'ont pas pu être chargés.",
+      "retry": "Réessayer",
+      "empty": "Tu n'as encore aucun lieu. Ouvre un pays sur le globe pour en ajouter.",
+      "toGlobe": "Aller au globe",
+      "toggleFailed": "Le lieu n'a pas pu être modifié. Réessaie.",
+      "spread": "{{current}} / {{total}}"
+    },
+    "countries": {
+      "title": "Mes pays",
+      "count": "{{visited}} visités · {{planned}} à visiter",
+      "mapLabel": "Carte du monde : {{visited}} pays visités, {{planned}} à visiter",
+      "legendVisited": "Visités",
+      "legendPlanned": "À visiter : des lieux, aucun visité",
+      "sortLabel": "Trier",
+      "sorts": {
+        "name": "A–Z",
+        "places": "Le plus de lieux"
+      },
+      "visited": "Visités · {{count}}",
+      "planned": "À visiter · {{count}}",
+      "places_one": "{{visited}}/{{count}} lieu visité",
+      "places_other": "{{visited}}/{{count}} lieux visités",
+      "openQuestion": "Ouvrir la carte : {{country}} ?",
+      "loading": "Chargement de tes pays",
+      "loadFailed": "Tes pays n'ont pas pu être chargés.",
+      "empty": "Aucun pays pour l'instant : ajoute des lieux sur la carte d'un pays, ils apparaîtront ici.",
+      "stats": {
+        "visited_one": "pays visité",
+        "visited_other": "pays visités",
+        "planned_one": "pays à visiter",
+        "planned_other": "pays à visiter",
+        "places_one": "lieu visité",
+        "places_other": "lieux visités"
+      }
+    },
+    "settings": {
+      "preferences": "Préférences",
+      "account": "Compte",
+      "email": "E-mail",
+      "language": "Langue",
+      "languageFailed": "Ta langue n'a pas pu être enregistrée. Réessaie.",
+      "password": {
+        "title": "Changer le mot de passe",
+        "current": "Mot de passe actuel",
+        "new": "Nouveau mot de passe",
+        "confirm": "Confirmer le nouveau mot de passe",
+        "hint": "Au moins {{min}} caractères. Tes autres appareils seront déconnectés.",
+        "submit": "Enregistrer",
+        "submitting": "Enregistrement…",
+        "changed": "Mot de passe changé. Tes autres appareils sont déconnectés.",
+        "wrongPassword": "Le mot de passe actuel est incorrect.",
+        "cancel": "Annuler"
+      }
+    },
+    "photo": {
+      "change": "Changer la photo",
+      "title": "Ta photo",
+      "hint": "Choisis une image, puis glisse-la et zoome pour la cadrer dans le carré.",
+      "choose": "Choisir une image",
+      "chooseAnother": "Choisir une autre image",
+      "cropArea": "Cadrage de la photo : glisse l'image ou utilise les flèches du clavier",
+      "zoom": "Zoom",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "remove": "Retirer la photo",
+      "errors": {
+        "unreadable": "Ce format d'image n'est pas pris en charge : essaie une photo JPEG ou PNG.",
+        "invalid": "Cette image n'a pas pu être utilisée. Essaie une autre photo.",
+        "unavailable": "Les photos ne sont pas disponibles pour le moment. Réessaie plus tard."
+      }
+    },
+    "figures": {
+      "title": "En chiffres",
+      "trips_one": "voyage",
+      "trips_other": "voyages",
+      "places_one": "lieu",
+      "places_other": "lieux",
+      "countries_one": "pays visité",
+      "countries_other": "pays visités"
+    }
+  },
+  "accountPassport": {
+    "title": "Passeport",
+    "profile": "Mon profil"
   },
   "auth": {
     "close": "Fermer"
@@ -680,6 +831,12 @@
           "what": "Horaires et infos pratiques des lieux",
           "use": "Lit les horaires, le site, le téléphone, la gratuité et les moyens de paiement d'un lieu dans OpenStreetMap : dans son formulaire pendant l'ajout, une fois ajouté, ou quand ses horaires repassent en automatique.",
           "policy": "Pas de clé : le serveur de la fondation OpenStreetMap accepte les recherches déclenchées par un utilisateur, une par seconde au maximum. Chaque compte a droit à 200 recherches sur 24 heures, 60 par minute avec la recherche de lieux ; une réponse est gardée 7 jours."
+        },
+        "r2": {
+          "name": "Cloudflare R2",
+          "what": "Stockage des photos de profil",
+          "use": "Garde le fichier de la photo de profil de chaque compte : envoi, lecture quand un navigateur ne l'a pas encore en cache, suppression quand elle est remplacée ou retirée.",
+          "policy": "Forfait gratuit de Cloudflare : 10 Go de stockage, 1 million d'écritures et de suppressions et 10 millions de lectures par mois, sans frais de téléchargement. R2 ne sait pas se plafonner : l'appli refuse les nouvelles photos au-delà de 9 Go. Chaque compte peut changer ou retirer sa photo 10 fois par heure."
         }
       },
       "detail": {
@@ -702,6 +859,13 @@
         "noTime": "aucun appel réel sur la période",
         "visitors": "Requêtes de visiteurs non connectés",
         "visitorsHint": "le reste vient de comptes"
+      },
+      "storage": {
+        "label": "Stockage",
+        "of": "sur {{total}} · {{share}} %",
+        "value": "{{used}} sur {{total}}",
+        "nearlyFull": "Bientôt plein : au-delà de la limite, les nouvelles photos seront refusées.",
+        "full": "Plein : les nouvelles photos sont refusées."
       }
     },
     "overview": {
@@ -780,5 +944,20 @@
     "alaska": "Alaska",
     "hawaii": "Hawaï",
     "socotra": "Socotra"
+  },
+  "deleteAccount": {
+    "open": "Supprimer mon compte",
+    "openPending": "Supprimer mon inscription",
+    "title": "Supprimer ton compte ?",
+    "warning": "Ton compte, tes lieux et tes notes seront effacés définitivement. Impossible de revenir en arrière.",
+    "warningPending": "Ton inscription sera effacée. Tu pourras te réinscrire plus tard avec la même adresse.",
+    "password": "Ton mot de passe, pour confirmer",
+    "submit": "Supprimer définitivement",
+    "submitting": "Suppression…",
+    "cancel": "Annuler",
+    "errors": {
+      "wrongPassword": "Le mot de passe est incorrect.",
+      "statusChanged": "Un admin a changé le statut de ton compte entre-temps : recharge la page."
+    }
   }
 }

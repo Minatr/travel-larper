@@ -1,8 +1,10 @@
 import { Mail } from 'lucide-react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
 
 import { AuthAlt, AuthSubmit, AuthTextButton } from '../components/AuthForm.tsx'
+import { DeleteAccountForm } from '../components/DeleteAccountForm.tsx'
 import { Stamp } from '../components/Stamp.tsx'
 import { TagOverlay } from '../components/TagOverlay.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
@@ -13,7 +15,8 @@ import { ACCOUNT_PATH, type InactiveAccountStatus } from '../models/auth.ts'
 
 /**
  * Tells an account that is not active (pending, refused, suspended) why it cannot save anything: a tag over the globe
- * or a country page, stamped with its status, like the one shown after signing up. A visitor is sent to the login
+ * or a country page, stamped with its status, like the one shown after signing up. A pending account can erase its
+ * sign-up from there. A visitor is sent to the login
  * page, an active account to the page behind: the country page, or the globe.
  */
 export function AccountPage() {
@@ -65,6 +68,23 @@ function AccountStatusTag({ status, email }: { status: InactiveAccountStatus; em
       <AuthAlt>
         {t('account.notYours')} <AuthTextButton onClick={logOut}>{t('account.logout')}</AuthTextButton>
       </AuthAlt>
+      {status === 'pending' && <DeletePendingSignUp />}
     </TagOverlay>
+  )
+}
+
+// A pending account may erase its sign-up; a refused or suspended one stays, so that the decision holds.
+function DeletePendingSignUp() {
+  const { t } = useTranslation()
+  const [deleting, setDeleting] = useState(false)
+
+  return deleting ? (
+    <div className="mt-3.5">
+      <DeleteAccountForm pending onCancel={() => setDeleting(false)} />
+    </div>
+  ) : (
+    <AuthAlt>
+      <AuthTextButton onClick={() => setDeleting(true)}>{t('deleteAccount.openPending')}</AuthTextButton>
+    </AuthAlt>
   )
 }

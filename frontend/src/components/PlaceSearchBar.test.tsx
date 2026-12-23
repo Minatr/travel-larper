@@ -71,6 +71,7 @@ function renderBar(places: PlacesState = READY, auth: AuthState = userWith('acti
         refreshed: () => {},
         expireAdminVerification: () => {},
         signOut: () => Promise.resolve(),
+        accountDeleted: () => {},
       }}
     >
       <MemoryRouter initialEntries={['/countries/FR']}>

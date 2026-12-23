@@ -78,4 +78,8 @@ type User struct {
 	TotpLastStep    *int64
 	DisplayName     string
 	StatusChangedAt time.Time
+	ActivatedAt     *time.Time
+	Language        *string
+	PhotoID         *string
+	PhotoBytes      *int32
 }

@@ -35,14 +35,14 @@ describe('redirectQuery', () => {
 })
 
 describe('afterLogout', () => {
-  it.each(['/admin', '/admin/api/wikivoyage', '/account'])(
+  it.each(['/admin', '/admin/api/wikivoyage', '/account', '/profile', '/profile/places'])(
     'goes back to the globe from %s, which needs an account',
     (path) => {
       expect(afterLogout(path)).toBe('/')
     },
   )
 
-  it.each(['/', '/countries/FR', '/status', '/administration'])('stays on %s', (path) => {
+  it.each(['/', '/countries/FR', '/status', '/administration', '/profiles'])('stays on %s', (path) => {
     expect(afterLogout(path)).toBeNull()
   })
 })

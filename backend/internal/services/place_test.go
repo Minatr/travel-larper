@@ -64,6 +64,16 @@ func (f *fakePlaceStore) ListPlaces(_ context.Context, arg models.ListPlacesPara
 	return f.rows, f.err
 }
 
+func (f *fakePlaceStore) ListAllPlaces(_ context.Context, userID uuid.UUID) ([]models.ListAllPlacesRow, error) {
+	f.calls++
+	f.gotList = models.ListPlacesParams{UserID: userID}
+	rows := make([]models.ListAllPlacesRow, len(f.rows))
+	for i, row := range f.rows {
+		rows[i] = models.ListAllPlacesRow(row)
+	}
+	return rows, f.err
+}
+
 func (f *fakePlaceStore) CreatePlace(_ context.Context, arg models.CreatePlaceParams) (models.CreatePlaceRow, error) {
 	f.calls++
 	f.gotCreate = arg
@@ -158,6 +168,16 @@ func TestPlaceServiceList(t *testing.T) {
 	}
 	if store.gotList != (models.ListPlacesParams{UserID: placeOwner, CountryCode: "FR"}) {
 		t.Fatalf("store asked for %+v, want the user's places in FR", store.gotList)
+	}
+}
+
+func TestPlaceServiceListAll(t *testing.T) {
+	store := &fakePlaceStore{rows: []models.ListPlacesRow{placeRow}}
+
+	places, err := newTestPlaceService(store).ListAll(context.Background(), placeOwner)
+
+	if err != nil || len(places) != 1 || places[0].ID != placeID || store.gotList.UserID != placeOwner {
+		t.Fatalf("ListAll() = %+v, %v for %v; want the user's place", places, err, store.gotList.UserID)
 	}
 }
 

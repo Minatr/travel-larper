@@ -58,7 +58,7 @@ Le schéma évolue par fichiers numérotés dans `backend/migrations/` (format g
 
 Un admin est un utilisateur qui accède aussi au panneau d'administration. Aucune route de l'API ne peut en créer un : `make create-admin` lance la commande `backend/cmd/create-admin`, qui demande l'e-mail puis deux fois le mot de passe, sans l'afficher (rien ne reste dans l'historique du shell). Le compte est créé actif. Seule une personne qui a accès au serveur et à sa base peut donc créer un admin.
 
-Le panneau d'administration demande en plus un code de double authentification (TOTP), avec n'importe quelle appli d'authentification (Microsoft Authenticator, Google Authenticator, Aegis…). Le téléphone s'associe **uniquement sur le serveur**, pour qu'un mot de passe volé ne suffise pas à associer celui d'un attaquant : `make create-admin` affiche un QR code dans le terminal (ou la clé à saisir), que l'admin scanne avant de taper un premier code. Ensuite, chaque code ouvre le panneau pour 15 minutes fixes (`ADMIN_VERIFICATION_MINUTES`). Un admin qui a perdu son téléphone : `make reset-admin-2fa` (demande son e-mail) efface sa double authentification et associe le nouveau téléphone de la même façon. En local, l'admin du seed a déjà la double authentification, avec la clé publique `JBSWY3DPEHPK3PXP` à saisir dans l'appli (pour une base créée avant cette clé : `make db-reset` puis `make db-seed`).
+Le panneau d'administration demande en plus un code de double authentification (TOTP), avec n'importe quelle appli d'authentification (Microsoft Authenticator, Google Authenticator, Aegis…). Le téléphone s'associe **uniquement sur le serveur**, pour qu'un mot de passe volé ne suffise pas à associer celui d'un attaquant : `make create-admin` affiche un QR code dans le terminal (ou la clé à saisir), que l'admin scanne avant de taper un premier code. Ensuite, chaque code ouvre le panneau pour 15 minutes fixes (`ADMIN_VERIFICATION_MINUTES`). Un admin qui a perdu son téléphone : `make reset-admin-2fa` (demande son e-mail) efface sa double authentification et associe le nouveau téléphone de la même façon. Pour supprimer définitivement un compte admin : `make delete-admin` (demande son e-mail deux fois) ; aucune route de l'API ne le permet. En local, l'admin du seed a déjà la double authentification, avec la clé publique `JBSWY3DPEHPK3PXP` à saisir dans l'appli (pour une base créée avant cette clé : `make db-reset` puis `make db-seed`).
 
 ### PostGIS
 
@@ -85,6 +85,8 @@ Un volume créé par l'ancienne image `postgis/postgis` n'est pas compatible ave
 | `LOGIN_FAILURES_PER_ACCOUNT_PER_HOUR` | backend | échecs de connexion tolérés par compte en une heure, toutes IP confondues ; au-delà, le compte est bloqué jusqu'à la fin de l'heure, contre les essais depuis de nombreuses IP (défaut 10) ; vide = défaut |
 | `SESSION_IDLE_TIMEOUT_HOURS` | backend | une session expire après cette durée sans activité ; elle est prolongée à chaque utilisation (défaut 336 h, soit 14 jours) ; vide = défaut |
 | `ADMIN_VERIFICATION_MINUTES` | backend | durée d'accès au panneau d'administration après un code de double authentification, fixe et jamais prolongée (défaut 15 min) ; vide = défaut |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | backend | compte Cloudflare et bucket R2 des photos de profil (`travel-larper-dev` en local, `travel-larper-prod` en production) ; pas secrets |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | backend | clé d'un jeton d'API R2 limité au bucket de l'environnement (lecture et écriture d'objets) : **secrets**, seulement dans `.env` ; sans les quatre variables R2, les photos sont désactivées |
 
 ## 4. Vers la production
 
@@ -97,6 +99,7 @@ Un volume créé par l'ancienne image `postgis/postgis` n'est pas compatible ave
 | Proxy `/api` | Vite | reverse proxy (Caddy, Nginx ou Traefik, à choisir), qui gère aussi HTTPS |
 | Base | port 5432 ouvert sur la machine | port **non exposé** : seul le backend y accède par le réseau Docker |
 | Secrets | `.env` local avec valeurs factices | variables d'environnement du serveur, mots de passe forts, jamais dans Git |
+| Photos (R2) | bucket `travel-larper-dev`, sa propre clé | bucket `travel-larper-prod`, une autre clé : une fuite de la clé de dev ne touche pas aux photos des utilisateurs |
 | Fichiers | `Dockerfile.dev`, `docker-compose.yml` | `Dockerfile` (prod) par service + un fichier Compose de prod séparé |
 
 Le code applicatif n'a rien à changer : il lit sa configuration depuis l'environnement (`DATABASE_URL`, `API_PORT`) et le frontend appelle `/api` en chemin relatif.

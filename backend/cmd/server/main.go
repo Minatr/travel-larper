@@ -119,6 +119,18 @@ func buildHandler(
 		queries, passwordHasher, loginAttempts, cfg.SessionIdleTimeout, cfg.AdminVerificationDuration,
 	)
 	sessionController := controllers.NewSessionController(sessionService, cfg.Production, logger)
+	photoService, err := services.NewR2PhotoService(cfg.R2, queries, apiCallRecorder, logger)
+	if err != nil {
+		return nil, err
+	}
+	photoController := controllers.NewProfilePhotoController(photoService, config.PhotoMaxBytes, logger)
+	// The same counter as the logins: a wrong password in the settings blocks the logins too, and the other way round.
+	accountSettingsService := services.NewAccountSettingsService(
+		queries, passwordHasher, passwordHasher, loginAttempts, photoService,
+	)
+	accountSettingsController := controllers.NewAccountSettingsController(
+		accountSettingsService, cfg.Production, logger,
+	)
 
 	catalog, err := models.LoadCountryCatalog()
 	if err != nil {
@@ -166,19 +178,21 @@ func buildHandler(
 	overviewController := controllers.NewOverviewController(overviewService, logger)
 
 	handlers := router.Controllers{
-		HealthController:       healthController,
-		RegistrationController: registrationController,
-		SessionController:      sessionController,
-		CountryController:      countryController,
-		CountryNoteController:  countryNoteController,
-		PlaceController:        placeController,
-		PlaceSearchController:  placeSearchController,
-		PlaceLinkController:    placeLinkController,
-		PlaceHoursController:   placeHoursController,
-		TwoFactorController:    twoFactorController,
-		AccountAdminController: accountAdminController,
-		APIUsageController:     apiUsageController,
-		OverviewController:     overviewController,
+		HealthController:          healthController,
+		RegistrationController:    registrationController,
+		SessionController:         sessionController,
+		AccountSettingsController: accountSettingsController,
+		ProfilePhotoController:    photoController,
+		CountryController:         countryController,
+		CountryNoteController:     countryNoteController,
+		PlaceController:           placeController,
+		PlaceSearchController:     placeSearchController,
+		PlaceLinkController:       placeLinkController,
+		PlaceHoursController:      placeHoursController,
+		TwoFactorController:       twoFactorController,
+		AccountAdminController:    accountAdminController,
+		APIUsageController:        apiUsageController,
+		OverviewController:        overviewController,
 	}
 	return router.Routes(handlers, sessionService, logger, router.Options{
 		RateLimitPerMinute:            cfg.RateLimitPerMinute,
@@ -190,6 +204,7 @@ func buildHandler(
 		TwoFactorRateLimitPerMinute:   cfg.TwoFactorRateLimitPerMinute,
 		CountryInfoRateLimitPerMinute: config.CountryInfoRateLimitPerMinute,
 		PlaceSearchRateLimitPerMinute: config.PlaceSearchRateLimitPerMinute,
+		PhotoUploadsPerHour:           config.PhotoUploadsPerHour,
 	}), nil
 }
 

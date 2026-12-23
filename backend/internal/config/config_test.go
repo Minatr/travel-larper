@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -119,6 +121,11 @@ func TestLoad(t *testing.T) {
 				"LOGIN_FAILURES_PER_ACCOUNT_PER_HOUR",
 				"SESSION_IDLE_TIMEOUT_HOURS",
 				"ADMIN_VERIFICATION_MINUTES",
+				// Read from .env by make test: emptied, so that the developer's keys change nothing.
+				"R2_ACCOUNT_ID",
+				"R2_ACCESS_KEY_ID",
+				"R2_SECRET_ACCESS_KEY",
+				"R2_BUCKET",
 			} {
 				t.Setenv(name, tt.env[name])
 			}
@@ -140,5 +147,18 @@ func TestLoadRequiresDatabaseURL(t *testing.T) {
 
 	if _, err := Load(); !errors.Is(err, ErrMissingDatabaseURL) {
 		t.Fatalf("error = %v, want %v", err, ErrMissingDatabaseURL)
+	}
+}
+
+func TestR2SettingsHideTheKeys(t *testing.T) {
+	settings := R2Settings{AccountID: "account", AccessKeyID: "key-id", SecretAccessKey: "secret", Bucket: "bucket"}
+
+	for _, printed := range []string{fmt.Sprint(settings), fmt.Sprintf("%+v", Config{R2: settings})} {
+		if strings.Contains(printed, "key-id") || strings.Contains(printed, "secret") {
+			t.Fatalf("printed %q, want the keys hidden", printed)
+		}
+		if !strings.Contains(printed, "bucket") {
+			t.Fatalf("printed %q, want the bucket shown", printed)
+		}
 	}
 }

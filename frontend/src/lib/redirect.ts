@@ -1,9 +1,10 @@
 import { ACCOUNT_PATH, ADMIN_PATH } from '../models/auth.ts'
+import { PROFILE_PATH } from './profileSections.ts'
 
 const HOME = '/'
 
 /** The pages that need an account, their subpages included. */
-const ACCOUNT_PAGES = [ADMIN_PATH, ACCOUNT_PATH]
+const ACCOUNT_PAGES = [ADMIN_PATH, ACCOUNT_PATH, PROFILE_PATH]
 
 /**
  * The page to open after login: only a path of this site, so a crafted link

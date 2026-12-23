@@ -1,5 +1,6 @@
 import { Dialog, Popover } from 'radix-ui'
-import type { ReactElement, ReactNode, SVGProps } from 'react'
+import { useRef } from 'react'
+import type { ReactElement, ReactNode, RefObject, SVGProps } from 'react'
 
 import { PANEL_POPUP, PANEL_POPUP_PLACEMENT, POINTER_HEIGHT_PX, POINTER_WIDTH_PX } from '../lib/panelPopup.ts'
 import { PRINTED_LABEL } from '../lib/paperStyles.ts'
@@ -24,6 +25,9 @@ type PanelMenuProps = {
   widthClassName: string
   /** The layout of the button and those after it; by default, as wide as they are. */
   anchorClassName?: string
+  /** On a computer, a card lifted off a cream page by an outline and a sharper shadow: cream on cream, it vanished. */
+  raised?: boolean
+
   children: ReactNode
 }
 
@@ -42,6 +46,7 @@ export function PanelMenu({
   footer,
   widthClassName,
   anchorClassName = 'flex shrink-0 gap-1.5',
+  raised = false,
   children,
 }: PanelMenuProps) {
   // On a phone, the title names the sheet.
@@ -73,29 +78,100 @@ export function PanelMenu({
     )
   }
   return (
-    <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Popover.Anchor className={anchorClassName}>
-        <Popover.Trigger asChild>{trigger}</Popover.Trigger>
-        {after}
-      </Popover.Anchor>
+    <BesideMenu
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      after={after}
+      anchorClassName={anchorClassName}
+    >
       <Popover.Portal>
-        <Popover.Content {...PANEL_POPUP_PLACEMENT} className={cn(PANEL_POPUP, widthClassName)}>
+        <Popover.Content {...PANEL_POPUP_PLACEMENT} className={cn(PANEL_POPUP, raised && RAISED, widthClassName)}>
           {header(<span className={PRINTED_LABEL}>{title}</span>)}
           {children}
           <Popover.Arrow asChild width={POINTER_WIDTH_PX} height={POINTER_HEIGHT_PX}>
-            <Pointer />
+            <Pointer outlined={raised} />
           </Popover.Arrow>
         </Popover.Content>
       </Popover.Portal>
+    </BesideMenu>
+  )
+}
+
+// The popover root, its card set beside the buttons: its right edge kept, while open, as far from the row's as when it
+// opened. A button widening (a count of filters appearing) then moves nothing, whether it grows to the right (the
+// register) or to the left (the map's panel, its buttons at the row's end).
+function BesideMenu({
+  open,
+  onOpenChange,
+  trigger,
+  after,
+  anchorClassName,
+  children,
+}: Pick<PanelMenuProps, 'open' | 'onOpenChange' | 'trigger' | 'after'> & {
+  anchorClassName: string
+  children: ReactNode
+}) {
+  const buttonsRef = useRef<HTMLSpanElement>(null)
+  const gapAtOpen = useRef<number | null>(null)
+  const gapToRow = () => {
+    const buttons = buttonsRef.current
+    const row = buttons?.parentElement
+    if (buttons === null || row === null || row === undefined) {
+      return null
+    }
+    return row.getBoundingClientRect().right - buttons.getBoundingClientRect().right
+  }
+  // A new box at each render: Radix forgets the box it was given once the trigger stops being the anchor, and takes
+  // only a new one back.
+  const anchor: RefObject<Measurable> = {
+    current: {
+      getBoundingClientRect: () => {
+        const rect = buttonsRef.current?.getBoundingClientRect() ?? new DOMRect()
+        const rowRight = buttonsRef.current?.parentElement?.getBoundingClientRect().right
+        if (gapAtOpen.current === null || rowRight === undefined) {
+          return rect
+        }
+        return new DOMRect(rect.x, rect.y, rowRight - gapAtOpen.current - rect.x, rect.height)
+      },
+    },
+  }
+  const changeOpen = (next: boolean) => {
+    gapAtOpen.current = next ? gapToRow() : null
+    onOpenChange(next)
+  }
+  return (
+    <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Anchor virtualRef={anchor} />
+      <span ref={buttonsRef} className={anchorClassName}>
+        <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+        {after}
+      </span>
+      {children}
     </Popover.Root>
   )
 }
 
+// What Radix positions a card against: only a box.
+type Measurable = { getBoundingClientRect: () => DOMRect }
+
+// Lifted off a cream page: a dark outline and a close shadow under the soft one.
+const RAISED = 'ring-1 ring-card-foreground/40 shadow-[0_2px_4px_rgb(23_25_30/0.3),0_14px_30px_rgb(23_25_30/0.35)]'
+
 // Radix's pointer, its base drawn 2 units into the card: drawn edge to edge, a hairline of map showed between them.
-function Pointer(props: SVGProps<SVGSVGElement>) {
+// On a raised card, its two sides carry the card's outline.
+function Pointer({ outlined, ...props }: SVGProps<SVGSVGElement> & { outlined: boolean }) {
   return (
     <svg {...props} viewBox="0 0 30 10" preserveAspectRatio="none" className="overflow-visible fill-card">
       <polygon points="0,-2 30,-2 15,10" />
+      {outlined && (
+        <polyline
+          points="0,0 15,10 30,0"
+          vectorEffect="non-scaling-stroke"
+          className="fill-none stroke-card-foreground/40"
+          strokeWidth={1}
+        />
+      )}
     </svg>
   )
 }

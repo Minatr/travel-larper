@@ -7,10 +7,19 @@ import { type ComponentType, createElement, lazy } from 'react'
 import type { RouteObject } from 'react-router'
 
 import { Layout } from './components/Layout.tsx'
+import { RequireActiveAccount } from './components/RequireActiveAccount.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { HealthPage } from './pages/HealthPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NotFoundPage } from './pages/NotFoundPage.tsx'
+import {
+  ProfileCountriesPage,
+  ProfileOverviewPage,
+  ProfilePlacesPage,
+  ProfileSettingsPage,
+  ProfileTripsPage,
+} from './pages/ProfileSectionPages.tsx'
+import { ProfilePage } from './pages/ProfilePage.tsx'
 import { RegisterPage } from './pages/RegisterPage.tsx'
 
 // Loaded on demand, each in its own file (Layout shows a note meanwhile): the globe with MapLibre, which the pages
@@ -75,6 +84,23 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'status', Component: HealthPage },
+      // The pages of an active account: a visitor is sent to log in, an inactive account to the page telling why.
+      {
+        Component: RequireActiveAccount,
+        children: [
+          {
+            path: 'profile',
+            Component: ProfilePage,
+            children: [
+              { index: true, Component: ProfileOverviewPage },
+              { path: 'trips', Component: ProfileTripsPage },
+              { path: 'places', Component: ProfilePlacesPage },
+              { path: 'countries', Component: ProfileCountriesPage },
+              { path: 'settings', Component: ProfileSettingsPage },
+            ],
+          },
+        ],
+      },
       // The admin panel's frame, and its sections inside.
       {
         path: 'admin',

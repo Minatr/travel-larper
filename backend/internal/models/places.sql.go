@@ -215,6 +215,87 @@ func (q *Queries) GetPlace(ctx context.Context, arg GetPlaceParams) (GetPlaceRow
 	return i, err
 }
 
+const listAllPlaces = `-- name: ListAllPlaces :many
+SELECT id, country_code, name, category, must_do, visited,
+  ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
+  address, city, price_cents, price_currency, website, notes, hours, hours_status, time_zone, osm_ref, phone,
+  payment_methods, hours_checked_on, created_at, updated_at
+FROM places
+WHERE user_id = $1
+ORDER BY country_code, created_at, id
+`
+
+type ListAllPlacesRow struct {
+	ID             uuid.UUID
+	CountryCode    string
+	Name           string
+	Category       string
+	MustDo         bool
+	Visited        bool
+	Latitude       float64
+	Longitude      float64
+	Address        *string
+	City           *string
+	PriceCents     *int64
+	PriceCurrency  *string
+	Website        *string
+	Notes          *string
+	Hours          []byte
+	HoursStatus    *string
+	TimeZone       *string
+	OsmRef         *string
+	Phone          *string
+	PaymentMethods []string
+	HoursCheckedOn *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// The whole library, for the profile's register: the same columns as ListPlaces.
+func (q *Queries) ListAllPlaces(ctx context.Context, userID uuid.UUID) ([]ListAllPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listAllPlaces, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllPlacesRow
+	for rows.Next() {
+		var i ListAllPlacesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CountryCode,
+			&i.Name,
+			&i.Category,
+			&i.MustDo,
+			&i.Visited,
+			&i.Latitude,
+			&i.Longitude,
+			&i.Address,
+			&i.City,
+			&i.PriceCents,
+			&i.PriceCurrency,
+			&i.Website,
+			&i.Notes,
+			&i.Hours,
+			&i.HoursStatus,
+			&i.TimeZone,
+			&i.OsmRef,
+			&i.Phone,
+			&i.PaymentMethods,
+			&i.HoursCheckedOn,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlaces = `-- name: ListPlaces :many
 SELECT id, country_code, name, category, must_do, visited,
   ST_Y(location::geometry)::float8 AS latitude, ST_X(location::geometry)::float8 AS longitude,
