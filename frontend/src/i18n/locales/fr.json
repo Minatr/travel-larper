@@ -40,6 +40,8 @@
   "country": {
     "mapLabel": "Carte : {{name}}",
     "backToGlobe": "Retour au globe",
+    "reframe": "Recadrer sur {{name}}",
+    "reframeShort": "Recadrer",
     "unavailable": "Impossible de charger la carte.",
     "loading": "Chargement de la carte…",
     "territories_one": "Territoire lointain",
@@ -465,7 +467,33 @@
       "soon": "Les voyages arrivent dans une prochaine version : une destination, des dates, des membres, tes lieux, l'itinéraire et les dépenses."
     },
     "places": {
-      "soon": "Bientôt : tous tes lieux, tous pays confondus, en registre sur les deux pages."
+      "title": "Mes lieux",
+      "count_one": "{{count}} lieu · {{visited}} visité",
+      "count_other": "{{count}} lieux · {{visited}} visités",
+      "search": "Chercher un lieu, une ville",
+      "sortTitle": "Trier par",
+      "sort": "Tri : {{order}}",
+      "sorts": {
+        "country": "par pays",
+        "name": "alphabétique",
+        "recent": "récents d'abord"
+      },
+      "countries": "Pays",
+      "categories": "Catégories",
+      "continued": "{{country}} (suite)",
+      "next": "Page suivante",
+      "previous": "Page précédente",
+      "visited": "{{name}} visité",
+      "openQuestion": "Ouvrir {{name}} sur la carte : {{country}} ?",
+      "openMap": "Ouvrir la carte",
+      "cancel": "Annuler",
+      "loading": "Chargement de tes lieux",
+      "loadFailed": "Tes lieux n'ont pas pu être chargés.",
+      "retry": "Réessayer",
+      "empty": "Tu n'as encore aucun lieu. Ouvre un pays sur le globe pour en ajouter.",
+      "toGlobe": "Aller au globe",
+      "toggleFailed": "Le lieu n'a pas pu être modifié. Réessaie.",
+      "spread": "{{current}} / {{total}}"
     },
     "countries": {
       "soon": "Bientôt : la carte et le registre des pays où tu es allé."

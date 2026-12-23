@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { type CSSProperties, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -10,6 +10,8 @@ import { cn } from '../lib/utils.ts'
 // Blank sheets flipped by when jumping several tabs: one per tab passed over, a few at most, this far apart.
 const MAX_SHEETS = 3
 const SHEET_GAP_MS = 80
+// How long a page takes to turn (index.css, page-turn-next and page-turn-previous).
+const TURN_MS = 450
 
 // The colors of the dividers' card, from the first tab to the settings: kraft, darker and darker.
 const DIVIDER_COLORS: Record<Page, string> = {
@@ -44,6 +46,18 @@ export function ProfilePage() {
       sheets: Math.min(Math.abs(index - shown.index) - 1, MAX_SHEETS),
     })
   }
+  // Once turned, the page drops its turning class: a section turning its own pages (the places' register) mounts new
+  // pages inside, which would otherwise turn with this one's direction too.
+  useEffect(() => {
+    if (shown.turn === null) {
+      return
+    }
+    const timer = setTimeout(
+      () => setShown((current) => ({ ...current, turn: null, sheets: 0 })),
+      shown.sheets * SHEET_GAP_MS + TURN_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [shown])
   const sheetRef = useRef<HTMLDivElement>(null)
   const swipe = useHorizontalSwipe(
     sheetRef,

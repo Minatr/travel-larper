@@ -1107,8 +1107,8 @@ type GetCountryInfoParamsLang string
 
 // ListPlacesParams defines parameters for ListPlaces.
 type ListPlacesParams struct {
-	// Country ISO 3166-1 alpha-2 code, upper case.
-	Country string `form:"country" json:"country"`
+	// Country ISO 3166-1 alpha-2 code, upper case. Left out for every country.
+	Country *string `form:"country,omitempty" json:"country,omitempty"`
 }
 
 // GetPlaceAddressParams defines parameters for GetPlaceAddress.
@@ -1272,7 +1272,7 @@ type ServerInterface interface {
 	// GetHealth Report whether the API and its database are reachable.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// ListPlaces Return the places of the user's library in a country, oldest first.
+	// ListPlaces Return the places of the user's library in a country, oldest first; without a country, the whole library, by country then oldest first.
 	// (GET /places)
 	ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams)
 	// CreatePlace Add a place to the user's library.
@@ -1437,7 +1437,7 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPlaces Return the places of the user's library in a country, oldest first.
+// ListPlaces Return the places of the user's library in a country, oldest first; without a country, the whole library, by country then oldest first.
 // (GET /places)
 func (_ Unimplemented) ListPlaces(w http.ResponseWriter, r *http.Request, params ListPlacesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1995,9 +1995,9 @@ func (siw *ServerInterfaceWrapper) ListPlaces(w http.ResponseWriter, r *http.Req
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListPlacesParams
 
-	// ------------- Required query parameter "country" -------------
+	// ------------- Optional query parameter "country" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

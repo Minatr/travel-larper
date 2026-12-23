@@ -49,7 +49,8 @@ describe('ProfilePage', () => {
   })
 
   it('turns the page forward to a later tab, and back to an earlier one', async () => {
-    stubFetch(new Response(null, { status: 204 }), userWith('active'))
+    // The places' tab loads the library: an empty one.
+    stubFetch(Response.json([]), userWith('active'))
     const router = renderAt('/profile/places')
 
     const dividers = await screen.findByRole('navigation', { name: 'Profile sections' })
@@ -63,7 +64,8 @@ describe('ProfilePage', () => {
   })
 
   it('goes back to the globe from the cover tab', async () => {
-    stubFetch(new Response(null, { status: 204 }), userWith('active'))
+    // The places' tab loads the library: an empty one.
+    stubFetch(Response.json([]), userWith('active'))
     const router = renderAt('/profile/places')
 
     // One tab out of the cover on a computer, one before the dividers on a phone: CSS shows one.

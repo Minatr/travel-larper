@@ -40,6 +40,8 @@
   "country": {
     "mapLabel": "Map of {{name}}",
     "backToGlobe": "Back to the globe",
+    "reframe": "Frame all of {{name}} again",
+    "reframeShort": "Reframe",
     "unavailable": "The map could not be loaded.",
     "loading": "Loading the map…",
     "territories_one": "Distant territory",
@@ -465,7 +467,33 @@
       "soon": "Trips are coming in a later version: a destination, dates, members, your places, the itinerary and the expenses."
     },
     "places": {
-      "soon": "Soon: all your places, every country together, as a register across the two pages."
+      "title": "My places",
+      "count_one": "{{count}} place · {{visited}} visited",
+      "count_other": "{{count}} places · {{visited}} visited",
+      "search": "Search a place, a town",
+      "sortTitle": "Sort by",
+      "sort": "Sort: {{order}}",
+      "sorts": {
+        "country": "by country",
+        "name": "alphabetical",
+        "recent": "latest first"
+      },
+      "countries": "Countries",
+      "categories": "Categories",
+      "continued": "{{country}} (continued)",
+      "next": "Next page",
+      "previous": "Previous page",
+      "visited": "{{name}} visited",
+      "openQuestion": "Open {{name}} on the map of {{country}}?",
+      "openMap": "Open the map",
+      "cancel": "Cancel",
+      "loading": "Loading your places",
+      "loadFailed": "Your places could not be loaded.",
+      "retry": "Try again",
+      "empty": "You have no place yet. Open a country on the globe to add some.",
+      "toGlobe": "Go to the globe",
+      "toggleFailed": "The place could not be changed. Try again.",
+      "spread": "{{current}} / {{total}}"
     },
     "countries": {
       "soon": "Soon: the map and the register of the countries you've been to."

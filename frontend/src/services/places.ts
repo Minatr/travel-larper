@@ -13,6 +13,15 @@ export async function fetchPlaces(code: string, signal?: AbortSignal): Promise<P
   return (await response.json()) as Place[]
 }
 
+/** Loads the whole library of the user, by country then oldest first. */
+export async function fetchAllPlaces(signal?: AbortSignal): Promise<Place[]> {
+  const response = await fetch('/api/places', { signal })
+  if (!response.ok) {
+    throw new Error(`places failed to load (HTTP ${response.status})`)
+  }
+  return (await response.json()) as Place[]
+}
+
 /**
  * Why a place was not saved: `invalid` when the API refused what was typed, `failed` for anything else (unreachable,
  * server error, session ended), worth trying again.

@@ -1,11 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 
 import type { FoundPlace, Place } from '../models/place.ts'
 
 import { CountryInfoPanel } from '../components/CountryInfoPanel.tsx'
 import { CountryMap } from '../components/CountryMap.tsx'
+import { MapReframeButton } from '../components/MapReframeButton.tsx'
 import {
   FlashMessage,
   PlacePickingBanner,
@@ -58,11 +59,13 @@ type CountryPageProps = CountryTransition & {
 
 // Between the distant territories' drawer and the filters' tag above it, on a computer.
 const FILTERS_TAG_GAP_PX = 12
+// The query parameter naming a place to open (the profile's register links to it).
+const PLACE_PARAM = 'place'
 
 /**
- * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories): its map,
- * above the globe, invisible until the map is ready (only its dark ground when opened from its URL, without a globe
- * under it). GlobePage draws it, from the URL or under a tag.
+ * Page of a country, `/countries/:code` (`?territory=french-guiana` for one of its distant territories, `?place=<id>`
+ * to open one of the user's places): its map, above the globe, invisible until the map is ready (only its dark ground
+ * when opened from its URL, without a globe under it). GlobePage draws it, from the URL or under a tag.
  */
 export function CountryPage({ place, covered, alone, flying, onCountryShown, onMapMove }: CountryPageProps) {
   const { t, i18n } = useTranslation()
@@ -138,6 +141,10 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   // Placed or named, the new place takes the panel's room; offered only, the panel stays.
   const adding = placedDraft(draft.draft)
   const [searching, setSearching] = useState(false)
+  // Each press of "reframe", in the country's panel: the map glides back to the whole of what it shows.
+  const [reframes, setReframes] = useState(0)
+  // Whether the map shows its whole area as framed: "reframe" is offered only once the user moved away from it.
+  const [framed, setFramed] = useState(true)
   // The place chosen in the search bar, for the map to glide to.
   const [focus, setFocus] = useState<PlaceFocus | null>(null)
   const placeName = usePlaceName()
@@ -268,6 +275,34 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
   // Height of the territories' drawer, on a computer: the panel stops above it.
   const [insetsHeight, setInsetsHeight] = useState(0)
 
+  // A place in another part of the country (a distant territory, or the mainland from one): that part opens first.
+  const choosePlace = (place: Place) => {
+    // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
+    const area = areaOf(map?.insets.map(({ inset }) => ({ id: inset.id, bounds: insetArea(inset) })) ?? [], place)
+    if (area !== (inset?.id ?? null)) {
+      void navigate({ search: area === null ? '' : `?territory=${area}` })
+    }
+    setFocus({ position: place, area, key: Date.now() })
+    sheet.select(place.id)
+  }
+  // A place asked by the URL (?place=<id>, from the profile's register): opened once the map and the places are in,
+  // as from the list; an unknown id is ignored.
+  const [searchParams] = useSearchParams()
+  const askedPlace = searchParams.get(PLACE_PARAM)
+  const openedAskedRef = useRef<string | null>(null)
+  const openAsked = useEffectEvent((id: string) => {
+    const asked = places.kind === 'ready' ? places.places.find((other) => other.id === id) : undefined
+    if (asked !== undefined) {
+      choosePlace(asked)
+    }
+  })
+  useEffect(() => {
+    if (askedPlace !== null && places.kind === 'ready' && map !== null && openedAskedRef.current !== askedPlace) {
+      openedAskedRef.current = askedPlace
+      openAsked(askedPlace)
+    }
+  }, [askedPlace, places.kind, map])
+
   if (country.kind === 'notFound') {
     return (
       <Overlay visible covered={covered}>
@@ -293,16 +328,6 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
     }
   }
 
-  // A place in another part of the country (a distant territory, or the mainland from one): that part opens first.
-  const choosePlace = (place: Place) => {
-    // The inset's area, margin included, as for its shape: a beach on the edge of its box still belongs to it.
-    const area = areaOf(map?.insets.map(({ inset }) => ({ id: inset.id, bounds: insetArea(inset) })) ?? [], place)
-    if (area !== (inset?.id ?? null)) {
-      void navigate({ search: area === null ? '' : `?territory=${area}` })
-    }
-    setFocus({ position: place, area, key: Date.now() })
-    sheet.select(place.id)
-  }
   // Sorted around a place: the map shows it and its neighborhood.
   const sortAround = (placeId: string) => {
     sort.around(placeId)
@@ -351,6 +376,8 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
               onReady={onMapReady}
               onFailed={onMapFailed}
               onMove={onMove}
+              reframes={reframes}
+              onFramed={setFramed}
               places={shownPlaces}
               draft={placeDraft}
               askNeighbor={askNeighbor}
@@ -390,6 +417,8 @@ export function CountryPage({ place, covered, alone, flying, onCountryShown, onM
                 }
               />
               <TerritoryInsets {...territoryProps} onHeight={setInsetsHeight} />
+              {/* Beside the panel, which lifts it above the drawer on a phone. */}
+              {!framed && <MapReframeButton name={title} onReframe={() => setReframes((count) => count + 1)} />}
             </div>
             {adding === null && (
               <PlaceSearchBar

@@ -12,6 +12,7 @@ import { DeleteAccountForm } from '../components/DeleteAccountForm.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
 
 import { PassportIdentity } from '../components/PassportIdentity.tsx'
+import { PlaceRegister } from '../components/PlaceRegister.tsx'
 import { PasswordSetting } from '../components/PasswordSetting.tsx'
 import { BookSpread, PageHeader } from '../components/ProfileBook.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
@@ -59,21 +60,9 @@ export function ProfileTripsPage() {
   )
 }
 
-// TODO(TL-25): every place of the user, as a register across the two pages.
-/** All the places of the user, every country together. */
+/** All the places of the user, every country together: their register (PlaceRegister). */
 export function ProfilePlacesPage() {
-  const { t } = useTranslation()
-  return (
-    <BookSpread
-      left={
-        <>
-          <PageHeader title={t('profile.sectionNames.places')} as="h1" />
-          <Soon>{t('profile.places.soon')}</Soon>
-        </>
-      }
-      right={null}
-    />
-  )
+  return <PlaceRegister />
 }
 
 // TODO(TL-25): the map and the register of the countries.

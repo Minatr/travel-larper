@@ -361,7 +361,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Return the places of the user's library in a country, oldest first.
+         * Return the places of the user's library in a country, oldest first; without a country, the whole library, by country then oldest first.
          * @description Unknown country: 404.
          */
         get: operations["listPlaces"];
@@ -1542,9 +1542,9 @@ export interface operations {
     };
     listPlaces: {
         parameters: {
-            query: {
-                /** @description ISO 3166-1 alpha-2 code, upper case. */
-                country: string;
+            query?: {
+                /** @description ISO 3166-1 alpha-2 code, upper case. Left out for every country. */
+                country?: string;
             };
             header?: never;
             path?: never;
@@ -1552,7 +1552,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The user's places in the country; an empty list when there is none. */
+            /** @description The user's places in the country, or in all of them; an empty list when there is none. */
             200: {
                 headers: {
                     [name: string]: unknown;

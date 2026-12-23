@@ -39,6 +39,7 @@ type fakePlaceKeeper struct {
 	err        error
 	gotUserID  uuid.UUID
 	gotCountry string
+	listedAll  bool
 	gotID      uuid.UUID
 	gotNew     services.NewPlace
 	gotChanges services.PlaceChanges
@@ -47,6 +48,11 @@ type fakePlaceKeeper struct {
 
 func (k *fakePlaceKeeper) List(_ context.Context, userID uuid.UUID, country string) ([]services.Place, error) {
 	k.gotUserID, k.gotCountry = userID, country
+	return k.places, k.err
+}
+
+func (k *fakePlaceKeeper) ListAll(_ context.Context, userID uuid.UUID) ([]services.Place, error) {
+	k.gotUserID, k.gotCountry, k.listedAll = userID, "", true
 	return k.places, k.err
 }
 
@@ -94,7 +100,12 @@ func sendPlace(keeper *fakePlaceKeeper, method, path, body string) *httptest.Res
 	router := chi.NewRouter()
 	protected := router.With(middleware.RequireSession(nil, stubAuthenticator{}, true, logger))
 	protected.Get("/places", func(w http.ResponseWriter, r *http.Request) {
-		controller.ListPlaces(w, r, api.ListPlacesParams{Country: r.URL.Query().Get("country")})
+		var params api.ListPlacesParams
+		if r.URL.Query().Has("country") {
+			country := r.URL.Query().Get("country")
+			params.Country = &country
+		}
+		controller.ListPlaces(w, r, params)
 	})
 	protected.Post("/places", controller.CreatePlace)
 	protected.Patch("/places/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -134,6 +145,17 @@ func TestPlaceControllerList(t *testing.T) {
 	if keeper.gotUserID != testSessionUser.ID || keeper.gotCountry != "FR" {
 		t.Fatalf("service asked for %v in %q, want the session user's places in FR", keeper.gotUserID,
 			keeper.gotCountry)
+	}
+}
+
+func TestPlaceControllerListsTheWholeLibraryWithoutACountry(t *testing.T) {
+	keeper := &fakePlaceKeeper{places: []services.Place{testPlace}}
+
+	recorder := sendPlace(keeper, http.MethodGet, "/places", "")
+
+	if recorder.Code != http.StatusOK || !keeper.listedAll || keeper.gotUserID != testSessionUser.ID {
+		t.Fatalf("status = %d, whole library = %v for %v, want the session user's whole library", recorder.Code,
+			keeper.listedAll, keeper.gotUserID)
 	}
 }
 
