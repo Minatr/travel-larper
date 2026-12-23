@@ -13,6 +13,7 @@ import (
 type AccountSettingsStore interface {
 	FindUserByID(ctx context.Context, id uuid.UUID) (models.User, bool, error)
 	SetUserLanguage(ctx context.Context, arg models.SetUserLanguageParams) error
+	SetUserDisplayName(ctx context.Context, arg models.SetUserDisplayNameParams) error
 	ReplacePassword(ctx context.Context, arg models.ReplacePasswordParams) error
 	DeleteOwnAccount(ctx context.Context, id uuid.UUID) (int64, error)
 }
@@ -56,6 +57,19 @@ func (s *AccountSettingsService) SetLanguage(ctx context.Context, userID uuid.UU
 		return fmt.Errorf("set language: %w", err)
 	}
 	return nil
+}
+
+// Rename gives the user a new name, checked and trimmed as at sign-up, and returns it as saved.
+func (s *AccountSettingsService) Rename(ctx context.Context, userID uuid.UUID, raw string) (string, error) {
+	name, err := normalizeDisplayName(raw)
+	if err != nil {
+		return "", err
+	}
+	params := models.SetUserDisplayNameParams{ID: userID, DisplayName: name}
+	if err := s.store.SetUserDisplayName(ctx, params); err != nil {
+		return "", fmt.Errorf("rename: %w", err)
+	}
+	return name, nil
 }
 
 // ChangePassword replaces the password once the current one is confirmed, and closes the account's other sessions:

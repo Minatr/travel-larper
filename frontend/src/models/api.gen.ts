@@ -119,7 +119,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change the preferences of the logged-in user; only the fields sent change. */
+        /**
+         * Change the preferences of the logged-in user, their name included; only the fields sent change.
+         * @description A name refused as at sign-up: invalid_display_name (400).
+         */
         patch: operations["updatePreferences"];
         trace?: never;
     };
@@ -718,6 +721,8 @@ export interface components {
         Language: "en" | "fr";
         PreferencesUpdate: {
             language?: components["schemas"]["Language"];
+            /** @description The new name, checked as at sign-up (RegisterRequest.displayName). */
+            displayName?: string;
         };
         PasswordChange: {
             currentPassword: string;

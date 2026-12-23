@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ type fakeSettingsStore struct {
 	// deletedRows is what DeleteOwnAccount reports: 0 when the status changed meanwhile.
 	deletedRows int64
 	language    *models.SetUserLanguageParams
+	renamed     *models.SetUserDisplayNameParams
 	replaced    *models.ReplacePasswordParams
 	deleted     *uuid.UUID
 }
@@ -28,6 +30,11 @@ func (f *fakeSettingsStore) FindUserByID(context.Context, uuid.UUID) (models.Use
 
 func (f *fakeSettingsStore) SetUserLanguage(_ context.Context, arg models.SetUserLanguageParams) error {
 	f.language = &arg
+	return f.err
+}
+
+func (f *fakeSettingsStore) SetUserDisplayName(_ context.Context, arg models.SetUserDisplayNameParams) error {
+	f.renamed = &arg
 	return f.err
 }
 
@@ -85,6 +92,35 @@ func TestAccountSettingsServiceSetLanguage(t *testing.T) {
 	}
 	if store.language == nil || store.language.ID != settingsUser.ID || *store.language.Language != "fr" {
 		t.Fatalf("saved language = %+v, want fr for the user", store.language)
+	}
+}
+
+func TestAccountSettingsServiceRename(t *testing.T) {
+	store := &fakeSettingsStore{}
+	service := newTestSettingsService(store, &fakeVerifier{})
+
+	name, err := service.Rename(context.Background(), settingsUser.ID, "  Marty ")
+
+	if err != nil || name != "Marty" {
+		t.Fatalf("Rename() = %q, %v; want the name trimmed", name, err)
+	}
+	if store.renamed == nil || store.renamed.ID != settingsUser.ID || store.renamed.DisplayName != "Marty" {
+		t.Fatalf("saved name = %+v, want Marty for the user", store.renamed)
+	}
+}
+
+func TestAccountSettingsServiceRenameRefusesWhatSignUpRefuses(t *testing.T) {
+	for _, name := range []string{"", " M ", strings.Repeat("a", 31), "Ma\u200brty"} {
+		store := &fakeSettingsStore{}
+		service := newTestSettingsService(store, &fakeVerifier{})
+
+		_, err := service.Rename(context.Background(), settingsUser.ID, name)
+		if !errors.Is(err, ErrInvalidDisplayName) {
+			t.Fatalf("Rename(%q) error = %v, want ErrInvalidDisplayName", name, err)
+		}
+		if store.renamed != nil {
+			t.Fatalf("Rename(%q) saved %+v, want nothing saved", name, store.renamed)
+		}
 	}
 }
 

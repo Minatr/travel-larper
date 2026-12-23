@@ -22,6 +22,7 @@ import (
 type fakeAccountSettings struct {
 	err      error
 	language string
+	name     string
 	user     services.SessionUser
 	current  string
 	next     string
@@ -31,6 +32,14 @@ type fakeAccountSettings struct {
 func (f *fakeAccountSettings) SetLanguage(_ context.Context, _ uuid.UUID, language string) error {
 	f.language = language
 	return f.err
+}
+
+func (f *fakeAccountSettings) Rename(_ context.Context, _ uuid.UUID, name string) (string, error) {
+	f.name = name
+	if f.err != nil {
+		return "", f.err
+	}
+	return strings.TrimSpace(name), nil
 }
 
 func (f *fakeAccountSettings) ChangePassword(_ context.Context, user services.SessionUser, current, next string) error {
@@ -127,6 +136,61 @@ func TestAccountSettingsControllerUpdatePreferences(t *testing.T) {
 			}
 			if user.Id != testSessionUser.ID || gotLanguage != tt.wantLanguage {
 				t.Fatalf("user = %+v, want the session user with the language %q", user, tt.wantLanguage)
+			}
+		})
+	}
+}
+
+func TestAccountSettingsControllerRename(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		err        error
+		wantStatus int
+		wantCode   api.ErrorCode
+	}{
+		{name: "name saved", body: `{"displayName":" Marty "}`, wantStatus: http.StatusOK},
+		{
+			name:       "name refused",
+			body:       `{"displayName":"M","language":"fr"}`,
+			err:        services.ErrInvalidDisplayName,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   api.ErrorCodeInvalidDisplayName,
+		},
+		{
+			name:       "unexpected error",
+			body:       `{"displayName":"Marty"}`,
+			err:        errors.New("connection reset"),
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   api.ErrorCodeInternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			settings := &fakeAccountSettings{err: tt.err}
+
+			recorder := serveAsSessionUser(
+				settings, http.MethodPatch, "/api/account/preferences", tt.body, updatePreferences,
+			)
+
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			}
+			if tt.wantCode != "" {
+				assertErrorBody(t, recorder, tt.wantCode)
+				// A refused name saves nothing, the language sent with it either.
+				if settings.language != "" {
+					t.Fatalf("saved language = %q, want none", settings.language)
+				}
+				return
+			}
+			var user api.CurrentUser
+			if err := json.NewDecoder(recorder.Body).Decode(&user); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if user.DisplayName != "Marty" {
+				t.Fatalf("user name = %q, want the name as saved", user.DisplayName)
 			}
 		})
 	}

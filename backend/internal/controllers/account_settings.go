@@ -17,6 +17,7 @@ import (
 // AccountSettings changes the settings of one's own account.
 type AccountSettings interface {
 	SetLanguage(ctx context.Context, userID uuid.UUID, language string) error
+	Rename(ctx context.Context, userID uuid.UUID, name string) (string, error)
 	ChangePassword(ctx context.Context, user services.SessionUser, current, next string) error
 	DeleteAccount(ctx context.Context, user services.SessionUser, password string) error
 }
@@ -48,11 +49,25 @@ func (c *AccountSettingsController) UpdatePreferences(w http.ResponseWriter, r *
 		views.WriteError(w, c.logger, code)
 		return
 	}
-	if body.Language != nil {
-		if !body.Language.Valid() {
-			views.WriteError(w, c.logger, api.ErrorCodeInvalidBody)
+	if body.Language != nil && !body.Language.Valid() {
+		views.WriteError(w, c.logger, api.ErrorCodeInvalidBody)
+		return
+	}
+	// The name first: refused, nothing is saved.
+	if body.DisplayName != nil {
+		name, err := c.settings.Rename(r.Context(), user.ID, *body.DisplayName)
+		if errors.Is(err, services.ErrInvalidDisplayName) {
+			views.WriteError(w, c.logger, api.ErrorCodeInvalidDisplayName)
 			return
 		}
+		if err != nil {
+			c.logger.Error("update preferences", "error", err)
+			views.WriteError(w, c.logger, api.ErrorCodeInternalError)
+			return
+		}
+		user.DisplayName = name
+	}
+	if body.Language != nil {
 		language := string(*body.Language)
 		if err := c.settings.SetLanguage(r.Context(), user.ID, language); err != nil {
 			c.logger.Error("update preferences", "error", err)

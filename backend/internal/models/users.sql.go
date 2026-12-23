@@ -489,6 +489,21 @@ func (q *Queries) ResetTotp(ctx context.Context, email string) (uuid.UUID, error
 	return id, err
 }
 
+const setUserDisplayName = `-- name: SetUserDisplayName :exec
+UPDATE users SET display_name = $2, updated_at = now()
+WHERE id = $1
+`
+
+type SetUserDisplayNameParams struct {
+	ID          uuid.UUID
+	DisplayName string
+}
+
+func (q *Queries) SetUserDisplayName(ctx context.Context, arg SetUserDisplayNameParams) error {
+	_, err := q.db.Exec(ctx, setUserDisplayName, arg.ID, arg.DisplayName)
+	return err
+}
+
 const setUserLanguage = `-- name: SetUserLanguage :exec
 UPDATE users SET language = $2, updated_at = now()
 WHERE id = $1

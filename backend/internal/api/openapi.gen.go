@@ -1024,6 +1024,9 @@ type PlaceWeek struct {
 
 // PreferencesUpdate defines model for PreferencesUpdate.
 type PreferencesUpdate struct {
+	// DisplayName The new name, checked as at sign-up (RegisterRequest.displayName).
+	DisplayName *string `json:"displayName,omitempty"`
+
 	// Language A language of the interface.
 	Language *Language `json:"language,omitempty"`
 }
@@ -1224,7 +1227,7 @@ type ServerInterface interface {
 	// GetProfilePhoto Return the profile photo of the logged-in user, as CurrentUser.photoUrl names it. A new photo gets a new address, so this one can be cached for good; an older photo is not_found.
 	// (GET /account/photo/{photoId})
 	GetProfilePhoto(w http.ResponseWriter, r *http.Request, photoId string)
-	// UpdatePreferences Change the preferences of the logged-in user; only the fields sent change.
+	// UpdatePreferences Change the preferences of the logged-in user, their name included; only the fields sent change.
 	// (PATCH /account/preferences)
 	UpdatePreferences(w http.ResponseWriter, r *http.Request)
 	// ListAPIUsage Admins only. How much each external service was asked over the period, by outcome.
@@ -1341,7 +1344,7 @@ func (_ Unimplemented) GetProfilePhoto(w http.ResponseWriter, r *http.Request, p
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdatePreferences Change the preferences of the logged-in user; only the fields sent change.
+// UpdatePreferences Change the preferences of the logged-in user, their name included; only the fields sent change.
 // (PATCH /account/preferences)
 func (_ Unimplemented) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

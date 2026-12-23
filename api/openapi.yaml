@@ -115,7 +115,8 @@ paths:
   /account/preferences:
     patch:
       operationId: updatePreferences
-      summary: Change the preferences of the logged-in user; only the fields sent change.
+      summary: Change the preferences of the logged-in user, their name included; only the fields sent change.
+      description: "A name refused as at sign-up: invalid_display_name (400)."
       tags: [account]
       security:
         - cookieAuth: []
@@ -1209,6 +1210,11 @@ components:
       properties:
         language:
           $ref: "#/components/schemas/Language"
+        displayName:
+          description: The new name, checked as at sign-up (RegisterRequest.displayName).
+          type: string
+          minLength: 2
+          maxLength: 30
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]

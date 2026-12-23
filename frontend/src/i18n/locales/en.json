@@ -454,7 +454,10 @@
       "number": "Passport No.",
       "language": "Language",
       "signature": "Holder's signature",
-      "approved": "Approved"
+      "approved": "Approved",
+      "rename": "Change my name",
+      "renameSave": "Save",
+      "renameFailed": "Your name could not be saved. Try again."
     },
     "nextDeparture": {
       "label": "Next departure",
@@ -559,6 +562,15 @@
         "invalid": "This image could not be used. Try another photo.",
         "unavailable": "Photos are not available for now. Try again later."
       }
+    },
+    "figures": {
+      "title": "In figures",
+      "trips_one": "trip",
+      "trips_other": "trips",
+      "places_one": "place",
+      "places_other": "places",
+      "countries_one": "country visited",
+      "countries_other": "countries visited"
     }
   },
   "accountPassport": {

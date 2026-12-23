@@ -144,7 +144,12 @@ function Dividers({ current }: { current: number }) {
   return (
     <nav
       aria-label={t('profile.sections')}
-      className="relative flex px-1.5 lg:absolute lg:inset-y-0 lg:-right-[2.375rem] lg:w-11 lg:flex-col lg:px-0 lg:pt-12 lg:pb-10"
+      className={cn(
+        'relative flex px-1.5 lg:absolute lg:inset-y-0 lg:-right-[2.375rem] lg:w-11 lg:flex-col lg:px-0 lg:pt-12 lg:pb-10',
+        // On a phone, stuck at the top while the page scrolls under it: a tab is always one tap away. Over the cover's
+        // edges too, on the dark of the background, so that nothing scrolls past beside it.
+        'max-lg:sticky max-lg:top-[env(safe-area-inset-top,0px)] max-lg:z-20 max-lg:-mx-1.5 max-lg:bg-background max-lg:px-3',
+      )}
     >
       {/* On a phone it stands out in light paper among the kraft dividers, the arrow bigger: the blue of the cover was
           lost on the dark background. */}

@@ -115,6 +115,10 @@ WHERE status = 'pending';
 UPDATE users SET language = $2, updated_at = now()
 WHERE id = $1;
 
+-- name: SetUserDisplayName :exec
+UPDATE users SET display_name = $2, updated_at = now()
+WHERE id = $1;
+
 -- name: ReplacePassword :exec
 -- Closes the account's other sessions in the same statement: whoever else held one is logged out with the old
 -- password, and both happen or neither does.

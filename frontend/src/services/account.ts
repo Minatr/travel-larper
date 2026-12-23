@@ -19,6 +19,11 @@ export async function updateLanguage(language: Language): Promise<PreferencesRes
   return userResult(await sendJSON('PATCH', PREFERENCES_URL, { language }))
 }
 
+/** Calls PATCH /api/account/preferences with a new name; throws only if the API is unreachable. */
+export async function updateDisplayName(displayName: string): Promise<PreferencesResult> {
+  return userResult(await sendJSON('PATCH', PREFERENCES_URL, { displayName }))
+}
+
 /** Calls PUT /api/account/password; throws only if the API is unreachable. */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<AccountActionResult> {
   return actionResult(await sendJSON('PUT', PASSWORD_URL, { currentPassword, newPassword }))

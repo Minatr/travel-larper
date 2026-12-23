@@ -454,7 +454,10 @@
       "number": "N° de passeport / No.",
       "language": "Langue / Language",
       "signature": "Signature du titulaire",
-      "approved": "Validé"
+      "approved": "Validé",
+      "rename": "Changer mon nom",
+      "renameSave": "Enregistrer",
+      "renameFailed": "Ton nom n'a pas pu être enregistré. Réessaie."
     },
     "nextDeparture": {
       "label": "Prochain départ",
@@ -559,6 +562,15 @@
         "invalid": "Cette image n'a pas pu être utilisée. Essaie une autre photo.",
         "unavailable": "Les photos ne sont pas disponibles pour le moment. Réessaie plus tard."
       }
+    },
+    "figures": {
+      "title": "En chiffres",
+      "trips_one": "voyage",
+      "trips_other": "voyages",
+      "places_one": "lieu",
+      "places_other": "lieux",
+      "countries_one": "pays visité",
+      "countries_other": "pays visités"
     }
   },
   "accountPassport": {

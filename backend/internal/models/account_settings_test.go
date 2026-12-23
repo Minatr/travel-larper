@@ -30,6 +30,23 @@ func TestSetUserLanguage(t *testing.T) {
 	}
 }
 
+func TestSetUserDisplayName(t *testing.T) {
+	queries := newQueries(t)
+	ctx := context.Background()
+	user := createSession(t, queries, "rename", time.Now().Add(time.Hour))
+
+	if err := queries.SetUserDisplayName(
+		ctx,
+		models.SetUserDisplayNameParams{ID: user.ID, DisplayName: "Marty"},
+	); err != nil {
+		t.Fatalf("SetUserDisplayName() error = %v", err)
+	}
+	row, found, err := queries.FindSessionUser(ctx, []byte("rename"))
+	if err != nil || !found || row.DisplayName != "Marty" {
+		t.Fatalf("session user name = %q (%v, %v), want Marty", row.DisplayName, found, err)
+	}
+}
+
 func TestReplacePasswordKeepsOnlyTheCurrentSession(t *testing.T) {
 	queries := newQueries(t)
 	ctx := context.Background()

@@ -14,6 +14,7 @@ import { LanguagePicker } from '../components/LanguagePicker.tsx'
 
 import { PassportIdentity } from '../components/PassportIdentity.tsx'
 import { PlaceRegister } from '../components/PlaceRegister.tsx'
+import { ProfileFigures } from '../components/ProfileFigures.tsx'
 import { PasswordSetting } from '../components/PasswordSetting.tsx'
 import { BookSpread, PageHeader } from '../components/ProfileBook.tsx'
 import { useAuth } from '../hooks/useAuth.ts'
@@ -21,7 +22,7 @@ import { useLogOut } from '../hooks/useLogOut.ts'
 import { PAGE_OUTLINE_BUTTON } from '../lib/paperStyles.ts'
 import { ADMIN_PATH } from '../models/auth.ts'
 
-/** The overview: the passport's identity page, then the next departure. */
+/** The overview: the passport's identity page, then the next departure and the figures. */
 export function ProfileOverviewPage() {
   const { t } = useTranslation()
   const { state } = useAuth()
@@ -36,6 +37,10 @@ export function ProfileOverviewPage() {
         <>
           <PageHeader title={t('profile.nextDeparture.label')} />
           <NextDepartureTicket />
+          <div className="mt-8">
+            <PageHeader title={t('profile.figures.title')} />
+            <ProfileFigures />
+          </div>
         </>
       }
     />

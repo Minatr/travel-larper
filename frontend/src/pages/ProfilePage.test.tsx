@@ -48,6 +48,69 @@ describe('ProfilePage', () => {
     expect(within(dividers).getByRole('link', { name: 'Places' })).toHaveAttribute('href', '/profile/places')
   })
 
+  it('shows the figures on the overview: trips, places and countries visited', async () => {
+    const place = (id: string, country: string, visited: boolean) => ({
+      id,
+      country,
+      name: `Place ${id}`,
+      category: 'visit',
+      mustDo: false,
+      visited,
+      latitude: 0,
+      longitude: 0,
+      paymentMethods: [],
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+    })
+    const library = [place('1', 'FR', true), place('2', 'FR', false), place('3', 'PT', false), place('4', 'JP', true)]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => Promise.resolve(Response.json(url === '/api/places' ? library : userWith('active')))),
+    )
+    renderAt('/profile')
+
+    const figures = await screen.findByRole('heading', { name: 'In figures' })
+    const list = figures.parentElement?.nextElementSibling as HTMLElement
+    expect(within(list).getByText('trips').nextElementSibling).toHaveAccessibleName('0')
+    expect(await within(list).findByLabelText('4')).toBeInTheDocument()
+    // France and Japan: a visited place each.
+    expect(within(list).getByText('countries visited').nextElementSibling).toHaveAccessibleName('2')
+  })
+
+  it('changes the name from the passport, and says when it is refused', async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/account/preferences') {
+        const { displayName } = JSON.parse(String(init?.body)) as { displayName: string }
+        return Promise.resolve(
+          displayName === 'M'
+            ? Response.json({ code: 'invalid_display_name', message: '' }, { status: 400 })
+            : Response.json({ ...userWith('active'), displayName }),
+        )
+      }
+      return Promise.resolve(Response.json(url === '/api/places' ? [] : userWith('active')))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAt('/profile')
+    const main = await screen.findByRole('main')
+
+    fireEvent.click(await within(main).findByRole('button', { name: 'Change my name' }))
+    const field = within(main).getByRole('textbox', { name: 'Name' })
+    fireEvent.change(field, { target: { value: 'M' } })
+    fireEvent.click(within(main).getByRole('button', { name: 'Save' }))
+    expect(await within(main).findByRole('alert')).toHaveTextContent('2 to 30 characters')
+
+    fireEvent.change(field, { target: { value: 'Marty' } })
+    fireEvent.click(within(main).getByRole('button', { name: 'Save' }))
+    expect(await within(main).findByText('Marty')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/account/preferences', expect.objectContaining({ method: 'PATCH' }))
+
+    // Escape brings the name back, unchanged.
+    fireEvent.click(within(main).getByRole('button', { name: 'Change my name' }))
+    fireEvent.change(within(main).getByRole('textbox', { name: 'Name' }), { target: { value: 'Other' } })
+    fireEvent.keyDown(within(main).getByRole('textbox', { name: 'Name' }), { key: 'Escape' })
+    expect(within(main).getByText('Marty')).toBeInTheDocument()
+  })
+
   it('turns the page forward to a later tab, and back to an earlier one', async () => {
     // The places' tab loads the library: an empty one.
     stubFetch(Response.json([]), userWith('active'))

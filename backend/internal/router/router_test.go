@@ -704,6 +704,10 @@ func (fakeAccountSettings) SetLanguage(context.Context, uuid.UUID, string) error
 	return nil
 }
 
+func (fakeAccountSettings) Rename(_ context.Context, _ uuid.UUID, name string) (string, error) {
+	return name, nil
+}
+
 func (f fakeAccountSettings) ChangePassword(context.Context, services.SessionUser, string, string) error {
 	return f.err
 }
