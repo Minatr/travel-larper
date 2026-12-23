@@ -496,7 +496,32 @@
       "spread": "{{current}} / {{total}}"
     },
     "countries": {
-      "soon": "Soon: the map and the register of the countries you've been to."
+      "title": "My countries",
+      "count": "{{visited}} visited · {{planned}} planned",
+      "mapLabel": "World map: {{visited}} countries visited, {{planned}} planned",
+      "legendVisited": "Visited",
+      "legendPlanned": "Planned: places, none visited yet",
+      "sortLabel": "Sort",
+      "sorts": {
+        "name": "A–Z",
+        "places": "Most places"
+      },
+      "visited": "Visited · {{count}}",
+      "planned": "To visit · {{count}}",
+      "places_one": "{{visited}}/{{count}} place visited",
+      "places_other": "{{visited}}/{{count}} places visited",
+      "openQuestion": "Open the map of {{country}}?",
+      "loading": "Loading your countries",
+      "loadFailed": "Your countries could not be loaded.",
+      "empty": "No country yet: add places on a country's map, and they will show here.",
+      "stats": {
+        "visited_one": "country visited",
+        "visited_other": "countries visited",
+        "planned_one": "country to visit",
+        "planned_other": "countries to visit",
+        "places_one": "place visited",
+        "places_other": "places visited"
+      }
     },
     "settings": {
       "preferences": "Preferences",

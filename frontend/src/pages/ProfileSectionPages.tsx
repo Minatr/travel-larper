@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { CountryRegister } from '../components/CountryRegister.tsx'
 import { DeleteAccountForm } from '../components/DeleteAccountForm.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
 
@@ -65,21 +66,9 @@ export function ProfilePlacesPage() {
   return <PlaceRegister />
 }
 
-// TODO(TL-25): the map and the register of the countries.
-/** The countries the user has been to. */
+/** The countries the user has been to, and those planned: their map and their register (CountryRegister). */
 export function ProfileCountriesPage() {
-  const { t } = useTranslation()
-  return (
-    <BookSpread
-      left={
-        <>
-          <PageHeader title={t('profile.sectionNames.countries')} as="h1" />
-          <Soon>{t('profile.countries.soon')}</Soon>
-        </>
-      }
-      right={null}
-    />
-  )
+  return <CountryRegister />
 }
 
 /**

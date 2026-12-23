@@ -52,7 +52,8 @@ describe('AccountButton', () => {
   })
 
   it('closes the passport once a line is chosen', async () => {
-    stubFetch(new Response(null, { status: 204 }), userWith('active'))
+    // The countries' page it opens loads the library: none.
+    stubFetch(Response.json([]), userWith('active'))
     const router = renderAt('/does-not-exist')
 
     const edge = await screen.findByRole('button', { name: 'Account: Bob' })

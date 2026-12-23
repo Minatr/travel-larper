@@ -1,8 +1,7 @@
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Search, SlidersHorizontal, Star } from 'lucide-react'
-import { Popover } from 'radix-ui'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 
 import { useLibrary } from '../hooks/useLibrary.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
@@ -21,7 +20,7 @@ import {
 } from '../lib/placeRegister.ts'
 import { cn } from '../lib/utils.ts'
 import type { Place, PlaceCategory } from '../models/place.ts'
-import { Flag } from './Flag.tsx'
+import { OpenMapPopover } from './OpenMapPopover.tsx'
 import { PanelMenu } from './PanelPopup.tsx'
 import { PlaceDot } from './PlaceIcon.tsx'
 import { BookSpread, PageHeader } from './ProfileBook.tsx'
@@ -459,56 +458,21 @@ function PlaceLine({ place, onToggle }: { place: Place; onToggle: () => void }) 
   )
 }
 
-// The name of a place, asking before leaving the profile for its country's map: a small dark card, standing out on
-// the page, with the country's flag and name, the place and its town.
+// The name of a place, asking before leaving the profile for its country's map, centered on the place.
 function OpenOnMap({ place }: { place: Place }) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
-  const country = countryName(place.country, i18n.language)
   return (
-    <Popover.Root>
-      <Popover.Trigger
-        className={cn(
-          'tag-title min-w-0 truncate text-left text-[0.9375rem] leading-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          place.visited && 'text-card-muted-foreground line-through decoration-[1.5px]',
-        )}
-      >
-        {place.name}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          collisionPadding={12}
-          aria-label={t('profile.places.openQuestion', { name: place.name, country })}
-          className="tag-appear z-50 w-60 rounded-lg bg-primary p-3 text-primary-foreground shadow-[0_14px_30px_rgb(0_0_0/0.45)]"
-        >
-          <div className="flex items-center gap-2">
-            <Flag code={place.country} className="h-3.5 w-[1.125rem]" />
-            <span className="tag-title min-w-0 truncate text-base leading-none">{country}</span>
-          </div>
-          <p className="mt-1 truncate text-xs text-primary-foreground/70">
-            {place.city === undefined ? place.name : `${place.name} · ${place.city}`}
-          </p>
-          <div className="mt-2.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                void navigate(`/countries/${encodeURIComponent(place.country)}?place=${encodeURIComponent(place.id)}`)
-              }
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-card px-3 text-sm font-semibold text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t('profile.places.openMap')}
-              <ArrowRight aria-hidden className="size-4 text-ink" />
-            </button>
-            <Popover.Close className="min-h-9 rounded-md px-2.5 text-sm text-primary-foreground/75 hover:text-primary-foreground">
-              {t('profile.places.cancel')}
-            </Popover.Close>
-          </div>
-          <Popover.Arrow className="fill-primary" />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <OpenMapPopover
+      country={place.country}
+      detail={place.city === undefined ? place.name : `${place.name} · ${place.city}`}
+      to={`/countries/${encodeURIComponent(place.country)}?place=${encodeURIComponent(place.id)}`}
+      label={t('profile.places.openQuestion', {
+        name: place.name,
+        country: countryName(place.country, i18n.language),
+      })}
+      className={cn('text-[0.9375rem]', place.visited && 'text-card-muted-foreground line-through decoration-[1.5px]')}
+    >
+      {place.name}
+    </OpenMapPopover>
   )
 }

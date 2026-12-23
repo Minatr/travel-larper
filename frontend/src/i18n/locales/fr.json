@@ -496,7 +496,32 @@
       "spread": "{{current}} / {{total}}"
     },
     "countries": {
-      "soon": "Bientôt : la carte et le registre des pays où tu es allé."
+      "title": "Mes pays",
+      "count": "{{visited}} visités · {{planned}} à visiter",
+      "mapLabel": "Carte du monde : {{visited}} pays visités, {{planned}} à visiter",
+      "legendVisited": "Visités",
+      "legendPlanned": "À visiter : des lieux, aucun visité",
+      "sortLabel": "Trier",
+      "sorts": {
+        "name": "A–Z",
+        "places": "Le plus de lieux"
+      },
+      "visited": "Visités · {{count}}",
+      "planned": "À visiter · {{count}}",
+      "places_one": "{{visited}}/{{count}} lieu visité",
+      "places_other": "{{visited}}/{{count}} lieux visités",
+      "openQuestion": "Ouvrir la carte : {{country}} ?",
+      "loading": "Chargement de tes pays",
+      "loadFailed": "Tes pays n'ont pas pu être chargés.",
+      "empty": "Aucun pays pour l'instant : ajoute des lieux sur la carte d'un pays, ils apparaîtront ici.",
+      "stats": {
+        "visited_one": "pays visité",
+        "visited_other": "pays visités",
+        "planned_one": "pays à visiter",
+        "planned_other": "pays à visiter",
+        "places_one": "lieu visité",
+        "places_other": "lieux visités"
+      }
     },
     "settings": {
       "preferences": "Préférences",
